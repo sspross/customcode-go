@@ -8,9 +8,8 @@ import (
 func TestACreatedMachineIsListedAsNeitherEnrolledNorConnected(t *testing.T) {
 	api := loggedIn(t)
 
-	created := api.sendFitting("/api/machines", "POST", "/api/machines", `{"name":"server"}`)
+	api.mustSend(201, "POST", "/api/machines", `{"name":"server"}`)
 
-	assertAnswer(t, created, 201, `{"machine_id":1,"name":"server","enroll_token":"","install_command":""}`+"\n")
 	listed := api.sendFitting("/api/machines", "GET", "/api/machines", "")
 	assertAnswer(t, listed, 200, `[{"id":1,"name":"server","hostname":"","color":"","enrolled":false,"connected":false,`+
 		`"rtt_ms":null,"outpost_hash":"","tools":null,"last_seen_at":null,"projects_count":0}]`+"\n")

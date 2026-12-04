@@ -14,22 +14,24 @@ const (
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		spine := handlers{store: dependencies.Store}
+		spine := handlers{store: dependencies.Store, url: dependencies.URL}
 		for pattern, handler := range map[string]http.HandlerFunc{
-			"GET " + MachinesPath:                         spine.listMachines,
-			"POST " + MachinesPath:                        spine.createMachine,
-			"PATCH " + MachinesPath + "/{machine_id}":     spine.editMachine,
-			"DELETE " + MachinesPath + "/{machine_id}":    spine.deleteMachine,
-			"GET " + ProjectsPath:                         spine.listProjects,
-			"POST " + ProjectsPath:                        spine.createProject,
-			"PATCH " + ProjectsPath + "/{project_id}":     spine.editProject,
-			"DELETE " + ProjectsPath + "/{project_id}":    spine.deleteProject,
-			"POST " + ProjectsPath + "/{project_id}/open": spine.openProject,
-			"POST /api/sessions/{session_id}/terminals":   spine.createTerminal,
-			"DELETE /api/terminals/{terminal_id}":         spine.deleteTerminal,
-			"PUT /api/sessions/{session_id}/layout":       spine.saveLayout,
+			"GET " + MachinesPath:                                 spine.listMachines,
+			"POST " + MachinesPath:                                spine.createMachine,
+			"PATCH " + MachinesPath + "/{machine_id}":             spine.editMachine,
+			"DELETE " + MachinesPath + "/{machine_id}":            spine.deleteMachine,
+			"POST " + MachinesPath + "/{machine_id}/enroll-token": spine.mintEnrollToken,
+			"GET " + ProjectsPath:                                 spine.listProjects,
+			"POST " + ProjectsPath:                                spine.createProject,
+			"PATCH " + ProjectsPath + "/{project_id}":             spine.editProject,
+			"DELETE " + ProjectsPath + "/{project_id}":            spine.deleteProject,
+			"POST " + ProjectsPath + "/{project_id}/open":         spine.openProject,
+			"POST /api/sessions/{session_id}/terminals":           spine.createTerminal,
+			"DELETE /api/terminals/{terminal_id}":                 spine.deleteTerminal,
+			"PUT /api/sessions/{session_id}/layout":               spine.saveLayout,
 		} {
 			routes.Handle(pattern, account.RequireSession(dependencies.Store, handler))
 		}
+		routes.HandleFunc("POST "+EnrollPath, spine.enroll)
 	})
 }

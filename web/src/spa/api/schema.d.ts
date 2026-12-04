@@ -747,6 +747,8 @@ export interface components {
             enroll_token: string;
             /** Install Command */
             install_command: string;
+            /** This Machine Only */
+            this_machine_only: boolean;
         };
         /** MachineIn */
         MachineIn: {

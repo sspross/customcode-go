@@ -30,6 +30,7 @@ var colorExpression = regexp.MustCompile(colorPattern)
 
 type handlers struct {
 	store *store.Store
+	url   string
 }
 
 type refusal struct {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -95,31 +94,27 @@ func (h handlers) createMachine(writer http.ResponseWriter, request *http.Reques
 	if body.refused(writer) {
 		return
 	}
-	var machineID int64
+	var enrollment api.MachineEnrollmentOut
 	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
-		var taken bool
-		if err := transaction.QueryRowContext(request.Context(), "SELECT EXISTS (SELECT 1 FROM machine WHERE name = ?)", name).Scan(&taken); err != nil {
-			return fmt.Errorf("look up machine name: %w", err)
+		_, taken, err := machineIDByName(request.Context(), transaction, name)
+		if err != nil {
+			return err
 		}
 		if taken {
 			return refusal{status: http.StatusConflict, detail: fmt.Sprintf("A Machine named '%s' already exists.", name)}
 		}
-		inserted, err := transaction.ExecContext(request.Context(),
-			"INSERT INTO machine (name, created_at) VALUES (?, ?)", name, store.Timestamp(time.Now()))
+		machineID, err := insertMachine(request.Context(), transaction, name)
 		if err != nil {
-			return fmt.Errorf("insert machine: %w", err)
+			return err
 		}
-		machineID, err = inserted.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("insert machine: %w", err)
-		}
-		return nil
+		enrollment, err = mintEnrollment(request.Context(), transaction, h.url, machineID, name)
+		return err
 	})
 	if err != nil {
 		writeFailure(writer, request, err)
 		return
 	}
-	httpserver.WriteJSON(writer, http.StatusCreated, enrollmentOf(int(machineID), name))
+	httpserver.WriteJSON(writer, http.StatusCreated, enrollment)
 }
 
 func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request) {
