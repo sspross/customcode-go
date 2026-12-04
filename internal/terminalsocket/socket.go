@@ -47,7 +47,7 @@ type viewerControl struct {
 
 type requestShell func(pty terminal.RemotePTY, dir string, env map[string]string) (requested bool)
 
-func (s sockets) spawnTargetOf(ctx context.Context, terminalID int) (target spawnTarget, found bool, err error) {
+func (s sockets) spawnTargetOf(ctx context.Context, terminalID uint32) (target spawnTarget, found bool, err error) {
 	err = s.store.DB().QueryRowContext(ctx,
 		`SELECT project.machine_id, project.remote_dir FROM terminal
 		 JOIN session ON session.id = terminal.session_id
@@ -69,22 +69,23 @@ func (s sockets) connectionOf(target spawnTarget) (connection *outposthub.Connec
 	return s.hub.Connection(int(target.machineID.Int64))
 }
 
-func (s sockets) request(shell requestShell, terminalID int, target spawnTarget) {
+func (s sockets) request(shell requestShell, terminalID uint32, target spawnTarget) {
 	connection, connected := s.connectionOf(target)
 	if !connected {
 		return
 	}
-	shell(remotePTY{connection: connection, terminalID: uint32(terminalID), bound: s.bound}, target.remoteDir, spawnEnvironment())
+	shell(remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}, target.remoteDir, spawnEnvironment())
 }
 
 func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	terminalID, err := strconv.ParseUint(request.PathValue(terminalIDSegment), 10, 32)
+	parsedID, err := strconv.ParseUint(request.PathValue(terminalIDSegment), 10, 32)
 	if err != nil {
 		httpserver.WriteDetail(writer, http.StatusNotFound, notFoundDetail)
 		return
 	}
-	target, found, err := s.spawnTargetOf(ctx, int(terminalID))
+	terminalID := uint32(parsedID)
+	_, found, err := s.spawnTargetOf(ctx, terminalID)
 	if err != nil {
 		httpserver.WriteInternalError(writer, request, err)
 		return
@@ -101,7 +102,7 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 	socket.SetReadLimit(maxViewerFrameBytes)
 
 	runtime := s.terminals.GetOrCreate(int(terminalID))
-	target, found, err = s.spawnTargetOf(ctx, int(terminalID))
+	target, found, err := s.spawnTargetOf(ctx, terminalID)
 	_, connected := s.connectionOf(target)
 	switch {
 	case err != nil:
@@ -110,7 +111,7 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 	case !found:
 		s.terminals.Close(int(terminalID))
 	case connected:
-		s.request(runtime.Start, int(terminalID), target)
+		s.request(runtime.Start, terminalID, target)
 	default:
 		runtime.MarkUnreachable()
 	}
@@ -131,11 +132,11 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 			runtime.Write(data)
 			continue
 		}
-		s.obey(ctx, runtime, int(terminalID), data)
+		s.obey(ctx, runtime, terminalID, data)
 	}
 }
 
-func (s sockets) obey(ctx context.Context, runtime *terminal.Runtime, terminalID int, data []byte) {
+func (s sockets) obey(ctx context.Context, runtime *terminal.Runtime, terminalID uint32, data []byte) {
 	var control viewerControl
 	if err := json.Unmarshal(data, &control); err != nil {
 		return
