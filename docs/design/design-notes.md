@@ -94,6 +94,16 @@ persisted per section.
   same name and keeps the login, so no device code, and it stays on offer while
   `running` because a live process can still be unreachable from VS Code ("could
   not find tunnel"). Every control is inert while disconnected.
+  **The download is disclosed where it is triggered**: while `enable` is on offer, a
+  line above the buttons says that enabling downloads Microsoft's `code` CLI to the
+  Machine from update.code.visualstudio.com and asks for one GitHub login, and links
+  `docs/what-leaves-your-machines.md`. It is plain text in the section, not the
+  button's tooltip and not a confirm dialog: a tooltip is invisible on touch and
+  before a hover, and a dialog would put the sentence after the first click. It
+  renders inside the shared rows, so the Inspector, the dashboard's `editor` section
+  and checklist step 4 all carry it, also while the Outpost is disconnected and the
+  button is inert. It goes away once the tunnel is enabled; `retry` repeats a choice
+  already made and shows no second notice.
 - **claude**: the focused Terminal's plan limits and nothing else, as **WindowBar**s (5-hour and 7-day windows with
   reset times, shown only when reported, the weekly window appears here only, never
   in the in-terminal status line), after them one bar per model-scoped weekly limit
