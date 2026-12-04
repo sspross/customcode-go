@@ -10,22 +10,30 @@ import (
 	"github.com/sspross/customcode-go/internal/statuspoll"
 )
 
-func (h handlers) liveState(machineID int) (connected bool, rttMilliseconds *float64) {
+type liveMachineState struct {
+	connected       bool
+	rttMilliseconds *float64
+	tools           *api.ToolsOut
+}
+
+func (h handlers) liveState(machineID int) liveMachineState {
 	if h.hub == nil {
-		return false, nil
+		return liveMachineState{}
 	}
 	connection, connected := h.hub.Connection(machineID)
 	if !connected {
-		return false, nil
+		return liveMachineState{}
 	}
+	live := liveMachineState{connected: true, tools: toolsReportsOf(h.hub).reportedOver(connection)}
 	if measured, hasRTT := connection.RTTMilliseconds(); hasRTT {
-		rttMilliseconds = &measured
+		live.rttMilliseconds = &measured
 	}
-	return true, rttMilliseconds
+	return live
 }
 
 func (h handlers) overlayLiveState(machine *api.MachineOut) {
-	machine.Connected, machine.RttMs = h.liveState(machine.ID)
+	live := h.liveState(machine.ID)
+	machine.Connected, machine.RttMs, machine.Tools = live.connected, live.rttMilliseconds, live.tools
 }
 
 func init() {
@@ -37,11 +45,12 @@ func init() {
 				return fmt.Errorf("machines of the status poll: %w", err)
 			}
 			for _, machine := range machines {
-				connected, rttMilliseconds := spine.liveState(machine.ID)
+				live := spine.liveState(machine.ID)
 				status.Machines[strconv.Itoa(machine.ID)] = api.MachineStatusOut{
-					Connected:   connected,
-					RttMs:       rttMilliseconds,
+					Connected:   live.connected,
+					RttMs:       live.rttMilliseconds,
 					OutpostHash: machine.OutpostHash,
+					Tools:       live.tools,
 				}
 			}
 			return nil

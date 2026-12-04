@@ -88,6 +88,10 @@ export function toolCheck(tools: Tools | null, field: ToolField): ToolCheck {
   return version == null ? { kind: "missing" } : { kind: "installed", version };
 }
 
+export function noHarnessFound(tools: Tools | null): boolean {
+  return AGENT_TOOL_FIELDS.every((field) => toolCheck(tools, field).kind === "missing");
+}
+
 export type ConfigDirCheck =
   | { kind: "current" }
   | { kind: "failed"; error: string }
