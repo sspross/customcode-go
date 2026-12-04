@@ -14,6 +14,8 @@ async function enroll(page: Page, server: RunningServer, machine: Machine) {
   const enrolling = await machine.run(await enrollCommandFor(server, MACHINE_NAME));
   expect(enrolling.exitCode).toBe(0);
   expect(existsSync(machine.outpostConfig)).toBe(true);
+  await page.reload();
+  await expect(machineRow(page)).toBeVisible();
 }
 
 function machineRow(page: Page) {
