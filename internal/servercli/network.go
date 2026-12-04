@@ -23,12 +23,16 @@ const (
 	urlFlagName               = "url"
 	urlEnvironmentVariable    = "CUSTOMCODE_URL"
 	unsetURLHost              = "localhost"
+
+	outpostURLFlagName            = "outpost-url"
+	outpostURLEnvironmentVariable = "CUSTOMCODE_OUTPOST_URL"
 )
 
 type networkSettings struct {
 	listenAddress *string
 	port          *string
 	url           *string
+	outpostURL    *string
 }
 
 func addNetworkFlags(flags *flag.FlagSet) networkSettings {
@@ -37,6 +41,8 @@ func addNetworkFlags(flags *flag.FlagSet) networkSettings {
 			"address to bind; anything other than loopback opens the server to the network ("+listenEnvironmentVariable+")"),
 		port: addPortFlag(flags),
 		url:  addURLFlag(flags),
+		outpostURL: flags.String(outpostURLFlagName, os.Getenv(outpostURLEnvironmentVariable),
+			"advanced: separate URL the Outposts dial instead of the URL; unset means the URL ("+outpostURLEnvironmentVariable+")"),
 	}
 }
 
@@ -72,6 +78,17 @@ func (s networkSettings) bindAddress() (string, error) {
 		return "", err
 	}
 	return net.JoinHostPort(*s.listenAddress, strconv.Itoa(port)), nil
+}
+
+func (s networkSettings) separateOutpostURL() (string, error) {
+	if *s.outpostURL == "" {
+		return "", nil
+	}
+	canonical, err := httpserver.CanonicalURL(*s.outpostURL)
+	if err != nil {
+		return "", fmt.Errorf("Outpost endpoint: %w", err)
+	}
+	return canonical, nil
 }
 
 func resolveURL(ctx context.Context, opened *store.Store, given string, boundPort int) (string, error) {
