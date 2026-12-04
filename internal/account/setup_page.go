@@ -1,6 +1,7 @@
 package account
 
 import (
+	_ "embed"
 	"errors"
 	"html/template"
 	"log/slog"
@@ -10,38 +11,15 @@ import (
 )
 
 const (
-	setupTokenPathValue  = "token"
-	usernameField        = "username"
-	passwordField        = "password"
-	maxSetupFormBytes    = 16 * 1024
-	afterSetupPath       = "/"
-	invalidLinkStatement = "This link is no longer valid."
+	setupTokenPathValue = "token"
+	usernameField       = "username"
+	passwordField       = "password"
+	maxSetupFormBytes   = 16 * 1024
+	afterSetupPath      = "/"
 )
 
-var setupPage = template.Must(template.New("setup").Parse(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Set up customcode</title>
-</head>
-<body>
-<main>
-<h1>customcode</h1>
-{{if .LinkIsValid}}<p>Pick the username and password of the one account on this server.</p>
-{{if .Refusal}}<p role="alert">{{.Refusal}}</p>
-{{end}}<form method="post">
-<p><label>Username <input type="text" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150" required autofocus></label></p>
-<p><label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" required></label></p>
-<p><button type="submit">Create account</button></p>
-</form>
-{{else}}<p>` + invalidLinkStatement + `</p>
-<p>Run <code>customcode setup-link</code> on the server for a new one.</p>
-{{end}}</main>
-</body>
-</html>
-`))
+//go:embed setup.html
+var setupPageBlocks string
 
 type setupPageData struct {
 	LinkIsValid bool
@@ -51,6 +29,7 @@ type setupPageData struct {
 
 type setupHandlers struct {
 	store *store.Store
+	page  *template.Template
 }
 
 func (h setupHandlers) render(writer http.ResponseWriter, status int, data setupPageData) {
@@ -59,7 +38,7 @@ func (h setupHandlers) render(writer http.ResponseWriter, status int, data setup
 	headers.Set("Cache-Control", "no-store")
 	headers.Set("Referrer-Policy", "no-referrer")
 	writer.WriteHeader(status)
-	_ = setupPage.Execute(writer, data)
+	_ = h.page.Execute(writer, data)
 }
 
 func (h setupHandlers) failed(writer http.ResponseWriter, request *http.Request, err error) {

@@ -11,9 +11,10 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION)
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(shell cat .golangci-lint-version)
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
 AST_GREP ?= web/node_modules/.bin/ast-grep
+SPA_TAG := spa
 
-build:
-	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
+build: web.build
+	go build -tags $(SPA_TAG) -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/outpost ./cmd/outpost
 
 .PHONY: dist verify-reproducible
@@ -24,12 +25,12 @@ DIST_NAMES := $(addprefix outpost-,$(DIST_TARGETS)) $(addprefix customcode-,$(DI
 DIST_LDFLAGS := -s -w -buildid= $(LDFLAGS)
 SHA256SUM ?= $(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo shasum -a 256)
 
-dist:
+dist: web.build
 	mkdir -p $(DIST_DIR)
 	set -e; for name in $(DIST_NAMES); do \
 		command=$${name%%-*}; target=$${name#*-}; \
 		CGO_ENABLED=0 GOOS=$${target%-*} GOARCH=$${target#*-} GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
-			go build -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)" -o $(DIST_DIR)/$$name ./cmd/$$command; \
+			go build -tags $(SPA_TAG) -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)" -o $(DIST_DIR)/$$name ./cmd/$$command; \
 	done
 	cd $(DIST_DIR) && $(SHA256SUM) $(DIST_NAMES) > SHA256SUMS
 

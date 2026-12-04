@@ -49,6 +49,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
       - name: Build the release binaries and SHA256SUMS
         run: make dist VERSION="${GITHUB_REF_NAME#v}"
       - run: cat dist/SHA256SUMS
@@ -84,8 +88,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # Once `make dist` builds the SPA that the server binary embeds, Node is set up
-      # here, as in the release job. The Dockerfile itself builds nothing.
+      # `make dist` builds the SPA that the server binary embeds, so Node is set up here
+      # as in the release job. The Dockerfile itself builds nothing.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
       - name: Build the release binaries again
         run: make dist VERSION="${GITHUB_REF_NAME#v}"
       - name: Compare them with the SHA256SUMS of the release
