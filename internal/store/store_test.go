@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,8 +32,8 @@ func TestOpenCreatesTheDatabaseInAFreshDataDirectoryAtTheLatestSchemaVersion(t *
 	if err != nil {
 		t.Fatalf("SchemaVersion: %v", err)
 	}
-	if schemaVersion != "202612041214_stage_2_tables" {
-		t.Fatalf("schema version = %q, want %q", schemaVersion, "202612041214_stage_2_tables")
+	if newest := newestMigrationFileName(t); schemaVersion != newest {
+		t.Fatalf("schema version = %q, want %q", schemaVersion, newest)
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "customcode.db")); err != nil {
 		t.Fatalf("database file: %v", err)
@@ -145,4 +146,14 @@ func TestOpenWithoutADataDirectoryIsRefused(t *testing.T) {
 	if err == nil || err.Error() != "no data directory given" {
 		t.Fatalf("err = %v, want %q", err, "no data directory given")
 	}
+}
+
+func newestMigrationFileName(t *testing.T) string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("migrations", "*.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("migration files: %v (%v)", files, err)
+	}
+	slices.Sort(files)
+	return strings.TrimSuffix(filepath.Base(files[len(files)-1]), ".sql")
 }

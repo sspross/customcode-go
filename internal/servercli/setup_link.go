@@ -75,7 +75,7 @@ func printSetupLinkWhileNoAccountExists(ctx context.Context, opened *store.Store
 	if err != nil || exists {
 		return err
 	}
-	link, err := account.IssueSetupLink(ctx, opened, serverURL)
+	link, err := account.UnusedSetupLink(ctx, opened, serverURL)
 	if err != nil {
 		return err
 	}

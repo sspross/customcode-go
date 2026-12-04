@@ -52,11 +52,23 @@ func IssueSetupLink(ctx context.Context, opened *store.Store, serverURL string) 
 		return "", err
 	}
 	_, err = opened.DB().ExecContext(ctx,
-		`INSERT INTO setup_token (id, token_hash, created_at) VALUES (?, ?, ?)
-		 ON CONFLICT (id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at`,
-		onlySetupTokenID, tokenHash(token), store.Timestamp(time.Now()))
+		`INSERT INTO setup_token (id, token_hash, token, created_at) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (id) DO UPDATE SET token_hash = excluded.token_hash, token = excluded.token, created_at = excluded.created_at`,
+		onlySetupTokenID, tokenHash(token), token, store.Timestamp(time.Now()))
 	if err != nil {
 		return "", fmt.Errorf("store setup token: %w", err)
+	}
+	return serverURL + SetupPathPrefix + token, nil
+}
+
+func UnusedSetupLink(ctx context.Context, opened *store.Store, serverURL string) (string, error) {
+	var token string
+	err := opened.DB().QueryRowContext(ctx, "SELECT token FROM setup_token WHERE id = ?", onlySetupTokenID).Scan(&token)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("read setup token: %w", err)
+	}
+	if token == "" {
+		return IssueSetupLink(ctx, opened, serverURL)
 	}
 	return serverURL + SetupPathPrefix + token, nil
 }
