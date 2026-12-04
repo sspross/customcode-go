@@ -15,3 +15,7 @@
   in the environment (`statusline.DestinationOf`); the mark on the line shows that a report went out.
 - **The server keeps a snapshot per Terminal in memory only.** It is dropped when the Terminal's token
   is reset (`OnReset`), so a respawned shell never shows the model of the one before.
+- **The model-scoped weekly limit is fetched the same way, by a second detached copy**
+  (`startDetachedClaudeUsageRefresh`), because the status line input lacks it. The copy reads the
+  Machine's Claude Code login itself, so the token is never an argument of a process. The attempt is
+  marked before the copy starts (`ClaimRefresh`): a fetch that fails is not repeated on every line.
