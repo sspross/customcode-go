@@ -61,6 +61,7 @@ type runningServer struct {
 	url          string
 	stop         context.CancelFunc
 	exitCode     chan int
+	stdout       *lockedBuffer
 	stderr       *lockedBuffer
 }
 
@@ -68,7 +69,7 @@ func startServer(t *testing.T, args ...string) runningServer {
 	t.Helper()
 	ctx, stop := context.WithCancel(context.Background())
 	stdout, stderr := &lockedBuffer{}, &lockedBuffer{}
-	running := runningServer{stop: stop, exitCode: make(chan int, 1), stderr: stderr}
+	running := runningServer{stop: stop, exitCode: make(chan int, 1), stdout: stdout, stderr: stderr}
 	go func() { running.exitCode <- servercli.Serve(ctx, args, stdout, stderr) }()
 	t.Cleanup(stop)
 	deadline := time.Now().Add(waitSeconds * time.Second)

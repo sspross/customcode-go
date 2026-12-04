@@ -35,10 +35,22 @@ func addNetworkFlags(flags *flag.FlagSet) networkSettings {
 	return networkSettings{
 		listenAddress: flags.String(listenFlagName, environmentOr(listenEnvironmentVariable, defaultListenAddress),
 			"address to bind; anything other than loopback opens the server to the network ("+listenEnvironmentVariable+")"),
-		port: flags.String(portFlagName, environmentOr(portEnvironmentVariable, strconv.Itoa(defaultPort)),
-			"port to bind ("+portEnvironmentVariable+")"),
-		url: addURLFlag(flags),
+		port: addPortFlag(flags),
+		url:  addURLFlag(flags),
 	}
+}
+
+func addPortFlag(flags *flag.FlagSet) *string {
+	return flags.String(portFlagName, environmentOr(portEnvironmentVariable, strconv.Itoa(defaultPort)),
+		"port to bind ("+portEnvironmentVariable+")")
+}
+
+func parsePort(given string) (int, error) {
+	port, err := strconv.Atoi(given)
+	if err != nil || port < 0 || port > maxPort {
+		return 0, fmt.Errorf("port %q: want a number from 0 to %d", given, maxPort)
+	}
+	return port, nil
 }
 
 func addURLFlag(flags *flag.FlagSet) *string {
@@ -55,9 +67,9 @@ func environmentOr(variable, fallback string) string {
 }
 
 func (s networkSettings) bindAddress() (string, error) {
-	port, err := strconv.Atoi(*s.port)
-	if err != nil || port < 0 || port > maxPort {
-		return "", fmt.Errorf("port %q: want a number from 0 to %d", *s.port, maxPort)
+	port, err := parsePort(*s.port)
+	if err != nil {
+		return "", err
 	}
 	return net.JoinHostPort(*s.listenAddress, strconv.Itoa(port)), nil
 }
