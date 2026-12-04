@@ -29,5 +29,10 @@
   prompt after the Harness ended. `replayStripped` therefore removes those queries, and OSC 8
   hyperlinks, from a replay only; live output keeps them. The OSC 7501 query stays in: the Outpost
   answers it, the browser never does.
+- **The viewer is attached before its shell is requested.** Output that reached the server between
+  the spawn and the attach would come to the viewer that caused the spawn as a replay, with the
+  queries of the shell's first prompt stripped and never answered. `Runtime.Start` therefore requests
+  no shell while no viewer is attached, which makes the other order fail at once instead of once in a
+  thousand runs on a slow host.
 - **Disconnected output is kept on the Machine**, in a ring buffer per Terminal, and replayed on
   `attach`. The server cannot buffer what never reached it.

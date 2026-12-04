@@ -33,7 +33,7 @@ in `web/.node-version`.
 | --- | --- |
 | `make build` | builds `bin/customcode` and `bin/outpost` |
 | `make test` | runs the Go tests and the SPA tests |
-| `make lint` | runs the static checks for Go and the SPA |
+| `make lint` | runs the static checks for Go, the SPA, the shell scripts and the workflows; the workflow audit needs `GH_TOKEN` or a `gh` login |
 | `make format` | applies formatting |
 | `make docs` | regenerates the generated blocks in `docs/` |
 | `make schema` | regenerates the SPA and Go API types from `api/openapi.json` |

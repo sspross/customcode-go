@@ -1,6 +1,6 @@
 .PHONY: build test docs
 .PHONY: licenses notices
-.PHONY: test.race lint lint.shell lint.golangci lint.comments lint.tidy lint.vulnerabilities format
+.PHONY: test.race lint lint.shell lint.workflows lint.golangci lint.comments lint.tidy lint.vulnerabilities format
 .PHONY: test.go test.web lint.go lint.web web.install web.build web.dev
 
 MODULE := github.com/sspross/customcode-go
@@ -113,10 +113,13 @@ test.e2e: build e2e.install
 e2e.install: | web/node_modules
 	cd web && npx playwright install $(PLAYWRIGHT_INSTALL_FLAGS) chromium
 
-lint: lint.go lint.web lint.shell schema.check
+lint: lint.go lint.web lint.shell lint.workflows schema.check
 
 lint.shell:
 	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh scripts/install-test/*.sh scripts/rehearsal/*.sh
+
+lint.workflows:
+	sh scripts/zizmor.sh .
 
 lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
 

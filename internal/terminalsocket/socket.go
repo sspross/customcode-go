@@ -139,6 +139,13 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 	socket.SetReadLimit(maxViewerFrameBytes)
 
 	runtime := s.terminals.GetOrCreate(int(terminalID))
+	viewer := runtime.Attach(func(frame terminal.Frame) error {
+		if frame.IsControl {
+			return socket.Write(ctx, websocket.MessageText, frame.Data)
+		}
+		return socket.Write(ctx, websocket.MessageBinary, frame.Data)
+	})
+	defer runtime.Detach(viewer)
 	target, found, err := s.spawnTargetOf(ctx, terminalID)
 	_, connected := s.connectionOf(target)
 	switch {
@@ -156,13 +163,6 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 		}
 		runtime.MarkUnreachable()
 	}
-	viewer := runtime.Attach(func(frame terminal.Frame) error {
-		if frame.IsControl {
-			return socket.Write(ctx, websocket.MessageText, frame.Data)
-		}
-		return socket.Write(ctx, websocket.MessageBinary, frame.Data)
-	})
-	defer runtime.Detach(viewer)
 
 	for {
 		messageType, data, err := socket.Read(ctx)
