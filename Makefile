@@ -83,6 +83,14 @@ FROZEN_OUTPOST_TAG ?= v0.1.0-rc.2
 test.frozen-upgrade:
 	FROZEN_OUTPOST_TAG=$(FROZEN_OUTPOST_TAG) sh scripts/test-frozen-upgrade.sh
 
+.PHONY: test.rehearsal
+
+RELEASE ?=
+FIRST ?=
+
+test.rehearsal: e2e.install
+	RELEASE=$(RELEASE) FIRST=$(FIRST) DOCKER=$(DOCKER) sh scripts/rehearse-release.sh
+
 PLAYWRIGHT_INSTALL_FLAGS ?=
 E2E_ARGS ?=
 
@@ -95,7 +103,7 @@ e2e.install: | web/node_modules
 lint: lint.go lint.web lint.shell schema.check
 
 lint.shell:
-	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh scripts/install-test/*.sh
+	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh scripts/install-test/*.sh scripts/rehearsal/*.sh
 
 lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
 
