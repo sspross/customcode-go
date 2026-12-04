@@ -221,6 +221,27 @@ func TestTheTokenInAShellsEnvironmentResolvesToItsTerminalUntilTheTerminalIsDele
 	}
 }
 
+func TestAShellIsRequestedOnlyAfterItsTokenResolves(t *testing.T) {
+	stack, tokens := stackWithTokens(t)
+	place := stack.workplace()
+	outpost := stack.connectReporting(place.machine, wire.ConfigStates{"claude": applied()})
+	registering, resolvedWhileRegistering := make(chan struct{}), make(chan struct{})
+	tokens.OnReset(func(int) {
+		close(registering)
+		<-resolvedWhileRegistering
+	})
+
+	stack.silentViewer(place.terminalID)
+	<-registering
+	outpost.ExpectNothing()
+	close(resolvedWhileRegistering)
+
+	token := nextSpawn(t, outpost).Env["CUSTOMCODE_TERMINAL_ID"]
+	if terminalID, found := tokens.Resolve(token); !found || terminalID != place.terminalID {
+		t.Fatalf("Resolve = %d, %v; want terminal %d", terminalID, found, place.terminalID)
+	}
+}
+
 func TestDeletingAProjectRetiresTheTokensOfItsTerminals(t *testing.T) {
 	stack, tokens := stackWithTokens(t)
 	place := stack.workplace()
