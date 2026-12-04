@@ -61,6 +61,7 @@ func TestMakeDistWritesTheEightReleaseBinariesAndTheirChecksums(t *testing.T) {
 		"customcode-darwin-arm64",
 		"customcode-linux-amd64",
 		"customcode-linux-arm64",
+		"install.sh",
 		"outpost-darwin-amd64",
 		"outpost-darwin-arm64",
 		"outpost-linux-amd64",
@@ -68,6 +69,18 @@ func TestMakeDistWritesTheEightReleaseBinariesAndTheirChecksums(t *testing.T) {
 	}
 	if !slices.Equal(names, wantNames) {
 		t.Fatalf("files in the dist directory: %q, want %q", names, wantNames)
+	}
+
+	released, err := os.ReadFile(filepath.Join(distDirectory, "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkedIn, err := os.ReadFile(filepath.Join(repositoryRoot(t), "scripts", "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(released, checkedIn) {
+		t.Error("install.sh in the dist directory is not scripts/install.sh")
 	}
 
 	checksums, err := os.ReadFile(filepath.Join(distDirectory, "SHA256SUMS"))

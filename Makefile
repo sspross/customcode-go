@@ -46,6 +46,7 @@ dist: web.build outpost.builds
 		GOOS=$${target%-*} GOARCH=$${target#*-} $(RELEASE_BUILD) -tags $(SERVER_TAGS) -o $(DIST_DIR)/customcode-$$target ./cmd/customcode; \
 	done
 	cd $(DIST_DIR) && $(SHA256SUM) $(DIST_NAMES) > SHA256SUMS
+	cp scripts/install.sh $(DIST_DIR)/install.sh
 
 verify-reproducible:
 	VERSION=$(VERSION) sh scripts/verify-reproducible.sh
@@ -70,7 +71,10 @@ test.web: | web/node_modules
 test.race:
 	go test -race -timeout $(RACE_TEST_TIMEOUT_MINUTES)m ./...
 
-.PHONY: test.e2e e2e.install
+.PHONY: test.e2e e2e.install test.install
+
+test.install:
+	sh scripts/test-install.sh
 
 PLAYWRIGHT_INSTALL_FLAGS ?=
 E2E_ARGS ?=
@@ -84,7 +88,7 @@ e2e.install: | web/node_modules
 lint: lint.go lint.web lint.shell schema.check
 
 lint.shell:
-	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh
+	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh scripts/install-test/*.sh
 
 lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
 
