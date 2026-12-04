@@ -25,7 +25,22 @@ func setupLinkCommand() cli.Command {
 }
 
 func runSetupLink(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("customcode "+setupLinkCommandName, flag.ContinueOnError)
+	return printNewSetupLink(setupLinkCommandName, refusedOnceAnAccountExists, args, stdout, stderr)
+}
+
+func refusedOnceAnAccountExists(accountExists bool) error {
+	if accountExists {
+		return errAccountExists
+	}
+	return nil
+}
+
+func printNewSetupLink(commandName string, refusal func(accountExists bool) error, args []string, stdout, stderr io.Writer) int {
+	failed := func(err error, exitCode int) int {
+		_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", commandName, err)
+		return exitCode
+	}
+	flags := flag.NewFlagSet("customcode "+commandName, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dataDir := addDataDirFlag(flags)
 	port := addPortFlag(flags)
@@ -34,40 +49,35 @@ func runSetupLink(args []string, stdout, stderr io.Writer) int {
 		return usageExitCode
 	}
 	if *dataDir == "" {
-		return setupLinkFailed(stderr, errNoDataDir, usageExitCode)
+		return failed(errNoDataDir, usageExitCode)
 	}
 	serverPort, err := parsePort(*port)
 	if err != nil {
-		return setupLinkFailed(stderr, err, usageExitCode)
+		return failed(err, usageExitCode)
 	}
 	ctx := context.Background()
 	opened, err := store.Open(ctx, *dataDir)
 	if err != nil {
-		return setupLinkFailed(stderr, err, failureExitCode)
+		return failed(err, failureExitCode)
 	}
 	defer func() { _ = opened.Close() }()
 	serverURL, err := resolveURL(ctx, opened, *url, serverPort)
 	if err != nil {
-		return setupLinkFailed(stderr, err, usageExitCode)
+		return failed(err, usageExitCode)
 	}
 	exists, err := account.Exists(ctx, opened)
 	if err != nil {
-		return setupLinkFailed(stderr, err, failureExitCode)
+		return failed(err, failureExitCode)
 	}
-	if exists {
-		return setupLinkFailed(stderr, errAccountExists, failureExitCode)
+	if err := refusal(exists); err != nil {
+		return failed(err, failureExitCode)
 	}
 	link, err := account.IssueSetupLink(ctx, opened, serverURL)
 	if err != nil {
-		return setupLinkFailed(stderr, err, failureExitCode)
+		return failed(err, failureExitCode)
 	}
 	_, _ = fmt.Fprintln(stdout, link)
 	return 0
-}
-
-func setupLinkFailed(stderr io.Writer, err error, exitCode int) int {
-	_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", setupLinkCommandName, err)
-	return exitCode
 }
 
 func printSetupLinkWhileNoAccountExists(ctx context.Context, opened *store.Store, serverURL string, stdout io.Writer) error {

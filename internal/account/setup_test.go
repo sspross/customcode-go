@@ -243,25 +243,10 @@ func TestTheSessionCookieIsSecureOnlyWhenTheRequestCameOverHTTPS(t *testing.T) {
 	}
 }
 
-func TestNoRequestCreatesASecondAccount(t *testing.T) {
-	server := newSetupServer(t)
-	usedLink := server.issueLink(t)
-	if response := server.post(usedLink, "owner", chosenPassword); response.status != http.StatusSeeOther {
-		t.Fatalf("first account: status = %d; want 303", response.status)
-	}
-
-	reused := server.post(usedLink, "intruder", "another password")
-	assertInvalidLinkPage(t, reused.status, reused.body)
-
-	laterLink := server.issueLink(t)
-	later := server.post(laterLink, "intruder", "another password")
-	assertInvalidLinkPage(t, later.status, later.body)
-	if reused.cookie != nil || later.cookie != nil {
-		t.Fatal("a refused request got a session cookie")
-	}
-
+func (s setupServer) usernames(t *testing.T) []string {
+	t.Helper()
 	var usernames []string
-	rows, err := server.store.DB().QueryContext(context.Background(), "SELECT username FROM account")
+	rows, err := s.store.DB().QueryContext(context.Background(), "SELECT username FROM account")
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
@@ -276,8 +261,81 @@ func TestNoRequestCreatesASecondAccount(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatalf("rows: %v", err)
 	}
-	if len(usernames) != 1 || usernames[0] != "owner" {
+	return usernames
+}
+
+func TestAUsedLinkChangesNothing(t *testing.T) {
+	server := newSetupServer(t)
+	usedLink := server.issueLink(t)
+	if response := server.post(usedLink, "owner", chosenPassword); response.status != http.StatusSeeOther {
+		t.Fatalf("first account: status = %d; want 303", response.status)
+	}
+
+	reused := server.post(usedLink, "intruder", "another password")
+
+	assertInvalidLinkPage(t, reused.status, reused.body)
+	if reused.cookie != nil {
+		t.Fatal("a refused request got a session cookie")
+	}
+	if usernames := server.usernames(t); len(usernames) != 1 || usernames[0] != "owner" {
 		t.Fatalf("accounts = %v; want only owner", usernames)
+	}
+}
+
+func TestALinkIssuedWhileAnAccountExistsReplacesItAndEndsEverySession(t *testing.T) {
+	server := newSetupServer(t).withAccount(t)
+	earlier := server.loggedIn(t)
+	link := server.issueLink(t)
+
+	if valid, err := account.SessionIsValid(context.Background(), server.store, earlier.session.Value); err != nil || !valid {
+		t.Fatalf("session after the link was issued: valid = %v (%v); want true", valid, err)
+	}
+	if received := server.logIn("owner", chosenPassword, ""); received.status != http.StatusSeeOther {
+		t.Fatalf("the old password after the link was issued: status = %d; want 303", received.status)
+	}
+
+	replaced := server.post(link, "keeper", "a brand new long password")
+
+	if replaced.status != http.StatusSeeOther || replaced.cookie == nil {
+		t.Fatalf("use the link: status = %d, cookie = %v; want 303 with a session cookie", replaced.status, replaced.cookie)
+	}
+	if usernames := server.usernames(t); len(usernames) != 1 || usernames[0] != "keeper" {
+		t.Fatalf("accounts = %v; want only keeper", usernames)
+	}
+	if valid, err := account.SessionIsValid(context.Background(), server.store, earlier.session.Value); err != nil || valid {
+		t.Fatalf("the earlier session: valid = %v (%v); want false", valid, err)
+	}
+	if valid, err := account.SessionIsValid(context.Background(), server.store, replaced.cookie.Value); err != nil || !valid {
+		t.Fatalf("the session of the link's user: valid = %v (%v); want true", valid, err)
+	}
+	if received := server.logIn("owner", chosenPassword, ""); received.status != http.StatusOK || len(received.cookies) != 0 {
+		t.Fatalf("the old credentials: status = %d, cookies = %v; want the form again", received.status, received.cookies)
+	}
+	if received := server.logIn("keeper", "a brand new long password", ""); received.status != http.StatusSeeOther {
+		t.Fatalf("the new credentials: status = %d; want 303", received.status)
+	}
+	again := server.post(link, "intruder", "another password")
+	assertInvalidLinkPage(t, again.status, again.body)
+}
+
+func TestARefusedFormOnAResetLinkKeepsTheOldCredentials(t *testing.T) {
+	server := newSetupServer(t).withAccount(t)
+	earlier := server.loggedIn(t)
+	link := server.issueLink(t)
+
+	refused := server.post(link, "keeper", "short")
+
+	if refused.status != http.StatusUnprocessableEntity {
+		t.Fatalf("a refused form: status = %d; want 422", refused.status)
+	}
+	if refused.cookie != nil {
+		t.Fatal("a refused form got a session cookie")
+	}
+	if valid, err := account.SessionIsValid(context.Background(), server.store, earlier.session.Value); err != nil || !valid {
+		t.Fatalf("the earlier session: valid = %v (%v); want true", valid, err)
+	}
+	if received := server.logIn("owner", chosenPassword, ""); received.status != http.StatusSeeOther {
+		t.Fatalf("the old credentials: status = %d; want 303", received.status)
 	}
 }
 

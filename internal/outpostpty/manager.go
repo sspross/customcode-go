@@ -26,7 +26,6 @@ type Manager struct {
 
 	lock      sync.Mutex
 	terminals map[uint32]*terminal
-	session   *outpost.Session
 }
 
 func New(options Options) *Manager {
@@ -56,6 +55,8 @@ func (manager *Manager) Register(client *outpost.Client) {
 	client.Handle(wire.Resize{}.Type(), manager.handleResize)
 	client.Handle(wire.Pause{}.Type(), manager.handlePause)
 	client.Handle(wire.Resume{}.Type(), manager.handleResume)
+	client.Handle(wire.Attach{}.Type(), manager.handleAttach)
+	client.OnConnect(manager.forgetAnnouncedExits)
 	client.HandleFrames(manager.handleInput)
 }
 
@@ -63,8 +64,13 @@ func (manager *Manager) Terminals() wire.HelloTerminals {
 	manager.lock.Lock()
 	defer manager.lock.Unlock()
 	announced := make(wire.HelloTerminals, 0, len(manager.terminals))
-	for terminalID := range manager.terminals {
-		announced = append(announced, wire.HelloTerminal{TerminalID: terminalID, Alive: true})
+	for terminalID, terminal := range manager.terminals {
+		if !terminal.exited.Load() {
+			announced = append(announced, wire.HelloTerminal{TerminalID: terminalID, Alive: true})
+			continue
+		}
+		terminal.exitAnnounced = true
+		announced = append(announced, wire.HelloTerminal{TerminalID: terminalID, Alive: false, ExitCode: terminal.exitCode})
 	}
 	slices.SortFunc(announced, func(left, right wire.HelloTerminal) int {
 		return int(int64(left.TerminalID) - int64(right.TerminalID))
@@ -82,23 +88,32 @@ func (manager *Manager) Close() {
 	}
 }
 
-func (manager *Manager) currentSession() *outpost.Session {
+func (manager *Manager) forgetAnnouncedExits(context.Context, *outpost.Session) {
 	manager.lock.Lock()
 	defer manager.lock.Unlock()
-	return manager.session
+	for terminalID, terminal := range manager.terminals {
+		if terminal.exitAnnounced {
+			delete(manager.terminals, terminalID)
+		}
+	}
 }
 
-func (manager *Manager) serving(session *outpost.Session, terminalID uint32) *terminal {
+func (manager *Manager) serving(terminalID uint32) *terminal {
 	manager.lock.Lock()
 	defer manager.lock.Unlock()
-	manager.session = session
 	return manager.terminals[terminalID]
 }
 
-func (manager *Manager) take(session *outpost.Session, terminalID uint32) *terminal {
+func (manager *Manager) running(terminalID uint32) *terminal {
+	if terminal := manager.serving(terminalID); terminal != nil && !terminal.exited.Load() {
+		return terminal
+	}
+	return nil
+}
+
+func (manager *Manager) take(terminalID uint32) *terminal {
 	manager.lock.Lock()
 	defer manager.lock.Unlock()
-	manager.session = session
 	taken := manager.terminals[terminalID]
 	delete(manager.terminals, terminalID)
 	return taken
@@ -127,14 +142,14 @@ func (manager *Manager) handleSpawn(ctx context.Context, session *outpost.Sessio
 	if !isSpawn {
 		return unexpected("spawn", message)
 	}
-	if replaced := manager.take(session, spawn.TerminalID); replaced != nil {
+	if replaced := manager.take(spawn.TerminalID); replaced != nil {
 		replaced.endSilently()
 	}
 	directory := expandTilde(spawn.Dir, manager.homeDirectory)
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		return manager.refuseSpawn(ctx, session, spawn.TerminalID, noSuchDirectoryText+directory)
 	}
-	terminal, err := manager.start(spawn, directory)
+	terminal, err := manager.start(session, spawn, directory)
 	if err != nil {
 		return manager.refuseSpawn(ctx, session, spawn.TerminalID, err.Error())
 	}
@@ -150,54 +165,72 @@ func (manager *Manager) refuseSpawn(ctx context.Context, session *outpost.Sessio
 	return session.Send(ctx, wire.SpawnResult{TerminalID: terminalID, OK: false, Error: reason})
 }
 
-func (manager *Manager) handleKill(_ context.Context, session *outpost.Session, message wire.Message) error {
+func (manager *Manager) handleKill(_ context.Context, _ *outpost.Session, message wire.Message) error {
 	kill, isKill := message.(wire.Kill)
 	if !isKill {
 		return unexpected("kill", message)
 	}
-	if killed := manager.take(session, kill.TerminalID); killed != nil {
+	if killed := manager.take(kill.TerminalID); killed != nil {
 		killed.endSilently()
 		manager.logger.Info("kill", "terminal_id", kill.TerminalID)
 	}
 	return nil
 }
 
-func (manager *Manager) handleResize(_ context.Context, session *outpost.Session, message wire.Message) error {
+func (manager *Manager) handleResize(_ context.Context, _ *outpost.Session, message wire.Message) error {
 	resize, isResize := message.(wire.Resize)
 	if !isResize {
 		return unexpected("resize", message)
 	}
-	if terminal := manager.serving(session, resize.TerminalID); terminal != nil {
+	if terminal := manager.running(resize.TerminalID); terminal != nil {
 		terminal.resize(resize.Cols, resize.Rows)
 	}
 	return nil
 }
 
-func (manager *Manager) handlePause(_ context.Context, session *outpost.Session, message wire.Message) error {
+func (manager *Manager) handlePause(_ context.Context, _ *outpost.Session, message wire.Message) error {
 	pause, isPause := message.(wire.Pause)
 	if !isPause {
 		return unexpected("pause", message)
 	}
-	if terminal := manager.serving(session, pause.TerminalID); terminal != nil {
+	if terminal := manager.running(pause.TerminalID); terminal != nil {
 		terminal.flow.pause()
 	}
 	return nil
 }
 
-func (manager *Manager) handleResume(_ context.Context, session *outpost.Session, message wire.Message) error {
+func (manager *Manager) handleResume(_ context.Context, _ *outpost.Session, message wire.Message) error {
 	resume, isResume := message.(wire.Resume)
 	if !isResume {
 		return unexpected("resume", message)
 	}
-	if terminal := manager.serving(session, resume.TerminalID); terminal != nil {
+	if terminal := manager.running(resume.TerminalID); terminal != nil {
 		terminal.flow.resume()
 	}
 	return nil
 }
 
-func (manager *Manager) handleInput(_ context.Context, session *outpost.Session, terminalID uint32, payload []byte) error {
-	if terminal := manager.serving(session, terminalID); terminal != nil {
+func (manager *Manager) handleInput(_ context.Context, _ *outpost.Session, terminalID uint32, payload []byte) error {
+	if terminal := manager.running(terminalID); terminal != nil {
 		terminal.input.add(payload)
 	}
+	return nil
+}
+
+func (manager *Manager) handleAttach(ctx context.Context, session *outpost.Session, message wire.Message) error {
+	attach, isAttach := message.(wire.Attach)
+	if !isAttach {
+		return unexpected("attach", message)
+	}
+	terminal := manager.serving(attach.TerminalID)
+	if terminal == nil {
+		manager.logger.Debug("attach for unknown terminal", "terminal_id", attach.TerminalID)
+		return nil
+	}
+	replayedBytes, err := terminal.attach(ctx, session)
+	if err != nil {
+		return err
+	}
+	manager.logger.Info("attach", "terminal_id", attach.TerminalID, "replayed_bytes", replayedBytes)
 	return nil
 }

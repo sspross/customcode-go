@@ -29,6 +29,8 @@ type Handler func(ctx context.Context, session *Session, message wire.Message) e
 
 type FrameHandler func(ctx context.Context, session *Session, terminalID uint32, payload []byte) error
 
+type ConnectHook func(ctx context.Context, session *Session)
+
 type Options struct {
 	Hostname  string
 	Terminals func() wire.HelloTerminals
@@ -48,6 +50,7 @@ type Client struct {
 	httpClient   *http.Client
 	handlers     map[string]Handler
 	frameHandler FrameHandler
+	connectHooks []ConnectHook
 
 	activeEndpointLock sync.Mutex
 	activeEndpoint     string
@@ -135,6 +138,10 @@ func (client *Client) Handle(typeName string, handler Handler) {
 
 func (client *Client) HandleFrames(handler FrameHandler) {
 	client.frameHandler = handler
+}
+
+func (client *Client) OnConnect(hook ConnectHook) {
+	client.connectHooks = append(client.connectHooks, hook)
 }
 
 func (client *Client) ActiveEndpoint() string {
@@ -275,6 +282,11 @@ func (client *Client) serve(ctx context.Context, conn *websocket.Conn) websocket
 		endSession()
 		writer.Wait()
 	}()
+	for _, hook := range client.connectHooks {
+		if err := callSurvivingAPanic(func() error { hook(sessionCtx, session); return nil }); err != nil {
+			client.logger.Error("connect hook failed", "error", err.Error())
+		}
+	}
 	for {
 		messageType, frame, err := conn.Read(sessionCtx)
 		if err != nil {

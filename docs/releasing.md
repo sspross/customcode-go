@@ -195,6 +195,81 @@ hashes and detected licences, and the Go standard library with the toolchain ver
 It carries no timestamp and no serial number, so two runs on one commit give the same
 file. The file is generated for a release and is not checked in.
 
+## Container image
+
+The image holds the release binary and builds nothing itself. `Dockerfile` copies
+`customcode-linux-<arch>` out of the `dist/` directory, which is the build context, so
+the binary inside the image is the one listed in `SHA256SUMS`.
+
+What the image sets:
+
+- Base: `gcr.io/distroless/static-debian13:nonroot`, pinned by digest. It has CA
+  certificates, time zone data and `/tmp`, and no shell.
+- User: the numeric `65532:65532`, not root.
+- Data directory: `/var/lib/customcode`, owned by that user, mode `0700`, declared a
+  volume and set as `CUSTOMCODE_DATA_DIR`.
+- `CUSTOMCODE_LISTEN=0.0.0.0`. The binary's default stays `127.0.0.1`; inside a
+  container a published port could not reach that. The port is published to the
+  host's loopback instead: `--publish 127.0.0.1:8000:8000`.
+- Entry point `customcode`, default command `serve`. `docker run <image> version`
+  prints the version.
+
+To build and try it locally, for the host's architecture:
+
+```
+make image VERSION=<version>
+docker run --rm customcode:<version> version
+docker run --rm --volume customcode-data:/var/lib/customcode --publish 127.0.0.1:8000:8000 customcode:<version>
+```
+
+`IMAGE=<name:tag>` names the image and `IMAGE_PLATFORM=linux/amd64` or `linux/arm64`
+picks the other architecture.
+
+In a release, the `image` job of `release.yml` runs after the GitHub release exists.
+It:
+
+1. runs `make dist` again and fails unless its `SHA256SUMS` equals the one attached to
+   the release;
+2. builds one image for `linux/amd64` and `linux/arm64` and pushes it to
+   `ghcr.io/sspross/customcode-go` with `scripts/publish-image.sh`;
+3. attests the build provenance of the image digest and stores the attestation in the
+   registry.
+
+Tags: a stable version `1.2.3` is pushed as `1.2.3`, `1.2` and `latest`. A pre-release
+(`1.3.0-rc.1`) gets its exact tag only, so `latest` and `1.3` never point to one.
+`latest` is the stable release tagged last, so a patch for an older minor line moves
+it back; re-run the `image` job of the newest release afterwards.
+
+BuildKit's own provenance manifest is switched off (`--provenance=false`); the GitHub
+attestation is the one provenance statement.
+
+To check that an image holds the released binary:
+
+```
+container=$(docker create ghcr.io/sspross/customcode-go:<version>)
+docker cp "$container":/usr/local/bin/customcode customcode-from-image
+docker rm "$container"
+sha256sum customcode-from-image
+```
+
+The digest is the `customcode-linux-<arch>` line of the release's `SHA256SUMS`. To
+check the attestation:
+
+```
+gh attestation verify oci://ghcr.io/sspross/customcode-go:<version> --repo sspross/customcode-go
+```
+
+### Attestations while the repository is private
+
+GitHub offers attestations for a private repository on Enterprise plans only. Both
+attestation steps of `release.yml`, the one for the binaries and the one for the
+image, therefore run only when the repository is public
+(`!github.event.repository.private`) and are skipped otherwise. A release cut before
+publication, such as an `-rc`, succeeds and has checksums, SBOM, notices and the
+image, but no attestation, and `gh attestation verify` finds nothing for it. The
+first release tagged after the repository is public is attested with no change to
+the workflow.
+
 ## Security advisories
 
 Vulnerability reports arrive through GitHub private vulnerability reporting, as

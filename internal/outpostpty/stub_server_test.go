@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,12 +33,20 @@ type received struct {
 }
 
 type stubServer struct {
-	t        *testing.T
-	URL      string
-	conn     *websocket.Conn
-	ctx      context.Context
-	received chan received
-	manager  *outpostpty.Manager
+	t           *testing.T
+	URL         string
+	conn        *websocket.Conn
+	ctx         context.Context
+	received    chan received
+	manager     *outpostpty.Manager
+	connections chan accepted
+	mayRedial   chan struct{}
+	noticedLoss chan struct{}
+}
+
+type accepted struct {
+	conn  *websocket.Conn
+	hello wire.Hello
 }
 
 type machine struct {
@@ -48,7 +57,13 @@ type machine struct {
 func startOutpost(t *testing.T, onMachine machine) *stubServer {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	connections := make(chan *websocket.Conn, 1)
+	server := &stubServer{
+		t:           t,
+		ctx:         ctx,
+		connections: make(chan accepted, 1),
+		mayRedial:   make(chan struct{}),
+		noticedLoss: make(chan struct{}, 16),
+	}
 	released := make(chan struct{})
 	mux := http.NewServeMux()
 	mux.HandleFunc(wire.OutpostPath, func(writer http.ResponseWriter, request *http.Request) {
@@ -58,7 +73,18 @@ func startOutpost(t *testing.T, onMachine machine) *stubServer {
 		}
 		defer func() { _ = conn.CloseNow() }()
 		conn.SetReadLimit(1 << 20)
-		if _, _, err := conn.Read(ctx); err != nil {
+		_, helloFrame, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		message, err := wire.Decode(helloFrame)
+		if err != nil {
+			t.Errorf("decode the hello: %v", err)
+			return
+		}
+		hello, isHello := message.(wire.Hello)
+		if !isHello {
+			t.Errorf("the first frame is %q, want hello", message.Type())
 			return
 		}
 		helloOK, err := wire.Encode(wire.HelloOK{MachineID: 7, Name: "laptop", ServerVersion: "1.2.3"})
@@ -69,34 +95,35 @@ func startOutpost(t *testing.T, onMachine machine) *stubServer {
 		if err := conn.Write(ctx, websocket.MessageText, helloOK); err != nil {
 			return
 		}
-		connections <- conn
+		server.connections <- accepted{conn: conn, hello: hello}
 		<-released
 	})
 	httpServer := httptest.NewServer(mux)
+	server.URL = httpServer.URL
 
 	if onMachine.homeDirectory == "" {
 		onMachine.homeDirectory = t.TempDir()
 	}
 	environ := append([]string{"SHELL=/bin/sh", "PATH=/usr/bin:/bin", "PS1=", "ENV="}, onMachine.environ...)
-	manager := outpostpty.New(outpostpty.Options{
+	server.manager = outpostpty.New(outpostpty.Options{
 		Environ:       func() []string { return environ },
 		HomeDirectory: onMachine.homeDirectory,
 	})
 	client, err := outpost.New(
 		outpost.Config{Endpoints: []string{httpServer.URL}, Credential: "secret-credential"},
-		outpost.Options{Hostname: "laptop", Terminals: manager.Terminals},
+		outpost.Options{Hostname: "laptop", Terminals: server.manager.Terminals, Sleep: server.sleepUntilRedialIsAllowed},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.Register(client)
+	server.manager.Register(client)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
 		_ = client.Run(ctx)
 	}()
 	t.Cleanup(func() {
-		manager.Close()
+		server.manager.Close()
 		cancel()
 		close(released)
 		<-stopped
@@ -104,20 +131,58 @@ func startOutpost(t *testing.T, onMachine machine) *stubServer {
 		httpServer.Close()
 	})
 
-	server := &stubServer{t: t, URL: httpServer.URL, ctx: ctx, received: make(chan received, 4096), manager: manager}
-	select {
-	case server.conn = <-connections:
-	case <-time.After(testWaitSeconds * time.Second):
-		t.Fatal("timed out waiting for the Outpost to connect")
-	}
-	go server.pump()
+	server.awaitConnection()
 	return server
 }
 
-func (server *stubServer) pump() {
-	defer close(server.received)
+func (server *stubServer) sleepUntilRedialIsAllowed(ctx context.Context, _ time.Duration) error {
+	server.noticedLoss <- struct{}{}
+	select {
+	case <-server.mayRedial:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (server *stubServer) awaitConnection() wire.Hello {
+	server.t.Helper()
+	select {
+	case connection := <-server.connections:
+		server.conn = connection.conn
+		server.received = make(chan received, 4096)
+		go server.pump(server.conn, server.received)
+		return connection.hello
+	case <-time.After(testWaitSeconds * time.Second):
+		server.t.Fatal("timed out waiting for the Outpost to connect")
+		panic("unreachable")
+	}
+}
+
+func (server *stubServer) disconnect() {
+	server.t.Helper()
+	_ = server.conn.CloseNow()
+	select {
+	case <-server.noticedLoss:
+	case <-time.After(testWaitSeconds * time.Second):
+		server.t.Fatal("timed out waiting for the Outpost to notice the lost connection")
+	}
+}
+
+func (server *stubServer) reconnect() wire.Hello {
+	server.t.Helper()
+	select {
+	case server.mayRedial <- struct{}{}:
+	case <-time.After(testWaitSeconds * time.Second):
+		server.t.Fatal("timed out waiting for the Outpost to notice the lost connection")
+	}
+	return server.awaitConnection()
+}
+
+func (server *stubServer) pump(conn *websocket.Conn, arrived chan<- received) {
+	defer close(arrived)
 	for {
-		messageType, frame, err := server.conn.Read(server.ctx)
+		messageType, frame, err := conn.Read(server.ctx)
 		if err != nil {
 			return
 		}
@@ -127,7 +192,7 @@ func (server *stubServer) pump() {
 				server.t.Errorf("the Outpost sent a short frame")
 				return
 			}
-			server.received <- received{terminalID: terminalID, output: payload}
+			arrived <- received{terminalID: terminalID, output: payload}
 			continue
 		}
 		message, err := wire.Decode(frame)
@@ -135,7 +200,7 @@ func (server *stubServer) pump() {
 			server.t.Errorf("decode %s: %v", frame, err)
 			return
 		}
-		server.received <- received{message: message}
+		arrived <- received{message: message}
 	}
 }
 
@@ -258,4 +323,49 @@ func waitUntilReaped(t *testing.T, pid int) {
 		time.Sleep(pollMilliseconds * time.Millisecond)
 	}
 	t.Fatalf("process %d is still there", pid)
+}
+
+func (server *stubServer) replay(terminalID uint32) string {
+	server.t.Helper()
+	server.send(wire.Attach{TerminalID: terminalID})
+	var replayed bytes.Buffer
+	for {
+		item := server.next("the attach_done")
+		if item.message == nil {
+			if item.terminalID != terminalID {
+				server.t.Fatalf("replay for terminal %d, want %d", item.terminalID, terminalID)
+			}
+			replayed.Write(item.output)
+			continue
+		}
+		if want := (wire.AttachDone{TerminalID: terminalID}); item.message != want {
+			server.t.Fatalf("got %#v, want %#v", item.message, want)
+		}
+		return replayed.String()
+	}
+}
+
+func (server *stubServer) silenceEcho(terminalID uint32) {
+	server.t.Helper()
+	server.typeInto(terminalID, "stty -echo; echo ready-$((1+1))\n")
+	server.outputUntil(terminalID, "ready-2\r\n")
+}
+
+func waitUntilExists(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(testWaitSeconds * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(pollMilliseconds * time.Millisecond)
+	}
+	t.Fatalf("%s did not appear", path)
+}
+
+func touch(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }

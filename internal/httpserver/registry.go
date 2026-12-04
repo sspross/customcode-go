@@ -16,8 +16,9 @@ type Dependencies struct {
 type RouteSet func(routes *Routes, dependencies Dependencies)
 
 type Routes struct {
-	mux     *http.ServeMux
-	origins originPolicy
+	mux      *http.ServeMux
+	origins  originPolicy
+	patterns []string
 }
 
 var registeredRouteSets []RouteSet
@@ -50,7 +51,16 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 	return routes.mux, nil
 }
 
+func RegisteredPatterns() []string {
+	routes := &Routes{mux: http.NewServeMux()}
+	for _, routeSet := range registeredRouteSets {
+		routeSet(routes, Dependencies{})
+	}
+	return routes.patterns
+}
+
 func (r *Routes) Handle(pattern string, handler http.Handler) {
+	r.patterns = append(r.patterns, pattern)
 	r.mux.Handle(pattern, r.origins.checked(handler))
 }
 
@@ -59,5 +69,6 @@ func (r *Routes) HandleFunc(pattern string, handler http.HandlerFunc) {
 }
 
 func (r *Routes) HandleWithoutOriginCheck(pattern string, handler http.Handler) {
+	r.patterns = append(r.patterns, pattern)
 	r.mux.Handle(pattern, handler)
 }
