@@ -17,6 +17,7 @@ import (
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/settingsguard"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
@@ -76,7 +77,9 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 	_, _ = fmt.Fprintf(stdout, "database ready in %s at schema version %s\n", *dataDir, schemaVersion)
-	if err := agentconfig.WriteToStore(startContext, configstore.New(opened)); err != nil {
+	config := configstore.New(opened)
+	config.GuardContent(settingsguard.ContentError)
+	if err := agentconfig.WriteToStore(startContext, config); err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 
