@@ -154,6 +154,11 @@ the latest release is supported.
   which it lists in `.customcode-manifest.json` for `outpost uninstall`. A tar holding a
   link or a path outside the Config Dir is refused. An apply is tried three times; a
   failure is reported for that Harness alone and the other Harnesses still apply.
+- The status line of Claude Code reports Telemetry: inside a Terminal,
+  `outpost statusline --harness claude` posts model, effort, context use, both rate
+  limit windows and the applied Config Dir hash to your own server and marks the line
+  with `◧`. The post runs in a detached process with a 3 second limit, so the line
+  prints at once when the server does not answer. Outside a Terminal nothing is sent.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
