@@ -237,6 +237,21 @@ scenario_as_root() {
 	[ ! -e /root/.customcode ] || fail "an Outpost was installed for root"
 	grep -q 'http://localhost:8000/accounts/setup/' "$output" || fail "no setup link"
 	passed "installed without sudo, enrolled nothing, printed the setup link"
+
+	echo "  the uninstall lines of docs/install.md"
+	mkdir -p "/etc/systemd/system/$unit.d"
+	printf '[Service]\nEnvironment=CUSTOMCODE_PORT=8000\n' >"/etc/systemd/system/$unit.d/override.conf"
+	sh -eu "$test_directory/documented-uninstall.sh" >"$output" 2>&1 || fail "a documented uninstall line failed"
+	show_output
+	! systemctl is-active --quiet "$unit" || fail "$unit still runs"
+	! systemctl cat "$unit" >/dev/null 2>&1 || fail "systemd still knows $unit"
+	! pgrep -u customcode >/dev/null 2>&1 || fail "a process of customcode is left"
+	! id -u customcode >/dev/null 2>&1 || fail "the user customcode is left"
+	! getent group customcode >/dev/null || fail "the group customcode is left"
+	for left in "$binary" "$data_directory" "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.d"; do
+		[ ! -e "$left" ] || fail "$left is left"
+	done
+	passed "no unit, no binary, no user and no data directory are left"
 }
 
 prepare

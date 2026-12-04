@@ -50,6 +50,12 @@ echo "tampered" >>"$work/files/releases/v$tampered_version/customcode-linux-$arc
 
 (cd "$root" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -o "$work/files/releasestub" ./internal/tools/releasestub)
 cp "$root/scripts/install-test/scenarios.sh" "$work/files/scenarios.sh"
+awk '/^## /{ in_section = ($0 == "## Uninstall") } in_section && /^```/{ in_block = !in_block; next } in_section && in_block' \
+	"$root/docs/install.md" >"$work/files/documented-uninstall.sh"
+[ -s "$work/files/documented-uninstall.sh" ] || {
+	echo "docs/install.md has no commands under \"## Uninstall\"" >&2
+	exit 1
+}
 "$DOCKER" build --quiet --tag "$IMAGE" "$root/scripts/install-test" >/dev/null
 
 for scenario in $SCENARIOS; do
