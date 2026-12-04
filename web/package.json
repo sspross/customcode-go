@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "",
   "scripts": {
-    "build": "sh ../scripts/build-web.sh",
+    "build": "node scripts/build.mjs",
     "dev": "vite",
     "lint": "biome check src e2e playwright.config.ts vite.config.mjs",
     "lint:canaries": "node scripts/check-effect-ban-canaries.mjs",

@@ -140,18 +140,22 @@ func (terminal *terminal) sendOutput(output []byte) {
 		return
 	}
 	terminal.forward(output)
-	reported := false
+	reportedSinceFollowing := false
 	for _, event := range terminal.reports.Feed(output) {
 		if event.Kind == osc7501.Query {
 			terminal.input.add([]byte(osc7501.Reply))
 			continue
 		}
-		reported = true
+		reportedSinceFollowing = true
 		if shown, changed := terminal.agentState.Apply(event); changed {
-			terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
+			terminal.followReporter()
+			reportedSinceFollowing = false
+			if terminal.agentState.Shown() == shown {
+				terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
+			}
 		}
 	}
-	if reported {
+	if reportedSinceFollowing {
 		terminal.followReporter()
 	}
 }
