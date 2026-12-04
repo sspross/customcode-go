@@ -529,6 +529,8 @@ export function Workspace() {
             layout={layout}
             openFailed={openFailed}
             sessionLoaded={current != null}
+            machinesLoaded={machines != null}
+            hasMachine={(machines ?? []).length > 0}
             focusedTerminalId={focusedTerminalId}
             onFocusTerminal={focusTerminal}
             onSplit={splitTerminal}
@@ -539,6 +541,7 @@ export function Workspace() {
             onOpenTerminal={openFirstTerminal}
             onResize={resizeLayout}
             onCommitLayout={commitLayout}
+            onAddMachine={() => selectMachine("new")}
             onNewProject={() => setModal({ kind: "new-project" })}
             onLinkMachine={(project) => setModal({ kind: "link-machine", project })}
           />

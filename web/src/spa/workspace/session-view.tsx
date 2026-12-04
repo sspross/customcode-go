@@ -7,6 +7,11 @@ import { cn } from "@/lib/utils";
 import { TerminalIcon } from "@/workspace/icons";
 import { expandVisibleSizes, paneIds, type SplitDir } from "@/workspace/layout";
 import { MarkSpinner } from "@/workspace/mark-spinner";
+import {
+  ADD_A_PROJECT,
+  ENROLL_A_MACHINE,
+  OPEN_A_TERMINAL,
+} from "@/workspace/next-action";
 import { type PlacedDivider, placeLayout, type Rect } from "@/workspace/place-layout";
 import { useSplitDrag } from "@/workspace/use-split-drag";
 
@@ -18,6 +23,8 @@ interface SessionViewProps {
   layout: LayoutNode | null;
   openFailed: boolean;
   sessionLoaded: boolean;
+  machinesLoaded: boolean;
+  hasMachine: boolean;
   focusedTerminalId: number | null;
   onFocusTerminal: (terminalId: number) => void;
   onSplit: (terminalId: number, dir: SplitDir) => void;
@@ -28,6 +35,7 @@ interface SessionViewProps {
   onOpenTerminal: () => void;
   onResize: (path: number[], sizes: number[]) => void;
   onCommitLayout: () => void;
+  onAddMachine: () => void;
   onNewProject: () => void;
   onLinkMachine: (project: Project) => void;
 }
@@ -37,6 +45,8 @@ export function SessionView({
   layout,
   openFailed,
   sessionLoaded,
+  machinesLoaded,
+  hasMachine,
   focusedTerminalId,
   onFocusTerminal,
   onSplit,
@@ -47,6 +57,7 @@ export function SessionView({
   onOpenTerminal,
   onResize,
   onCommitLayout,
+  onAddMachine,
   onNewProject,
   onLinkMachine,
 }: SessionViewProps) {
@@ -76,14 +87,16 @@ export function SessionView({
   };
 
   if (!project) {
+    if (!machinesLoaded) return <div className="flex flex-1" />;
     return (
       <div className="flex flex-1 items-center justify-center">
         <button
           type="button"
-          onClick={onNewProject}
+          onClick={hasMachine ? onNewProject : onAddMachine}
+          data-testid="session-next-action"
           className="rounded-md border border-primary-edge bg-primary px-3.5 py-1.5 text-xs text-primary-foreground hover:bg-primary-hover"
         >
-          New Project
+          {hasMachine ? ADD_A_PROJECT : ENROLL_A_MACHINE}
         </button>
       </div>
     );
@@ -203,7 +216,7 @@ function EmptySession({ onOpenTerminal }: { onOpenTerminal: () => void }) {
         data-testid="session-open-terminal"
         className="rounded-[7px] border border-primary-edge bg-primary px-3.5 py-1.5 text-xs text-primary-foreground hover:bg-primary-hover"
       >
-        Open Terminal
+        {OPEN_A_TERMINAL}
       </button>
     </div>
   );
