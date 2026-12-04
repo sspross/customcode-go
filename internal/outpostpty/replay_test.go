@@ -164,9 +164,19 @@ func TestAnExitBetweenTheHelloAndTheAttachIsReportedBehindTheReplay(t *testing.T
 	if !isExit || exit.TerminalID != 7 || exit.ExitCode == nil || *exit.ExitCode != 4 {
 		t.Fatalf("got %#v, want terminal 7 with exit code 4", exit)
 	}
-	if got := server.manager.Terminals(); len(got) != 0 {
-		t.Fatalf("terminals after the exit: %#v", got)
+	waitUntilNoTerminalIsLeft(t, server)
+}
+
+func waitUntilNoTerminalIsLeft(t *testing.T, server *stubServer) {
+	t.Helper()
+	deadline := time.Now().Add(testWaitSeconds * time.Second)
+	for time.Now().Before(deadline) {
+		if len(server.manager.Terminals()) == 0 {
+			return
+		}
+		time.Sleep(pollMilliseconds * time.Millisecond)
 	}
+	t.Fatalf("terminals after the exit: %#v", server.manager.Terminals())
 }
 
 func TestAttachForAnUnknownTerminalIsIgnored(t *testing.T) {

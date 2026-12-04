@@ -60,3 +60,16 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+
+## [0.1.0-rc.1] - 2026-12-04
+
+A rehearsal of the release pipeline. It is not meant to be installed.
+
+### Added
+
+- Release binaries of the server and the Outpost for Linux and macOS on amd64 and
+  arm64, built reproducibly.
+- A `SHA256SUMS` file over the binaries, a CycloneDX SBOM and a third-party notices
+  file.
+- A container image of the server for amd64 and arm64 at
+  `ghcr.io/sspross/customcode-go`, tagged `0.1.0-rc.1`.

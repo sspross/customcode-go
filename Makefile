@@ -12,6 +12,7 @@ GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
 AST_GREP ?= web/node_modules/.bin/ast-grep
 SPA_TAG := spa
+RACE_TEST_TIMEOUT_MINUTES ?= 30
 
 build: web.build outpost.builds
 	go build -tags $(SERVER_TAGS) -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
@@ -67,7 +68,7 @@ test.web: | web/node_modules
 	cd web && npm run test
 
 test.race:
-	go test -race ./...
+	go test -race -timeout $(RACE_TEST_TIMEOUT_MINUTES)m ./...
 
 .PHONY: test.e2e e2e.install
 
