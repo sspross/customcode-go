@@ -33,10 +33,6 @@ var (
 	}
 	readmeTargetsLaterTicketsAdd = []string{
 		"docs/assets/rucksack.gif",
-		"docs/configuration.md",
-		"docs/machines.md",
-		"docs/network.md",
-		"docs/upgrading.md",
 	}
 	readmeTrustTargets = []string{
 		"docs/what-leaves-your-machines.md",
