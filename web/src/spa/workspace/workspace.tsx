@@ -771,9 +771,12 @@ export function Workspace() {
       {modal?.kind === "remove-machine" && (
         <RemoveMachineModal
           machine={modal.machine}
+          connected={
+            liveMachine(modal.machine, status?.machines[String(modal.machine.id)])
+              ?.connected ?? false
+          }
           onClose={() => setModal(null)}
           onRemoved={(machine) => {
-            setModal(null);
             movePlace((current) =>
               current.selection.kind === "machine" &&
               current.selection.id === machine.id
