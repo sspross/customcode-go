@@ -50,6 +50,7 @@ import { MobileKeyBar } from "@/workspace/mobile-key-bar";
 import { NewProjectModal } from "@/workspace/new-project-modal";
 import { useNotebookOpen } from "@/workspace/notebook-open";
 import { NotebookPanel } from "@/workspace/notebook-panel";
+import { PlainHttpNotice } from "@/workspace/plain-http-notice";
 import { RemoveMachineModal } from "@/workspace/remove-machine-modal";
 import { RemoveProjectModal } from "@/workspace/remove-project-modal";
 import { reportedTelemetry } from "@/workspace/reported-telemetry";
@@ -463,6 +464,7 @@ export function Workspace() {
           : {}),
       }}
     >
+      <PlainHttpNotice />
       <div className="flex min-h-0 flex-1">
         <Sidebar
           view={sidebarView.view}
