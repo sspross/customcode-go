@@ -1,0 +1,11 @@
+[Unit]
+Description=customcode Outpost
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.customcode/outpost/outpost run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
