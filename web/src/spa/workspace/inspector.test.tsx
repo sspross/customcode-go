@@ -254,3 +254,56 @@ describe("Inspector repo status", () => {
     expect(view.queryByTestId("git-error")).toBeNull();
   });
 });
+
+describe("Inspector parcels", () => {
+  it("offers a Markdown Parcel as one plain download link and a dismiss, nothing else", () => {
+    const view = render(
+      <Inspector
+        project={PROJECT}
+        machine={null}
+        machineLive={null}
+        repoStatus={null}
+        repoWatching={false}
+        gitCollapsed={true}
+        onToggleGit={noop}
+        githubCollapsed={true}
+        onToggleGithub={noop}
+        onRefreshRepo={noop}
+        parcels={{
+          abc123: {
+            id: "abc123",
+            filename: "release-notes.md",
+            size_bytes: 8,
+            project_id: PROJECT.id,
+            terminal_id: 7,
+            created_at: "2026-11-19T18:00:00Z",
+          },
+        }}
+        onDismissParcel={noop}
+        hasTerminals={true}
+        telemetry={null}
+        telemetryAgent={null}
+        onShowSpawnInfo={noop}
+        onUpgradeMachine={noop}
+        tunnel={undefined}
+        osUpdates={undefined}
+        onEnableTunnel={noop}
+        onRestartTunnel={noop}
+        onDisableTunnel={noop}
+        onLinkMachine={noop}
+      />,
+    );
+
+    const row = view.getByTestId("parcel-row");
+    const links = row.querySelectorAll("a");
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute("href")).toBe("/api/parcels/abc123/download");
+    expect(links[0].getAttribute("target")).toBeNull();
+    expect(links[0].textContent).toContain("release-notes.md");
+    const buttons = row.querySelectorAll("button");
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute("title")).toBe("Dismiss release-notes.md");
+    expect(row.querySelector("iframe")).toBeNull();
+    expect(row.textContent?.toLowerCase()).not.toMatch(/pdf|print|preview/);
+  });
+});

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { NotebookItem } from "@/api/types";
 import { NotebookScopeView } from "@/workspace/notebook-section";
@@ -23,8 +23,6 @@ vi.mock("@/queries/use-notebook", () => ({
   useDeleteNotebookItem: () => ({ mutate: vi.fn() }),
   useReorderNotebookTodos: () => ({ mutate: reorderMutate }),
 }));
-
-vi.mock("@/workspace/markdown", () => ({ MarkdownPreview: () => null }));
 
 function todo(id: number, title: string): NotebookItem {
   return {
@@ -130,5 +128,59 @@ describe("NotebookScopeView starting a todo drag", () => {
 
     expect(started).toBe(false);
     expect(dataTransfer.setData).not.toHaveBeenCalled();
+  });
+});
+
+describe("NotebookScopeView prompts", () => {
+  afterEach(cleanup);
+
+  const prompt: NotebookItem = {
+    ...todo(4, "Review the branch"),
+    type: "prompt",
+    body: "Review ![shot](https://host.example/x.png) and **report**",
+  };
+
+  it("lists a prompt as a card showing its body as plain text", () => {
+    const view = render(
+      <NotebookScopeView
+        scope="global"
+        items={[...THREE_TODOS, prompt]}
+        showToast={vi.fn()}
+      />,
+    );
+
+    const cards = within(view.getByTestId("notebook-prompts")).getAllByTestId(
+      "notebook-prompt",
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0].textContent).toContain("Review the branch");
+    expect(within(cards[0]).getByTestId("notebook-prompt-snippet").textContent).toBe(
+      prompt.body,
+    );
+    expect(view.container.querySelector("img")).toBeNull();
+    expect(view.queryByTestId("notebook-notes")).toBeNull();
+    expect(view.queryByTestId("notebook-note")).toBeNull();
+  });
+
+  it("inserts the prompt's body into the Terminal on a click on its card", () => {
+    const onInsertPrompt = vi.fn();
+    const view = render(
+      <NotebookScopeView
+        scope="global"
+        items={[prompt]}
+        showToast={vi.fn()}
+        onInsertPrompt={onInsertPrompt}
+      />,
+    );
+
+    fireEvent.click(view.getByTestId("notebook-prompt"));
+
+    expect(onInsertPrompt).toHaveBeenCalledWith(prompt.body);
+  });
+
+  it("shows no prompt list while the scope holds only todos", () => {
+    const view = renderScope();
+
+    expect(view.queryByTestId("notebook-prompts")).toBeNull();
   });
 });

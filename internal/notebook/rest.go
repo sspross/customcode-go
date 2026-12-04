@@ -23,13 +23,15 @@ const (
 )
 
 type handlers struct {
-	store  *store.Store
-	tokens *terminaltoken.Index
+	store   *store.Store
+	tokens  *terminaltoken.Index
+	changes *changes
 }
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		h := handlers{store: dependencies.Store, tokens: dependencies.TerminalTokens}
+		h := handlers{store: dependencies.Store, tokens: dependencies.TerminalTokens, changes: newChanges()}
+		routes.Handle("GET "+SocketPath+"{$}", http.HandlerFunc(h.serveSocket))
 		routes.Handle("GET /api/notebook", h.forCaller(h.list))
 		routes.Handle("POST /api/notebook", h.forCaller(h.create))
 		routes.Handle("POST /api/notebook/reorder", h.forCaller(h.reorder))
@@ -105,6 +107,7 @@ func (h handlers) create(writer http.ResponseWriter, request *http.Request, aski
 		writeFailure(writer, request, err)
 		return
 	}
+	h.changes.publish(created.ProjectID)
 	httpserver.WriteJSON(writer, http.StatusCreated, created.NotebookItemOut)
 }
 
@@ -119,9 +122,11 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 		return
 	}
 	var reordered []api.NotebookItemOut
+	var targetProjectID *int
 	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
-		targetProjectID, err := asking.targetProjectID(ctx, transaction, scope, projectID, false)
+		var err error
+		targetProjectID, err = asking.targetProjectID(ctx, transaction, scope, projectID, false)
 		if err != nil {
 			return err
 		}
@@ -151,6 +156,7 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 		writeFailure(writer, request, err)
 		return
 	}
+	h.changes.publish(targetProjectID)
 	httpserver.WriteJSON(writer, http.StatusOK, reordered)
 }
 
@@ -209,6 +215,7 @@ func (h handlers) changeItem(
 		writeFailure(writer, request, err)
 		return
 	}
+	h.changes.publish(changed.ProjectID)
 	httpserver.WriteJSON(writer, http.StatusOK, changed.NotebookItemOut)
 }
 
@@ -217,12 +224,14 @@ func (h handlers) remove(writer http.ResponseWriter, request *http.Request, aski
 	if !isValid {
 		return
 	}
+	var removed storedItem
 	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		item, err := itemWithin(ctx, transaction, asking, itemID)
 		if err != nil {
 			return err
 		}
+		removed = item
 		if _, err := transaction.ExecContext(ctx, "DELETE FROM notebook_item WHERE id = ?", item.ID); err != nil {
 			return fmt.Errorf("delete notebook item: %w", err)
 		}
@@ -232,5 +241,6 @@ func (h handlers) remove(writer http.ResponseWriter, request *http.Request, aski
 		writeFailure(writer, request, err)
 		return
 	}
+	h.changes.publish(removed.ProjectID)
 	writer.WriteHeader(http.StatusNoContent)
 }
