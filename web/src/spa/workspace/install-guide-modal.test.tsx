@@ -76,7 +76,7 @@ describe("the login hints of Codex and Antigravity", () => {
   for (const tool of ["codex", "antigravity"] as const) {
     it(`words the browserless case of ${tool} as a condition, not as a fact`, () => {
       render(<InstallGuideModal tool={tool} onClose={() => {}} />);
-      const guide = screen.getByTestId("install-guide").textContent ?? "";
+      const guide = document.body.textContent ?? "";
       expect(guide).toContain("If this Machine has no browser");
       expect(guide).not.toContain("The Machine has no browser");
       expect(guide).not.toContain("which your browser cannot reach from here");
