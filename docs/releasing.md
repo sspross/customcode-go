@@ -85,3 +85,13 @@ or arm64, gives the same result.
 
 To inspect one binary: `go version -m dist/<file>` shows the Go version, the build
 settings (`CGO_ENABLED=0`, `-trimpath=true`) and no `vcs` lines.
+
+## Dependency licences
+
+Dependencies may carry MIT, BSD, Apache-2.0, ISC or MPL-2.0 only. `make licenses`
+checks every module the binaries link, for each of the four release platforms, and
+fails on any other licence and on a module whose licence it cannot identify.
+
+`make notices` writes `THIRD_PARTY_NOTICES`: each linked module with its version, its
+licence name and the licence text, sorted by module path. The file is generated for a
+release and is not checked in. `NOTICES_FILE=<path>` writes it elsewhere.
