@@ -17,6 +17,7 @@ func init() {
 			hub:       dependencies.Hub,
 			terminals: dependencies.Terminals,
 			bound:     bindingsOf(dependencies.Hub),
+			tokens:    dependencies.TerminalTokens,
 		}
 		routes.Handle("GET /ws/terminal/{"+terminalIDSegment+"}/{$}",
 			account.RequireSession(dependencies.Store, http.HandlerFunc(terminals.serveViewer)))

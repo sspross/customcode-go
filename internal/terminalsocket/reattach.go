@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/sspross/customcode-go/internal/outposthub"
+	"github.com/sspross/customcode-go/internal/terminaltoken"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -49,6 +50,7 @@ func (s sockets) reattach(ctx context.Context, connection *outposthub.Connection
 			continue
 		}
 		s.bound.bind(terminal.TerminalID, machineID)
+		s.adoptToken(ctx, terminal.TerminalID)
 		runtime.MarkAlive(remotePTY{connection: connection, terminalID: terminal.TerminalID, bound: s.bound})
 		_ = connection.Send(wire.Attach{TerminalID: terminal.TerminalID})
 		_ = connection.Send(wire.Resume{TerminalID: terminal.TerminalID})
@@ -58,6 +60,15 @@ func (s sockets) reattach(ctx context.Context, connection *outposthub.Connection
 			s.settleUnannounced(ctx, terminalID)
 		}
 	}
+}
+
+func (s sockets) adoptToken(ctx context.Context, terminalID uint32) {
+	token, err := terminaltoken.Of(ctx, s.store, int(terminalID))
+	if err != nil {
+		slog.ErrorContext(ctx, "announced terminal could not be given its token back", "terminal_id", terminalID, "error", err)
+		return
+	}
+	s.tokens.Adopt(int(terminalID), token)
 }
 
 func (s sockets) settleUnannounced(ctx context.Context, terminalID uint32) {
@@ -81,7 +92,7 @@ func (s sockets) settleUnannounced(ctx context.Context, terminalID uint32) {
 		return
 	}
 	if found {
-		s.requestInMachineTurn(runtime.Start, terminalID, target)
+		s.requestInMachineTurn(ctx, runtime, runtime.Start, terminalID, target)
 	}
 }
 

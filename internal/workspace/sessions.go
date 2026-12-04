@@ -137,6 +137,11 @@ func (h handlers) createTerminal(writer http.ResponseWriter, request *http.Reque
 		if !machineID.Valid {
 			return errNoMachine
 		}
+		if connection, connected := h.hub.Connection(int(machineID.Int64)); connected {
+			if fitness := ConfigStates(h.hub, connection).Fitness(); !fitness.Fit() {
+				return refusal{status: http.StatusConflict, detail: fitness.Refusal()}
+			}
+		}
 		inserted, err := transaction.ExecContext(ctx, "INSERT INTO terminal (session_id, created_at) VALUES (?, ?)",
 			sessionID, store.Timestamp(time.Now()))
 		if err != nil {
@@ -162,6 +167,7 @@ func (h handlers) deleteTerminal(writer http.ResponseWriter, request *http.Reque
 	}
 	if h.deleteRow(writer, request, "DELETE FROM terminal WHERE id = ?", terminalID) {
 		h.terminals.Close(terminalID)
+		h.tokens.Unregister(terminalID)
 	}
 }
 

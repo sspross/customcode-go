@@ -92,6 +92,22 @@ func (runtime *Runtime) spawn(pty RemotePTY, dir string, env map[string]string) 
 	pty.Spawn(request)
 }
 
+func (runtime *Runtime) RefuseSpawn(reason string) (refused bool) {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	if runtime.closed || runtime.isLive() {
+		return false
+	}
+	runtime.spawning = false
+	runtime.ended = true
+	runtime.exitCode = nil
+	runtime.spawnError = &reason
+	runtime.pty = nil
+	runtime.flushPendingOutput()
+	runtime.broadcast(spawnFailed(reason))
+	return true
+}
+
 func (runtime *Runtime) FinishSpawn(ok bool, reason string) {
 	runtime.lock.Lock()
 	defer runtime.lock.Unlock()
