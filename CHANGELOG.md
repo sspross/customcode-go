@@ -41,3 +41,6 @@ the latest release is supported.
   pair is picked up on the next connection without a restart; a pair that does not
   load keeps the earlier one and is logged. Without the two settings the server
   speaks plain http as before.
+- `customcode tailscale` prints the `tailscale serve` line it would run, asks, runs it
+  and stores this node's https name as the URL. Declining changes nothing; `--yes`
+  skips the question. The server uses the new URL after a restart.
