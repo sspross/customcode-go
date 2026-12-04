@@ -41,7 +41,7 @@ func assertUnknownNames(t *testing.T, names *repocheck.RepositoryNames, markdown
 
 func runtimeFixture(method string) map[string]string {
 	return map[string]string{
-		"internal/terminal/runtime.go": "package terminal\n\ntype Runtime struct{}\n\nfunc (runtime *Runtime) " + method + "() {}\n",
+		"internal/terminal/runtime.go":  "package terminal\n\ntype Runtime struct{}\n\nfunc (runtime *Runtime) " + method + "() {}\n",
 		"web/src/spa/hooks/use-poll.ts": "export const usePoll = 1\n",
 		"GLOSSARY.md":                   "# Glossary\n\nA Burrow is not code.\n",
 		"Makefile":                      "FROZEN_OUTPOST_TAG ?=\n",
