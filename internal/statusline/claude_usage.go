@@ -15,6 +15,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/harness"
 	"github.com/sspross/customcode-go/internal/outbound"
+	"github.com/sspross/customcode-go/internal/outpostpath"
 )
 
 const (
@@ -32,11 +33,8 @@ const (
 	claudeUsageMaxAnswerBytes      = 1 << 20
 	claudeUsageMaxCacheBytes       = 64 << 10
 	claudeUsageMaxCredentialsBytes = 1 << 20
-	claudeCredentialsFileName      = ".credentials.json"
 	claudeUsageCacheFileName       = "claude-usage.json"
 	claudeUsageAttemptFileName     = "claude-usage.attempt"
-	cacheHomeVariable              = "XDG_CACHE_HOME"
-	cacheDirectoryName             = "customcode"
 	privateDirectoryMode           = 0o700
 	privateFileMode                = 0o600
 )
@@ -61,7 +59,7 @@ func ClaudeUsageClient() (*http.Client, error) {
 
 func (usage ClaudeUsage) CachedWeeklyScopedLimits() []ScopedWindow {
 	content, readable := readBounded(filepath.Join(usage.cacheDirectory(), claudeUsageCacheFileName), claudeUsageMaxCacheBytes)
-	if !readable {
+	if !readable || usage.Machine.HomeDirectory == "" {
 		return nil
 	}
 	cache := object(content)
@@ -80,6 +78,9 @@ func (usage ClaudeUsage) CachedWeeklyScopedLimits() []ScopedWindow {
 }
 
 func (usage ClaudeUsage) ClaimRefresh() bool {
+	if usage.Machine.HomeDirectory == "" {
+		return false
+	}
 	attemptPath := filepath.Join(usage.cacheDirectory(), claudeUsageAttemptFileName)
 	if attempt, err := os.Stat(attemptPath); err == nil && usage.Now.Sub(attempt.ModTime()) < claudeUsageRefreshSpanSeconds*time.Second {
 		return false
@@ -98,7 +99,7 @@ func (usage ClaudeUsage) ClaimRefresh() bool {
 
 func (usage ClaudeUsage) Refresh(ctx context.Context, client *http.Client) error {
 	token, loggedIn := usage.accessToken()
-	if !loggedIn {
+	if !loggedIn || usage.Machine.HomeDirectory == "" {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, claudeUsageTimeoutSeconds*time.Second)
@@ -136,9 +137,6 @@ func (usage ClaudeUsage) Refresh(ctx context.Context, client *http.Client) error
 func (usage ClaudeUsage) writeCache(windows []ScopedWindow) error {
 	content, err := json.Marshal(claudeUsageCache{FetchedAtUnixSeconds: usage.unixSeconds(), WeeklyScoped: windows})
 	if err != nil {
-		return fmt.Errorf("claude usage: %w", err)
-	}
-	if err := os.MkdirAll(usage.cacheDirectory(), privateDirectoryMode); err != nil {
 		return fmt.Errorf("claude usage: %w", err)
 	}
 	cachePath := filepath.Join(usage.cacheDirectory(), claudeUsageCacheFileName)
@@ -191,7 +189,7 @@ func (usage ClaudeUsage) accessToken() (string, bool) {
 	if configDir == "" {
 		return "", false
 	}
-	content, readable := readBounded(filepath.Join(fromHome(usage.Machine, configDir), claudeCredentialsFileName), claudeUsageMaxCredentialsBytes)
+	content, readable := readBounded(filepath.Join(fromHome(usage.Machine, configDir), harness.ClaudeCode.LoginFilename), claudeUsageMaxCredentialsBytes)
 	if !readable {
 		return "", false
 	}
@@ -215,10 +213,7 @@ func (usage ClaudeUsage) unixSeconds() float64 {
 }
 
 func (usage ClaudeUsage) cacheDirectory() string {
-	if cacheHome := usage.Machine.Getenv(cacheHomeVariable); cacheHome != "" {
-		return filepath.Join(cacheHome, cacheDirectoryName)
-	}
-	return filepath.Join(usage.Machine.HomeDirectory, ".cache", cacheDirectoryName)
+	return outpostpath.Directory(usage.Machine.HomeDirectory)
 }
 
 func fromHome(machine Machine, path string) string {

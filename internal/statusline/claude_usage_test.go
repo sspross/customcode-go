@@ -75,9 +75,11 @@ func machineWithALogin(t *testing.T, credentials string) usageMachine {
 func machineWithoutALogin(t *testing.T) usageMachine {
 	t.Helper()
 	home := t.TempDir()
-	machine := usageMachine{home: home, configDir: filepath.Join(home, ".customcode", "claude"), cacheDir: filepath.Join(home, ".cache", "customcode")}
-	if err := os.MkdirAll(machine.configDir, 0o700); err != nil {
-		t.Fatal(err)
+	machine := usageMachine{home: home, configDir: filepath.Join(home, ".customcode", "claude"), cacheDir: filepath.Join(home, ".customcode", "outpost")}
+	for _, directory := range []string{machine.configDir, machine.cacheDir} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return machine
 }
@@ -171,28 +173,6 @@ func TestTheCacheHoldsTheLimitNumbersAndNothingOfTheLogin(t *testing.T) {
 	}
 }
 
-func TestTheCacheLivesUnderTheCacheHomeTheMachineNames(t *testing.T) {
-	machine := machineWithALogin(t, loginOf(plantedAccessToken))
-	cacheHome := t.TempDir()
-	usage := machine.at(usageClock)
-	configDir := machine.configDir
-	usage.Machine.Getenv = func(name string) string {
-		return map[string]string{"CLAUDE_CONFIG_DIR": configDir, "XDG_CACHE_HOME": cacheHome}[name]
-	}
-	endpoint := &usageEndpoint{body: usageOfTwoModels}
-
-	if err := usage.Refresh(context.Background(), endpoint.client(t)); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := os.Stat(filepath.Join(cacheHome, "customcode", "claude-usage.json")); err != nil {
-		t.Error(err)
-	}
-	if len(usage.CachedWeeklyScopedLimits()) != 2 {
-		t.Error("the cache under the named cache home is not read back")
-	}
-}
-
 func TestARefreshKeepsOnlyWellFormedModelScopedWeeklyLimits(t *testing.T) {
 	answers := map[string]string{
 		`[]`:              `null`,
@@ -265,8 +245,8 @@ func TestARefreshWithoutAUsableLoginAsksNobody(t *testing.T) {
 			if machine.at(usageClock).ClaimRefresh() {
 				t.Error("a refresh was claimed without a usable login")
 			}
-			if _, err := os.Stat(machine.cacheDir); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("the cache directory exists without a usable login: %v", err)
+			if entries, err := os.ReadDir(machine.cacheDir); err != nil || len(entries) != 0 {
+				t.Errorf("the Outpost's directory holds %v without a usable login, %v", entries, err)
 			}
 		})
 	}
@@ -445,4 +425,30 @@ func TestTheUsageEndpointIsOnTheOutboundListOfTheOutpost(t *testing.T) {
 	if err := server.Check(statusline.ClaudeUsageHost + ":443"); !errors.Is(err, outbound.ErrHostNotListed) {
 		t.Errorf("the server reaches the usage endpoint: %v", err)
 	}
+}
+
+func TestARefreshFollowsNoRedirectEvenToAnotherListedHost(t *testing.T) {
+	const otherListedHost = "update.code.visualstudio.com"
+	machine := machineWithALogin(t, loginOf(plantedAccessToken))
+	gate, err := outbound.NewGate(outbound.Outpost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	followed := 0
+	client := outboundtest.Client(gate, outboundtest.Hosts{
+		usageHost: http.RedirectHandler("https://"+otherListedHost+"/api/oauth/usage", http.StatusFound),
+		otherListedHost: http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			followed++
+			_, _ = io.WriteString(writer, usageOfTwoModels)
+		}),
+	})
+
+	if err := machine.at(usageClock).Refresh(context.Background(), client); err == nil {
+		t.Error("the refresh reports no failure")
+	}
+
+	if followed != 0 {
+		t.Errorf("the refresh followed the redirect %d times", followed)
+	}
+	expectWindows(t, machine.at(usageClock).CachedWeeklyScopedLimits(), `null`)
 }

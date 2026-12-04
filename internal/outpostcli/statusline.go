@@ -2,11 +2,14 @@ package outpostcli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/harness"
@@ -22,20 +25,27 @@ type StatuslineProcess struct {
 	Getenv                   func(string) string
 	StartSender              func(harnessKey string, report []byte) error
 	ClaudeWeeklyScopedLimits func() []statusline.ScopedWindow
+	Now                      func() time.Time
+	StartClaudeUsageRefresh  func() error
+	ClaudeUsageClient        func() (*http.Client, error)
 }
 
 func statuslineCommandOfThisProcess() cli.Command {
 	return StatuslineCommand(StatuslineProcess{
-		Stdin:         os.Stdin,
-		HomeDirectory: os.UserHomeDir,
-		Getenv:        os.Getenv,
-		StartSender:   startDetachedSender,
+		Stdin:                   os.Stdin,
+		HomeDirectory:           os.UserHomeDir,
+		Getenv:                  os.Getenv,
+		StartSender:             startDetachedSender,
+		Now:                     time.Now,
+		StartClaudeUsageRefresh: startDetachedClaudeUsageRefresh,
+		ClaudeUsageClient:       statusline.ClaudeUsageClient,
 	})
 }
 
 type statuslineCall struct {
-	harnessKey string
-	sends      bool
+	harnessKey     string
+	sends          bool
+	refreshesUsage bool
 }
 
 func StatuslineCommand(process StatuslineProcess) cli.Command {
@@ -56,11 +66,21 @@ func StatuslineCommand(process StatuslineProcess) cli.Command {
 				return 0
 			}
 			home, _ := process.HomeDirectory()
+			claudeUsage := process.claudeUsageOn(home)
+			if call.refreshesUsage {
+				if client, err := process.usageClientOf(call.harnessKey); err == nil {
+					_ = claudeUsage.Refresh(context.Background(), client)
+				}
+				return 0
+			}
 			payload, _ := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxPayloadBytes))
-			report := process.reportOf(call.harnessKey, payload, home)
+			report := process.reportOf(call.harnessKey, payload, claudeUsage)
 			reporting := hasDestination && report != nil && len(report) <= statusline.MaxReportBytes
 			if reporting {
 				_ = process.StartSender(call.harnessKey, report)
+			}
+			if hasDestination && call.harnessKey == harness.ClaudeCode.Key && process.StartClaudeUsageRefresh != nil && claudeUsage.ClaimRefresh() {
+				_ = process.StartClaudeUsageRefresh()
 			}
 			_, _ = fmt.Fprintln(stdout, statusline.Line(payload, home, reporting))
 			return 0
@@ -68,10 +88,27 @@ func StatuslineCommand(process StatuslineProcess) cli.Command {
 	}
 }
 
-func (process StatuslineProcess) reportOf(harnessKey string, payload []byte, homeDirectory string) []byte {
-	machine := statusline.Machine{Getenv: process.Getenv, HomeDirectory: homeDirectory}
+var errNoUsageToRefresh = errors.New("statusline: no usage to refresh")
+
+func (process StatuslineProcess) claudeUsageOn(homeDirectory string) statusline.ClaudeUsage {
+	now := time.Now
+	if process.Now != nil {
+		now = process.Now
+	}
+	return statusline.ClaudeUsage{Machine: statusline.Machine{Getenv: process.Getenv, HomeDirectory: homeDirectory}, Now: now()}
+}
+
+func (process StatuslineProcess) usageClientOf(harnessKey string) (*http.Client, error) {
+	if harnessKey != harness.ClaudeCode.Key || process.ClaudeUsageClient == nil {
+		return nil, errNoUsageToRefresh
+	}
+	return process.ClaudeUsageClient()
+}
+
+func (process StatuslineProcess) reportOf(harnessKey string, payload []byte, claudeUsage statusline.ClaudeUsage) []byte {
+	machine := claudeUsage.Machine
 	if harnessKey == harness.ClaudeCode.Key {
-		var weeklyScoped []statusline.ScopedWindow
+		weeklyScoped := claudeUsage.CachedWeeklyScopedLimits()
 		if process.ClaudeWeeklyScopedLimits != nil {
 			weeklyScoped = process.ClaudeWeeklyScopedLimits()
 		}
@@ -88,11 +125,12 @@ func statuslineCallOf(args []string) (statuslineCall, bool) {
 	flags.SetOutput(io.Discard)
 	harnessKey := flags.String(outpostpath.ReporterHarnessFlag, "", "")
 	sends := flags.Bool(statuslineSendFlag, false, "")
+	refreshesUsage := flags.Bool(statuslineRefreshUsageFlag, false, "")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return statuslineCall{}, false
 	}
 	named, known := harness.ByKey(*harnessKey)
-	return statuslineCall{harnessKey: *harnessKey, sends: *sends}, known && named.HasTelemetryReporter
+	return statuslineCall{harnessKey: *harnessKey, sends: *sends, refreshesUsage: *refreshesUsage}, known && named.HasTelemetryReporter
 }
 
 func statuslineUsage() string {
