@@ -3,7 +3,6 @@ POST /api/parcels
 GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf
 DELETE /api/parcels/{parcel_id}
-POST /api/telemetry
 GET /api/notebook
 POST /api/notebook
 POST /api/notebook/reorder

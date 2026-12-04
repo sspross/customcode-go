@@ -21,6 +21,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/outpostdist",
 	modulePath + "/internal/apitest",
 	modulePath + "/internal/statuspoll",
+	modulePath + "/internal/telemetry",
 	modulePath + "/internal/workspace",
 	modulePath + "/internal/layout",
 	modulePath + "/internal/notebook",
