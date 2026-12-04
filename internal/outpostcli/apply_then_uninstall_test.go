@@ -8,11 +8,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/outpostconfig"
+	"github.com/sspross/customcode-go/internal/outpostpath"
+	"github.com/sspross/customcode-go/internal/outpostupgrade"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -166,4 +169,35 @@ func TestUninstallRemovesASettingsFileThatHoldsNothingButWhatTheApplyMerged(t *t
 	if got := fixture.stdout.String(); got != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
 	}
+}
+
+func TestUninstallRemovesThePreviousBinaryAndTheUpgradeRecordAnUpgradeLeavesBesideTheBinary(t *testing.T) {
+	fixture := &uninstallFixture{home: t.TempDir(), operatingOS: "linux", failingCalls: map[string]bool{}}
+	t.Setenv("HOME", fixture.home)
+	binary := outpostpath.Binary(fixture.home)
+	leftByAnUpgrade := map[string]string{
+		binary:                                 "the running build\n",
+		binary + outpostupgrade.PreviousSuffix: "the build before the upgrade\n",
+		filepath.Join(filepath.Dir(binary), outpostupgrade.StateFileName): `{"state":"failed","version":"1.5.0","sha256":"9f86","error":"the self-test failed"}`,
+	}
+	for path, content := range leftByAnUpgrade {
+		relative, err := filepath.Rel(fixture.home, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixture.plant(t, filepath.ToSlash(relative), content)
+	}
+	wantPlanted := []string{".customcode/outpost/outpost", ".customcode/outpost/outpost.previous", ".customcode/outpost/upgrade.json"}
+	if got := fixture.remainingFiles(t); !reflect.DeepEqual(got, wantPlanted) {
+		t.Fatalf("files before the uninstall:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(wantPlanted, "\n  "))
+	}
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+
+	if got := fixture.remainingFiles(t); len(got) != 0 {
+		t.Errorf("files left:\n  %s\nwant none", strings.Join(got, "\n  "))
+	}
+	fixture.assertGone(t, ".customcode")
 }
