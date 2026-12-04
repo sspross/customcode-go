@@ -1,0 +1,153 @@
+package repocheck_test
+
+import (
+	"crypto/sha256"
+	"debug/buildinfo"
+	"encoding/hex"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+type releaseBinary struct {
+	name        string
+	goos        string
+	goarch      string
+	commandPath string
+}
+
+var releaseBinaries = []releaseBinary{
+	{name: "outpost-linux-amd64", goos: "linux", goarch: "amd64", commandPath: "github.com/sspross/customcode-go/cmd/outpost"},
+	{name: "outpost-linux-arm64", goos: "linux", goarch: "arm64", commandPath: "github.com/sspross/customcode-go/cmd/outpost"},
+	{name: "outpost-darwin-amd64", goos: "darwin", goarch: "amd64", commandPath: "github.com/sspross/customcode-go/cmd/outpost"},
+	{name: "outpost-darwin-arm64", goos: "darwin", goarch: "arm64", commandPath: "github.com/sspross/customcode-go/cmd/outpost"},
+	{name: "customcode-linux-amd64", goos: "linux", goarch: "amd64", commandPath: "github.com/sspross/customcode-go/cmd/customcode"},
+	{name: "customcode-linux-arm64", goos: "linux", goarch: "arm64", commandPath: "github.com/sspross/customcode-go/cmd/customcode"},
+	{name: "customcode-darwin-amd64", goos: "darwin", goarch: "amd64", commandPath: "github.com/sspross/customcode-go/cmd/customcode"},
+	{name: "customcode-darwin-arm64", goos: "darwin", goarch: "arm64", commandPath: "github.com/sspross/customcode-go/cmd/customcode"},
+}
+
+func makeDist(t *testing.T, version string) string {
+	t.Helper()
+	distDirectory := t.TempDir()
+	command := exec.Command("make", "-C", repositoryRoot(t), "dist", "DIST_DIR="+distDirectory, "VERSION="+version)
+	command.Env = environmentWithoutMakeVariables()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("make dist: %v\n%s", err, output)
+	}
+	return distDirectory
+}
+
+func TestMakeDistWritesTheEightReleaseBinariesAndTheirChecksums(t *testing.T) {
+	distDirectory := makeDist(t, "4.5.6-rc.2")
+
+	entries, err := os.ReadDir(distDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	wantNames := []string{
+		"SHA256SUMS",
+		"customcode-darwin-amd64",
+		"customcode-darwin-arm64",
+		"customcode-linux-amd64",
+		"customcode-linux-arm64",
+		"outpost-darwin-amd64",
+		"outpost-darwin-arm64",
+		"outpost-linux-amd64",
+		"outpost-linux-arm64",
+	}
+	if !slices.Equal(names, wantNames) {
+		t.Fatalf("files in the dist directory: %q, want %q", names, wantNames)
+	}
+
+	checksums, err := os.ReadFile(filepath.Join(distDirectory, "SHA256SUMS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wantChecksums strings.Builder
+	for _, binary := range releaseBinaries {
+		content, err := os.ReadFile(filepath.Join(distDirectory, binary.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(content)
+		wantChecksums.WriteString(hex.EncodeToString(sum[:]) + "  " + binary.name + "\n")
+	}
+	if string(checksums) != wantChecksums.String() {
+		t.Errorf("SHA256SUMS:\n%s\nwant:\n%s", checksums, wantChecksums.String())
+	}
+}
+
+func TestEveryReleaseBinaryIsStaticForItsTargetAndCarriesNoVCSState(t *testing.T) {
+	distDirectory := makeDist(t, "4.5.6-rc.2")
+
+	for _, binary := range releaseBinaries {
+		info, err := buildinfo.ReadFile(filepath.Join(distDirectory, binary.name))
+		if err != nil {
+			t.Errorf("%s: %v", binary.name, err)
+			continue
+		}
+		if info.Path != binary.commandPath {
+			t.Errorf("%s: built from %q, want %q", binary.name, info.Path, binary.commandPath)
+		}
+		settings := map[string]string{}
+		for _, setting := range info.Settings {
+			settings[setting.Key] = setting.Value
+			if strings.HasPrefix(setting.Key, "vcs") {
+				t.Errorf("%s: carries the VCS field %s=%s", binary.name, setting.Key, setting.Value)
+			}
+		}
+		for key, want := range map[string]string{"CGO_ENABLED": "0", "GOOS": binary.goos, "GOARCH": binary.goarch, "-trimpath": "true"} {
+			if settings[key] != want {
+				t.Errorf("%s: build setting %s is %q, want %q", binary.name, key, settings[key], want)
+			}
+		}
+	}
+}
+
+func TestTheReleaseBinariesOfTheHostPlatformPrintTheVersionGivenToMakeDist(t *testing.T) {
+	distDirectory := makeDist(t, "4.5.6-rc.2")
+
+	for _, command := range []string{"customcode", "outpost"} {
+		name := command + "-" + runtime.GOOS + "-" + runtime.GOARCH
+		result := invoke(t, filepath.Join(distDirectory, name), "version")
+		if result.exitCode != 0 || result.stdout != "4.5.6-rc.2\n" {
+			t.Errorf("%s version: exit code %d, stdout %q, want 0 and %q", name, result.exitCode, result.stdout, "4.5.6-rc.2\n")
+		}
+	}
+}
+
+func TestMakeVerifyReproducibleBuildsTwiceFromDifferentDirectoriesAndFindsThemIdentical(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds every release binary twice from empty build caches")
+	}
+	command := exec.Command("make", "-s", "-C", repositoryRoot(t), "verify-reproducible", "VERSION=4.5.6-rc.2")
+	command.Env = environmentWithoutMakeVariables()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("make verify-reproducible: %v\n%s", err, output)
+	}
+
+	lines := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n")
+	if len(lines) != 9 {
+		t.Fatalf("output has %d lines, want eight checksums and a verdict:\n%s", len(lines), output)
+	}
+	for index, binary := range releaseBinaries {
+		if !strings.HasSuffix(lines[index], "  "+binary.name) {
+			t.Errorf("line %d is %q, want the checksum of %s", index+1, lines[index], binary.name)
+		}
+	}
+	wantVerdict := "reproducible: two builds of version 4.5.6-rc.2 from different directories are identical"
+	if lines[8] != wantVerdict {
+		t.Errorf("verdict %q, want %q", lines[8], wantVerdict)
+	}
+}
