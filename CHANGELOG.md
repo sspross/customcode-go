@@ -126,6 +126,12 @@ the latest release is supported.
   `/tmp/customcode-drops`, changed with `--drop-dir` / `CUSTOMCODE_DROP_DIR` (`~` is
   the Machine's home directory). The server spools an upload under its data directory
   until the Machine fetched it.
+- Parcel: an agent in a Terminal mails a file (100 MB at most) to the server with the
+  Terminal's token, as the `customcode-parcel` skill describes, and the file waits in
+  the Inspector of its Project to be downloaded or dismissed. A Parcel is kept for
+  four hours and until the server restarts; at most 50 wait at once, the oldest goes
+  first. The server spools Parcels under its data directory. A Markdown Parcel
+  downloads as its `.md` source: the server renders no PDF.
 - The server upgrades an older Outpost by itself while no Terminal runs on its
   Machine: when the Outpost connects and when the last running Terminal there
   closes. With Terminals running, the Upgrade button on the Machine row does it, and

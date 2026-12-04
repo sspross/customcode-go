@@ -281,23 +281,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/parcels/{parcel_id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Render Parcel Pdf */
-        get: operations["core_api_render_parcel_pdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/parcels/{parcel_id}": {
         parameters: {
             query?: never;
@@ -2027,26 +2010,6 @@ export interface operations {
         };
     };
     core_api_download_parcel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                parcel_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    core_api_render_parcel_pdf: {
         parameters: {
             query?: never;
             header?: never;

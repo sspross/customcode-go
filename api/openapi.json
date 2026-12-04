@@ -725,33 +725,6 @@
         ]
       }
     },
-    "/api/parcels/{parcel_id}/pdf": {
-      "get": {
-        "operationId": "core_api_render_parcel_pdf",
-        "summary": "Render Parcel Pdf",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "parcel_id",
-            "schema": {
-              "title": "Parcel Id",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "SessionAuth": []
-          }
-        ]
-      }
-    },
     "/api/parcels/{parcel_id}": {
       "delete": {
         "operationId": "core_api_dismiss_parcel",
