@@ -8,6 +8,7 @@ import (
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/configpayload"
 	"github.com/sspross/customcode-go/internal/configstore"
+	"github.com/sspross/customcode-go/internal/envvars"
 	"github.com/sspross/customcode-go/internal/harness"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/skillimport"
@@ -16,6 +17,7 @@ import (
 type handlers struct {
 	config *configstore.Store
 	skills *skillimport.Fetcher
+	env    envvars.Variables
 }
 
 func absentWhenEmpty(text string) *string {
@@ -91,7 +93,11 @@ func (h handlers) rucksackOut(ctx context.Context) (api.RucksackOut, error) {
 	if err != nil {
 		return api.RucksackOut{}, err
 	}
-	return api.RucksackOut{ConfigDir: configDir, Env: []api.EnvItemOut{}, SkillSources: skillSources}, nil
+	env, err := h.envOut(ctx)
+	if err != nil {
+		return api.RucksackOut{}, err
+	}
+	return api.RucksackOut{ConfigDir: configDir, Env: env, SkillSources: skillSources}, nil
 }
 
 func (h handlers) list(writer http.ResponseWriter, request *http.Request) {

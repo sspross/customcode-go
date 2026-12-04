@@ -1,4 +1,3 @@
-GET /api/projects/{project_id}/spawn-command
 POST /api/parcels
 GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf
@@ -10,10 +9,6 @@ POST /api/notebook/reorder
 PUT /api/notebook/{item_id}
 DELETE /api/notebook/{item_id}
 POST /api/notebook/{item_id}/toggle-done
-POST /api/rucksack/env
-PUT /api/env/{env_id}
-DELETE /api/env/{env_id}
-PUT /api/env/{env_id}/projects
 POST /api/machines/{machine_id}/editor-tunnel/enable
 POST /api/machines/{machine_id}/editor-tunnel/restart
 POST /api/machines/{machine_id}/editor-tunnel/disable
