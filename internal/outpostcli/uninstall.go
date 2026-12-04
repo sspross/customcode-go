@@ -106,6 +106,9 @@ func reportLink(link outpostuninstall.Link, stdout io.Writer) {
 	if len(link.OtherAsidesTilde) != 0 {
 		_, _ = fmt.Fprintf(stdout, "These were renamed aside by customcode and stayed:\n  %s\n", strings.Join(link.OtherAsidesTilde, "\n  "))
 	}
+	if link.MergedSettingsGone {
+		_, _ = fmt.Fprintf(stdout, "Removed %s: it held nothing but the keys customcode merged into it.\n", link.MergedSettingsTilde)
+	}
 	if len(link.MergedSettingsKeys) != 0 {
 		_, _ = fmt.Fprintf(stdout, "%s keeps the keys customcode merged into it, because they cannot be told apart from your own edits: %s\n",
 			link.MergedSettingsTilde, strings.Join(link.MergedSettingsKeys, ", "))

@@ -166,6 +166,12 @@ nothing is published by hand.
    git push origin v<version>
    ```
 
+The tag runs the jobs of `ci.yml` again, so look at the last CI run of that commit
+first: what is red there is red on the tag. The lint job can turn red with no commit
+of ours. zizmor compares the version comment of a pinned action with the upstream
+tags, and a pin commented `# v7` failed once upstream had tagged the same commit
+`v7.1.0`. Write the exact tag in the comment.
+
 The workflow then:
 
 1. reads the tag's `CHANGELOG.md` section and fails when there is none or it is empty;
@@ -190,9 +196,10 @@ reaches `github.com` and, through the redirect of a release download,
 lists for it; a test fails an address in the script on any other host. `make test.install`
 runs it in throwaway containers, see `AGENTS.md`.
 
-The checks are the slow part: the race tests take about fifteen minutes on a hosted
-runner (`make test.race` allows `RACE_TEST_TIMEOUT_MINUTES`, 30 by default), so a
-release appears roughly twenty minutes after the tag.
+The checks are the slow part: the race tests take twenty to thirty minutes on a hosted
+runner, so a release appears about half an hour after the tag. `make test.race` gives
+each package `RACE_TEST_TIMEOUT_MINUTES`, 30 by default; at `0.1.0-rc.2` the tests of
+`internal/repocheck` alone took twenty of them.
 
 A failed run is repeated with "Re-run jobs" when its cause was outside the commit. A
 tag that needs another commit is deleted and pushed again only while no release
@@ -206,6 +213,10 @@ git tag --force v<version> <fixed commit>
 git push origin v<version>
 ```
 
+A run that is still in its checks is cancelled first, with `gh run cancel <run id>`.
+The workflow runs one release per tag at a time, so the run of the moved tag waits
+until the earlier one has ended.
+
 To rehearse the workflow, commit a section for a throwaway version such as
 `0.0.0-dryrun.1` on a branch, tag that commit `v0.0.0-dryrun.1` and push the tag only.
 The hyphen makes it a pre-release. Delete the release and the tag afterwards. The
@@ -215,6 +226,66 @@ can fail in the checks before it reaches the release job.
 `0.1.0-rc.1` was cut this way from a branch, before anything was on `main`. Its
 release and image stay as the record of the first rebuild: a clean clone of the tag
 on a Linux arm64 machine gave the `SHA256SUMS` that the amd64 runner published.
+
+`0.1.0-rc.2` was cut the same way, from the branch `ticket-48`. It is the first release
+a server and its Machines can run on, and the first one rehearsed as below. Its tag was
+moved three times before a release existed. The first time its run was still in the
+checks: the rehearsal, run on a local build meanwhile, had found a file that
+`outpost uninstall` left behind. The other two followed a red race test job, and the
+fault was in tests each time: test packages that wrote the server version back while a
+goroutine of an ended test could still read it, and a Terminal socket test that gave up
+after five seconds on a stalled runner.
+
+## Rehearsing a release
+
+`make test.rehearsal RELEASE=<version> FIRST=<older version>` runs a published release
+the way a user meets it. Everything happens in throwaway containers; nothing is
+installed on the machine that runs it. It needs Docker with privileged containers,
+`gh` with access to the repository, and the Chromium of `make e2e.install`. It has
+three parts, and `PARTS="fresh_box try_out upgrade_in_place"` picks among them:
+
+- **Fresh box.** A container that boots systemd, with a user who has `sudo`. The
+  release's own `install.sh` installs the release's server and the user answers yes to
+  the enrollment. A browser then opens the setup link through a forward to the box's
+  loopback, which is what the printed `ssh -L` line gives a user: account, the host as
+  a connected Machine, a Project, a Terminal whose shell runs as that user, "no Harness
+  found" on the Machine. After that the install command is run again for a server built
+  from the checkout as version `999.0.0` (`LATER`). With the Terminal still open, the
+  Outpost row reads "outdated" and the Upgrade confirmation counts one running Terminal;
+  when its shell exits, the released Outpost replaces itself in place, in the same
+  process, and keeps the released build as `outpost.previous`.
+- **Try-out.** The image is built from the released binary with the repository's
+  `Dockerfile`, because pulling the published image needs a token with `read:packages`.
+  The server container shares the network of a second systemd container, which stands
+  for the virtual machine of `docs/install.md`: setup link from the container log,
+  "Enroll a Machine" from the empty state, the dialog's command run by the user, a
+  Terminal. Then the "Remove it" steps, after which no file of customcode, no unit and
+  no Outpost process is left there, and container, volume and image are gone.
+- **Upgrade in place.** `FIRST` is installed under the same unit and data directory and
+  gets a port in a systemd drop-in and an account. The install command for `RELEASE`
+  must then answer on the kept port, accept the session opened before, and leave one
+  copy of the older database in `backups/`. The host is enrolled afterwards and a
+  Terminal opened. Without `FIRST` this part is skipped.
+
+The boxes have no network. The release files are downloaded once with `gh` and served
+inside each box by `internal/tools/releasestub`, which answers as `github.com`. That
+is what lets the rehearsal run while the repository is private, when `curl` gets a 404
+for every release file, and while no stable release exists, when
+`releases/latest/download/install.sh` answers 404 as well. For a pre-release the
+install command is therefore the pinned one, with the script taken from that release:
+
+```
+curl -fsSL https://github.com/sspross/customcode-go/releases/download/v<version>/install.sh | sh -s -- --version <version>
+```
+
+What the rehearsal does not reach, and what is checked by hand on real hardware before
+`0.1.0`: the download from GitHub itself, a real Tailscale node, macOS with its
+LaunchAgent, the architecture the rehearsing machine does not have, and a pull of the
+published image.
+
+Do not run `make test` in the same checkout at the same time. Its dist tests run
+`make dist` there with a version of their own, and both write the Outpost builds that
+a server embeds into `internal/outpostdist/builds/`.
 
 ## Attestation
 
@@ -242,6 +313,8 @@ file. The file is generated for a release and is not checked in.
 The image holds the release binary and builds nothing itself. `Dockerfile` copies
 `customcode-linux-<arch>` out of the `dist/` directory, which is the build context, so
 the binary inside the image is the one listed in `SHA256SUMS`.
+The copy sets mode `0755`, so an image can also be built from a downloaded release
+binary, which arrives without the executable bit.
 
 What the image sets:
 

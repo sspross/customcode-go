@@ -165,7 +165,7 @@ The install never exposes the server without being asked.
 ### 8.4 Removal
 
 - The Outpost has an `uninstall` command. It removes the service, the binary, the applied Config Dirs and Antigravity's `~/.gemini/config` link, and puts back a directory that was renamed aside.
-- Keys merged into Antigravity's settings file stay and are named in the output: they cannot be told apart from the user's later edits.
+- Keys merged into Antigravity's settings file stay and are named in the output: they cannot be told apart from the user's later edits. A settings file that holds nothing but those keys, with the values customcode merged, is removed together with the directories it leaves empty.
 - Harness logins and Projects are never touched.
 - **Removing a Machine in the UI** (decided for this spec): for a connected Machine the remove dialog has a checkbox "Also uninstall the Outpost on this Machine", on by default. For a disconnected Machine the row is removed and the dialog shows the uninstall command to run there later. An enabled Editor Tunnel is torn down on removal as today.
 

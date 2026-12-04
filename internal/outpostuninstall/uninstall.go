@@ -7,7 +7,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/sspross/customcode-go/internal/configpath"
 	"github.com/sspross/customcode-go/internal/harness"
@@ -30,6 +32,7 @@ type Link struct {
 	OtherAsidesTilde    []string
 	MergedSettingsTilde string
 	MergedSettingsKeys  []string
+	MergedSettingsGone  bool
 }
 
 type Report struct {
@@ -145,13 +148,21 @@ func removeAppliedFile(root, relative string) error {
 
 func removeLink(homeDirectory string, h harness.Harness) (Link, error) {
 	link := Link{PathTilde: h.ConfigDirLinkTilde, MergedSettingsTilde: h.SettingsMergeTargetTilde}
+	settingsFailure := undoSettingsMerge(homeDirectory, h, &link)
+	linkFailure := undoLink(homeDirectory, h, &link)
+	if link.MergedSettingsGone {
+		removeEmptyDirectoriesBelow(homeDirectory, filepath.Dir(outpostpath.FromTilde(homeDirectory, h.SettingsMergeTargetTilde)))
+	}
+	return link, errors.Join(settingsFailure, linkFailure)
+}
+
+func undoLink(homeDirectory string, h harness.Harness, link *Link) error {
 	linkPath := outpostpath.FromTilde(homeDirectory, h.ConfigDirLinkTilde)
 	target := outpostpath.FromTilde(homeDirectory, h.ConfigDirTargetTilde)
-	link.MergedSettingsKeys = mergedSettingsKeys(homeDirectory, h)
 
 	if pointsAt(linkPath, target) {
 		if err := os.Remove(linkPath); err != nil {
-			return link, err
+			return err
 		}
 		link.Removed = true
 	}
@@ -162,17 +173,17 @@ func removeLink(homeDirectory string, h harness.Harness) (Link, error) {
 		link.OtherAsidesTilde = append(link.OtherAsidesTilde, path.Dir(h.ConfigDirLinkTilde)+"/"+filepath.Base(other))
 	}
 	if _, err := os.Lstat(asidePath); err != nil {
-		return link, nil
+		return nil
 	}
 	if _, err := os.Lstat(linkPath); !errors.Is(err, fs.ErrNotExist) {
 		link.BlockedAsideTilde = asideTilde
-		return link, nil
+		return nil
 	}
 	if err := os.Rename(asidePath, linkPath); err != nil {
-		return link, err
+		return err
 	}
 	link.RestoredFromTilde = asideTilde
-	return link, nil
+	return nil
 }
 
 func pointsAt(linkPath, target string) bool {
@@ -198,34 +209,59 @@ func pointsAt(linkPath, target string) bool {
 	return err == nil && resolvedDestination == resolvedTarget
 }
 
-func mergedSettingsKeys(homeDirectory string, h harness.Harness) []string {
+func undoSettingsMerge(homeDirectory string, h harness.Harness, link *Link) error {
 	if h.SettingsMergeTargetTilde == "" {
 		return nil
 	}
-	carried := topLevelKeys(filepath.Join(outpostpath.FromTilde(homeDirectory, h.ConfigDirTargetTilde), filepath.FromSlash(h.SettingsPath)))
-	merged := topLevelKeys(outpostpath.FromTilde(homeDirectory, h.SettingsMergeTargetTilde))
+	carried := topLevelValues(filepath.Join(outpostpath.FromTilde(homeDirectory, h.ConfigDirTargetTilde), filepath.FromSlash(h.SettingsPath)))
+	mergedPath := outpostpath.FromTilde(homeDirectory, h.SettingsMergeTargetTilde)
+	merged := topLevelValues(mergedPath)
 	var keys []string
-	for _, key := range carried {
-		if slices.Contains(merged, key) {
+	holdsOnlyWhatWasMerged := len(merged) != 0
+	for key, value := range merged {
+		carriedValue, isCarried := carried[key]
+		if isCarried {
 			keys = append(keys, key)
 		}
+		if !isCarried || !reflect.DeepEqual(value, carriedValue) {
+			holdsOnlyWhatWasMerged = false
+		}
 	}
-	return keys
+	slices.Sort(keys)
+	link.MergedSettingsKeys = keys
+	if !holdsOnlyWhatWasMerged || !isRegularFile(mergedPath) {
+		return nil
+	}
+	if err := os.Remove(mergedPath); err != nil {
+		return err
+	}
+	link.MergedSettingsKeys = nil
+	link.MergedSettingsGone = true
+	return nil
 }
 
-func topLevelKeys(jsonPath string) []string {
+func isRegularFile(filePath string) bool {
+	info, err := os.Lstat(filePath)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func removeEmptyDirectoriesBelow(homeDirectory, directory string) {
+	for directory != homeDirectory && strings.HasPrefix(directory, homeDirectory+string(filepath.Separator)) {
+		if os.Remove(directory) != nil {
+			return
+		}
+		directory = filepath.Dir(directory)
+	}
+}
+
+func topLevelValues(jsonPath string) map[string]any {
 	content, err := os.ReadFile(jsonPath)
 	if err != nil {
 		return nil
 	}
-	var object map[string]json.RawMessage
+	var object map[string]any
 	if json.Unmarshal(content, &object) != nil {
 		return nil
 	}
-	keys := make([]string, 0, len(object))
-	for key := range object {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
+	return object
 }
