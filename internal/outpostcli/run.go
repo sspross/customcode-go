@@ -12,6 +12,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/outpost"
+	"github.com/sspross/customcode-go/internal/outpostpty"
 )
 
 const (
@@ -29,7 +30,7 @@ func runCommand() cli.Command {
 
 func run(_ []string, _, stderr io.Writer) int {
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelEnvVar))}))
-	client, err := newClient(logger)
+	client, terminals, err := newClient(logger)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)
 		return failureExitCode
@@ -37,22 +38,29 @@ func run(_ []string, _, stderr io.Writer) int {
 	ctx, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopListening()
 	_ = client.Run(ctx)
+	terminals.Close()
 	logger.Info("stopped")
 	return 0
 }
 
-func newClient(logger *slog.Logger) (*outpost.Client, error) {
+func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error) {
 	homeDirectory, _ := os.UserHomeDir()
 	configPath, err := outpost.ConfigPath(os.Getenv, homeDirectory)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	config, err := outpost.LoadConfig(configPath)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	hostname, _ := os.Hostname()
-	return outpost.New(config, outpost.Options{Hostname: hostname, Logger: logger})
+	terminals := outpostpty.New(outpostpty.Options{HomeDirectory: homeDirectory, Logger: logger})
+	client, err := outpost.New(config, outpost.Options{Hostname: hostname, Terminals: terminals.Terminals, Logger: logger})
+	if err != nil {
+		return nil, nil, err
+	}
+	terminals.Register(client)
+	return client, terminals, nil
 }
 
 func logLevel(name string) slog.Level {
