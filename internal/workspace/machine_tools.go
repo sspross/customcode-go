@@ -35,20 +35,19 @@ func machineReportsOf(hub *outposthub.Hub) *machineReports {
 	}
 	reports := &machineReports{byMachine: map[int]machineReport{}}
 	machineReportsByHub[hub] = reports
-	hub.OnConnect(reports.seed)
 	outposthub.Handle(hub, reports.keep)
 	hub.OnDisconnect(reports.forget)
 	return reports
 }
 
 func ConfigStates(hub *outposthub.Hub, connection *outposthub.Connection) machinestate.States {
-	return machineReportsOf(hub).configStatesOver(connection)
-}
-
-func (reports *machineReports) seed(_ context.Context, connection *outposthub.Connection, hello wire.Hello) {
-	reports.lock.Lock()
-	defer reports.lock.Unlock()
-	reports.byMachine[connection.MachineID()] = machineReport{connection: connection, configStates: machinestate.Parse(hello.Config)}
+	if report := machineReportsOf(hub).over(connection); report.tools != nil {
+		return report.configStates
+	}
+	if current, connected := hub.Connection(connection.MachineID()); !connected || current != connection {
+		return nil
+	}
+	return machinestate.Parse(connection.ConfigReportedAtHello())
 }
 
 func (reports *machineReports) keep(_ context.Context, connection *outposthub.Connection, tools wire.Tools) error {
@@ -74,10 +73,6 @@ func (reports *machineReports) over(connection *outposthub.Connection) machineRe
 		return machineReport{}
 	}
 	return report
-}
-
-func (reports *machineReports) configStatesOver(connection *outposthub.Connection) machinestate.States {
-	return reports.over(connection).configStates
 }
 
 func (reports *machineReports) reportedOver(connection *outposthub.Connection) *api.ToolsOut {
