@@ -52,6 +52,9 @@ func tableNames(t *testing.T, opened *store.Store) []string {
 		}
 		names = append(names, name)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
 	return names
 }
 
