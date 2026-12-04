@@ -168,18 +168,51 @@ it("adds the No Machine group only when a Project needs it", () => {
   ]);
 });
 
-it("shows the Add Machine button, then No Machine, when there are no Machines", () => {
+it("shows the Enroll a Machine button, then No Machine, when there are no Machines", () => {
   renderSidebar([], () => {}, {
     view: "by-machine",
     projects: [project(1, "orphan", null)],
   });
 
-  expect(screen.getByRole("button", { name: "Add Machine" })).toBeTruthy();
+  expect(emptyStateActions()).toEqual(["Enroll a Machine"]);
   expect(sidebarRowNames()).toEqual([
     "label:Machines",
     "label:No Machine",
     "project:orphanno machine",
   ]);
+});
+
+function emptyStateActions(): string[] {
+  return screen.getAllByTestId("empty-state-action").map((node) => node.textContent);
+}
+
+it.each<SidebarView>(["split", "by-machine"])(
+  "names only Enroll a Machine while there is no Machine (%s)",
+  (view) => {
+    renderSidebar([], () => {}, { view });
+
+    expect(emptyStateActions()).toEqual(["Enroll a Machine"]);
+  },
+);
+
+it.each<SidebarView>(["split", "by-machine"])(
+  "names only Add a Project once a Machine exists without a Project (%s)",
+  (view) => {
+    const onNewProject = vi.fn();
+    renderSidebar([machine(1, "alpha")], onNewProject, { view });
+
+    expect(emptyStateActions()).toEqual(["Add a Project"]);
+    fireEvent.click(screen.getByTestId("empty-state-action"));
+    expect(onNewProject).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("names no next action in the Sidebar once a Project exists", () => {
+  renderSidebar([machine(1, "alpha")], () => {}, {
+    projects: [project(1, "web", 1)],
+  });
+
+  expect(screen.queryAllByTestId("empty-state-action")).toEqual([]);
 });
 
 it("leaves the view switch out of the desktop Sidebar", () => {
