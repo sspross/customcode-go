@@ -60,6 +60,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	client, err := outpost.New(config, outpost.Options{
 		Hostname:     hostname,
 		BinarySHA256: runningBinarySHA256(logger),
+		ConfigPath:   configPath,
 		Terminals:    terminals.Terminals,
 		Logger:       logger,
 	})

@@ -13,7 +13,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/sspross/customcode-go/internal/outbound"
 	"github.com/sspross/customcode-go/internal/version"
 	"github.com/sspross/customcode-go/internal/wire"
 )
@@ -37,6 +36,7 @@ type Options struct {
 	Hostname     string
 	Version      string
 	BinarySHA256 string
+	ConfigPath   string
 	Terminals    func() wire.HelloTerminals
 	Sleep        func(ctx context.Context, delay time.Duration) error
 	Jitter       func(low, high time.Duration) time.Duration
@@ -44,8 +44,9 @@ type Options struct {
 }
 
 type Client struct {
-	endpoints    []endpoint
+	dialing      dialing
 	credential   string
+	configPath   string
 	hostname     string
 	version      string
 	binarySHA256 string
@@ -53,13 +54,18 @@ type Client struct {
 	sleep        func(ctx context.Context, delay time.Duration) error
 	jitter       func(low, high time.Duration) time.Duration
 	logger       *slog.Logger
-	httpClient   *http.Client
 	handlers     map[string]Handler
 	frameHandler FrameHandler
 	connectHooks []ConnectHook
 
 	activeEndpointLock sync.Mutex
 	activeEndpoint     string
+}
+
+type dialing struct {
+	bases      []string
+	endpoints  []endpoint
+	httpClient *http.Client
 }
 
 type endpoint struct {
@@ -76,21 +82,14 @@ const (
 )
 
 func New(config Config, options Options) (*Client, error) {
-	endpoints := make([]endpoint, 0, len(config.Endpoints))
-	for _, base := range config.Endpoints {
-		url, err := socketURL(base)
-		if err != nil {
-			return nil, err
-		}
-		endpoints = append(endpoints, endpoint{base: base, socketURL: url})
-	}
-	gate, err := outbound.NewGate(outbound.Outpost, config.Endpoints...)
+	dialingTheConfig, err := newDialing(config.Endpoints)
 	if err != nil {
 		return nil, err
 	}
 	client := &Client{
-		endpoints:    endpoints,
+		dialing:      dialingTheConfig,
 		credential:   config.Credential,
+		configPath:   options.ConfigPath,
 		hostname:     options.Hostname,
 		version:      options.Version,
 		binarySHA256: options.BinarySHA256,
@@ -98,7 +97,6 @@ func New(config Config, options Options) (*Client, error) {
 		sleep:        options.Sleep,
 		jitter:       options.Jitter,
 		logger:       options.Logger,
-		httpClient:   gate.HTTPClient(),
 		handlers:     map[string]Handler{},
 	}
 	if client.version == "" {
@@ -204,7 +202,7 @@ func (client *Client) dialCycleSurvivingACrash(ctx context.Context) (outcome dia
 }
 
 func (client *Client) dialCycle(ctx context.Context) dialOutcome {
-	for _, candidate := range client.endpoints {
+	for _, candidate := range client.dialing.endpoints {
 		if ctx.Err() != nil {
 			return allEndpointsFailed
 		}
@@ -232,7 +230,7 @@ func (client *Client) serveUntilClosed(ctx context.Context, conn *websocket.Conn
 func (client *Client) connect(ctx context.Context, candidate endpoint) (*websocket.Conn, error) {
 	dialCtx, cancelDial := context.WithTimeout(ctx, connectTimeoutSeconds*time.Second)
 	defer cancelDial()
-	conn, _, err := websocket.Dial(dialCtx, candidate.socketURL, &websocket.DialOptions{HTTPClient: client.httpClient}) //nolint:bodyclose // the library closes the handshake body
+	conn, _, err := websocket.Dial(dialCtx, candidate.socketURL, &websocket.DialOptions{HTTPClient: client.dialing.httpClient}) //nolint:bodyclose // the library closes the handshake body
 	if err != nil {
 		return nil, fmt.Errorf("dial: %w", err)
 	}
@@ -243,6 +241,7 @@ func (client *Client) connect(ctx context.Context, candidate endpoint) (*websock
 		return nil, fmt.Errorf("handshake: %w", err)
 	}
 	client.logger.Info("hello_ok", "machine", helloOK.Name, "endpoint", candidate.base, "server_version", helloOK.ServerVersion)
+	client.adoptEndpointList(helloOK.Endpoints)
 	return conn, nil
 }
 
