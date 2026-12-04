@@ -1,0 +1,58 @@
+# Outpost protocol
+
+## Frozen for good
+
+An Outpost of any older version can fetch and install the current one (spec, section 10). The Outposts
+that rely on this are already installed and cannot be changed, so everything an older Outpost touches
+between dialing and running the new build stays as the first release shipped it. The rest of the wire
+may grow or, across a major version, change; this part may only gain optional fields.
+
+The frozen bytes are the files in `internal/upgradefreeze` (directory `frozen/`). Its tests, and one in
+`internal/outpostupgrade`, fail with a message that names this section. A failure is fixed by changing
+the code back, never by changing a frozen file: a checksum test fails an edited, added or removed file.
+
+What is frozen, in the order an older Outpost uses it:
+
+1. **The dial.** A WebSocket at `/ws/outpost/` on an endpoint of the Outpost's config. A text frame is
+   one JSON object with a `type`; a type or a field the reader does not know is ignored.
+2. **Authentication.** The first frame is `hello` (`hello.json`). The server authenticates it by
+   `credential` alone and reads `version`, `os`, `arch` and `sha256` to pick the build to offer. It
+   requires no other field of an older Outpost. A refused `hello` is closed with `4401`. A connection
+   replaced by a newer one of the same Machine is closed with `4409`, which an Outpost reads as
+   "another Outpost took over this Machine" and answers by waiting 30 seconds before it dials again.
+3. **The answer.** The first frame from the server is `hello_ok` (`hello_ok.json`) with `machine_id`,
+   `name` and `server_version`.
+4. **The offer.** `upgrade` (`upgrade.json`) with `url`, `sha256` and `version`. `url` is a path on the
+   server that begins with one `/`; the server resolves the Machine's platform into it
+   (`/outpost/bin/<os>-<arch>`, for `linux` and `darwin`, `amd64` and `arm64`), so an Outpost needs no
+   naming rule. `sha256` is the lowercase hex SHA-256 of the bytes served there.
+5. **The download.** One `GET` of `url` on the endpoint the socket runs on, with
+   `Authorization: Bearer <credential>` and nothing else. The answer is `200` with the build as the
+   body, not a redirect: an Outpost reaches only the hosts of its endpoint list. The server may ignore
+   the credential, as it does today; it can never ask for more than this request carries.
+6. **The self-test.** The older Outpost runs the download as `outpost self-test`: that one argument,
+   its own environment, a limit of 30 seconds. Exit code 0 means "this build runs on this Machine, swap
+   it in". Any other exit code means "do not swap"; the last line of the output becomes the `error` of
+   `upgrade_failed`. A build must therefore pass its self-test without a config, a login or a network.
+7. **The handoff.** The older Outpost keeps its own binary beside the new one as `outpost.previous`,
+   writes `upgrade.json` beside both (`pending_upgrade.json`: `state`, `version`, `sha256`,
+   `swapped_at_unix_seconds`), renames the download over its binary and replaces its process with it,
+   passing the same arguments (`run`) and environment. The new build reads the config the older one
+   used, `~/.customcode/outpost/config.json` (`config.json`: `endpoints`, `credential`), finds the
+   record naming its own hash, and has 120 seconds from the recorded swap to receive a `hello_ok`. Then
+   it removes the record. Otherwise it writes the record back with `state` `failed`, renames
+   `outpost.previous` over itself and starts that, which is the older build reading its own format.
+8. **The report.** `upgrade_failed` (`upgrade_failed.json`) with `version`, `sha256` and `error`, sent by
+   the Outpost when a step before the swap failed and after every `hello_ok` while it holds a failed
+   target. There is no message for success: success is the next `hello` carrying the new `version` and
+   `sha256`.
+
+Adding to this part: a new field is optional for the reader and is left out by the writer when empty,
+so the frozen bytes stay a valid message in both directions. A new requirement on an older Outpost is
+not possible; it belongs behind the upgrade, in the part of the wire that may be withheld until the
+Outpost is current.
+
+A release that carries the upgrade can also be tested as a whole: `make test.frozen-upgrade` builds the
+Outpost of the tag named by `FROZEN_OUTPOST_TAG` in the `Makefile`, runs it against this checkout's
+server and waits for it to report this checkout's build. The variable is empty until the first such
+release exists; set it once to that tag and never move it forward.
