@@ -1,15 +1,5 @@
-POST /api/machines
-PATCH /api/machines/{machine_id}
-DELETE /api/machines/{machine_id}
 POST /api/machines/{machine_id}/enroll-token
-POST /api/projects
-PATCH /api/projects/{project_id}
-DELETE /api/projects/{project_id}
-POST /api/projects/{project_id}/open
 GET /api/projects/{project_id}/spawn-command
-POST /api/sessions/{session_id}/terminals
-DELETE /api/terminals/{terminal_id}
-PUT /api/sessions/{session_id}/layout
 POST /api/outpost/enroll
 POST /api/machines/{machine_id}/upgrade
 POST /api/parcels

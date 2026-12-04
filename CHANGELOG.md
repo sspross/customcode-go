@@ -34,3 +34,5 @@ the latest release is supported.
 - `customcode reset-password` prints a setup link for a lost password. The old password
   and the open sessions keep working until the link is used; using it replaces username
   and password and ends every session.
+- Machines, Projects, their one Session and its Terminals are stored and served over
+  the API: create, list, edit and delete, opening a Project, and saving its layout.
