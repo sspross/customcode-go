@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/harnessprobe"
+	"github.com/sspross/customcode-go/internal/wire"
 )
 
 func TestTheLoginShellIsAskedOnceAndEveryReportProbesAgain(t *testing.T) {
@@ -31,5 +32,26 @@ func TestTheLoginShellIsAskedOnceAndEveryReportProbesAgain(t *testing.T) {
 	}
 	if count := strings.Count(string(lines), "asked"); count != 1 {
 		t.Fatalf("the login shell was started %d times; want once", count)
+	}
+}
+
+func TestAReportCarriesTheConfigStatesReadForThatReport(t *testing.T) {
+	shell := fakeShell(t, "PATH=/usr/bin:/bin\nexport PATH\n/bin/sh -c \"$4\"\n")
+	applied := "309373cf010653e4efbd1e694f251a74856238b9559adfa6a5637a6f5d95b32c"
+	states := wire.ConfigStates{"claude": {}}
+	reporter := harnessprobe.NewReporter(harnessprobe.ReporterOptions{
+		Environ: func() []string { return environmentOf(t.TempDir(), shell) },
+		Config:  func() wire.ConfigStates { return states },
+	})
+
+	before := reporter.Tools(context.Background())
+	states = wire.ConfigStates{"claude": {Hash: &applied}}
+	after := reporter.Tools(context.Background())
+
+	if len(before.Config) != 1 || before.Config["claude"].Hash != nil {
+		t.Fatalf("config before = %+v; want claude with no hash", before.Config)
+	}
+	if after.Config["claude"].Hash == nil || *after.Config["claude"].Hash != applied {
+		t.Fatalf("config after = %+v; want claude's applied hash", after.Config)
 	}
 }
