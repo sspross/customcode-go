@@ -79,10 +79,14 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 			return refusal{status: http.StatusConflict, detail: fmt.Sprintf(
 				"Machine '%s' still has %d Project(s) pointing at it — move or delete them first.", machine.Name, machine.ProjectsCount)}
 		}
+		removal := h.removalOf(transaction, machine)
+		for _, hook := range removalHooksOf(h.hub) {
+			hook(request.Context(), removal)
+		}
 		if _, err := transaction.ExecContext(request.Context(), "DELETE FROM machine WHERE id = ?", machineID); err != nil {
 			return fmt.Errorf("delete machine: %w", err)
 		}
-		removed.UninstallSent = h.tellTheOutpostBeforeItsCredentialIsForgotten(request.Context(), transaction, machine, uninstall)
+		removed.UninstallSent = uninstall && removal.Connection != nil && removal.Connection.Send(wire.Uninstall{}) == nil
 		return nil
 	})
 	if err != nil {
@@ -92,16 +96,10 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 	httpserver.WriteJSON(writer, http.StatusOK, removed)
 }
 
-func (h handlers) tellTheOutpostBeforeItsCredentialIsForgotten(ctx context.Context, transaction *sql.Tx, machine api.MachineOut, uninstall bool) (uninstallSent bool) {
+func (h handlers) removalOf(transaction *sql.Tx, machine api.MachineOut) MachineRemoval {
 	removal := MachineRemoval{MachineID: machine.ID, MachineName: machine.Name, Transaction: transaction}
 	if connection, connected := h.hub.Connection(machine.ID); connected {
 		removal.Connection = connection
 	}
-	for _, hook := range removalHooksOf(h.hub) {
-		hook(ctx, removal)
-	}
-	if !uninstall || removal.Connection == nil {
-		return false
-	}
-	return removal.Connection.Send(wire.Uninstall{}) == nil
+	return removal
 }

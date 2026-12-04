@@ -3,7 +3,6 @@ POST /api/parcels
 GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf
 DELETE /api/parcels/{parcel_id}
-POST /api/telemetry
 GET /api/notebook
 POST /api/notebook
 POST /api/notebook/reorder
@@ -14,6 +13,3 @@ POST /api/rucksack/env
 PUT /api/env/{env_id}
 DELETE /api/env/{env_id}
 PUT /api/env/{env_id}/projects
-POST /api/machines/{machine_id}/editor-tunnel/enable
-POST /api/machines/{machine_id}/editor-tunnel/restart
-POST /api/machines/{machine_id}/editor-tunnel/disable
