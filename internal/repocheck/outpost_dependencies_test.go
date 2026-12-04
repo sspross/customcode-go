@@ -17,6 +17,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/httpserver",
 	modulePath + "/internal/api",
 	modulePath + "/internal/web",
+	modulePath + "/internal/webroutes",
 	modulePath + "/internal/outpostdist",
 }
 

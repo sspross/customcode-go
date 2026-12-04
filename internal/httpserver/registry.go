@@ -4,11 +4,13 @@ import (
 	"net/http"
 
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/web"
 )
 
 type Dependencies struct {
 	Store *store.Store
 	URL   string
+	Web   *web.Bundle
 }
 
 type RouteSet func(routes *Routes, dependencies Dependencies)
@@ -34,6 +36,13 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 		return nil, err
 	}
 	dependencies.URL = canonical
+	if dependencies.Web == nil {
+		embedded, err := web.Embedded()
+		if err != nil {
+			return nil, err
+		}
+		dependencies.Web = embedded
+	}
 	routes := &Routes{mux: http.NewServeMux(), origins: originPolicy{configuredOrigin: canonical}}
 	for _, routeSet := range routeSets {
 		routeSet(routes, dependencies)

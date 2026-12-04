@@ -62,7 +62,8 @@
     </script>
 
     {{/* The design is system-monospace throughout (design-notes.md) — no webfonts. */}}
-    {{block "head" .}}{{end}}
+    {{range stylesheets}}<link rel="stylesheet" href="{{.}}" />
+    {{end}}{{block "head" .}}{{end}}
   </head>
   <body class="antialiased">
     {{block "body" .}}{{end}}
