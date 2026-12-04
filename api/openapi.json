@@ -145,11 +145,28 @@
               "type": "integer"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "uninstall",
+            "schema": {
+              "default": false,
+              "title": "Uninstall",
+              "type": "boolean"
+            },
+            "required": false
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineRemovalOut"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1955,6 +1972,25 @@
           "projects_count"
         ],
         "title": "MachineOut",
+        "type": "object"
+      },
+      "MachineRemovalOut": {
+        "description": "What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, and the command that uninstalls it by hand on that Machine otherwise.",
+        "properties": {
+          "uninstall_sent": {
+            "title": "Uninstall Sent",
+            "type": "boolean"
+          },
+          "uninstall_command": {
+            "title": "Uninstall Command",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uninstall_sent",
+          "uninstall_command"
+        ],
+        "title": "MachineRemovalOut",
         "type": "object"
       },
       "OutpostUpgradeOut": {

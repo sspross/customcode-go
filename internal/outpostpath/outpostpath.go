@@ -36,3 +36,8 @@ const (
 func FromTilde(homeDirectory, tildePath string) string {
 	return filepath.Join(homeDirectory, filepath.FromSlash(strings.TrimPrefix(tildePath, "~")))
 }
+
+const (
+	UninstallSubcommand = "uninstall"
+	UninstallCommand    = BinaryTilde + " " + UninstallSubcommand
+)

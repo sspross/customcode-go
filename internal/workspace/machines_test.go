@@ -119,7 +119,7 @@ func TestDeletingAMachineRemovesIt(t *testing.T) {
 
 	deleted := api.sendFitting("/api/machines/{machine_id}", "DELETE", "/api/machines/1", "")
 
-	assertAnswer(t, deleted, 204, "")
+	assertAnswer(t, deleted, 200, `{"uninstall_sent":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}`+"\n")
 	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, "[]\n")
 }
 
@@ -134,5 +134,5 @@ func TestDeletingAMachineWithProjectsIsRefusedWithTheirCount(t *testing.T) {
 	assertAnswer(t, refused, 409, `{"detail":"Machine 'server' still has 2 Project(s) pointing at it — move or delete them first."}`+"\n")
 	api.mustSend(204, "DELETE", "/api/projects/1", "")
 	api.mustSend(200, "PATCH", "/api/projects/2", `{"machine_id":null}`)
-	api.mustSend(204, "DELETE", "/api/machines/1", "")
+	api.mustSend(200, "DELETE", "/api/machines/1", "")
 }
