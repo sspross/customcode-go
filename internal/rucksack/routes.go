@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/sspross/customcode-go/internal/account"
+	"github.com/sspross/customcode-go/internal/envvars"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/skillimport"
 )
@@ -23,7 +24,8 @@ const (
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		face := handlers{config: dependencies.Config, skills: skillimport.NewFetcher(dependencies.Outbound)}
+		face := handlers{config: dependencies.Config, skills: skillimport.NewFetcher(dependencies.Outbound),
+			env: envvars.In(dependencies.Store)}
 		for pattern, handler := range map[string]http.HandlerFunc{
 			"GET " + Path:             face.list,
 			"GET " + filePath:         face.readFile,
@@ -37,6 +39,11 @@ func init() {
 			"POST " + skillSourcesPath:  face.importSkills,
 			"POST " + updateSourcePath:  face.updateSkillSource,
 			"DELETE " + skillSourcePath: face.removeSkillSource,
+
+			"POST " + createEnvPath:  face.createEnvVariable,
+			"PUT " + envItemPath:     face.updateEnvItem,
+			"DELETE " + envItemPath:  face.deleteEnvItem,
+			"PUT " + envProjectsPath: face.setEnvVariableProjects,
 		} {
 			routes.Handle(pattern, account.RequireSession(dependencies.Store, handler))
 		}

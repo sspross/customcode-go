@@ -157,18 +157,6 @@ export function NotebookIcon({ className }: IconProps) {
   );
 }
 
-export function NoteIcon({ className }: IconProps) {
-  return (
-    <svg className={className} {...iconProps}>
-      <title>Note</title>
-      <path d="M5 3h9l5 5v13a0 0 0 0 1 0 0H5a0 0 0 0 1 0 0z" />
-      <path d="M14 3v5h5" />
-      <path d="M8 13h8" />
-      <path d="M8 17h5" />
-    </svg>
-  );
-}
-
 export function ParcelIcon({ className }: IconProps) {
   return (
     <svg className={className} {...iconProps}>

@@ -21,8 +21,8 @@ export function GlobalNotebookView() {
           </h1>
         </div>
         <p className="max-w-[64ch] text-[11px] leading-relaxed text-dim">
-          Your personal notebook — todos, notes, and reusable prompts — carried into
-          every Project alongside its own.
+          Your personal notebook — todos and reusable prompts — carried into every
+          Project alongside its own.
         </p>
       </header>
 

@@ -12,7 +12,7 @@ import {
   useToggleNotebookItem,
   useUpdateNotebookItem,
 } from "@/queries/use-notebook";
-import { NoteIcon, PromptIcon } from "@/workspace/icons";
+import { PromptIcon } from "@/workspace/icons";
 import { MarkdownPreview } from "@/workspace/markdown";
 import {
   arrangeOver,
@@ -54,7 +54,7 @@ export function NotebookScopeView({
   const { mutate: deleteItem } = useDeleteNotebookItem();
 
   const [editor, setEditor] = useState<EditorState | null>(null);
-  const { todos, notes } = partitionItems(items);
+  const { todos, prompts } = partitionItems(items);
   const dragOrder = useTodoDragOrder(todos, scope, showToast);
 
   const addTodo = (title: string) => {
@@ -129,14 +129,8 @@ export function NotebookScopeView({
 
       <div className="mt-1 flex items-center gap-1.5">
         <span className="flex-1 text-[10px] uppercase tracking-[.08em] text-faint">
-          notes &amp; prompts
+          prompts
         </span>
-        <AddButton
-          icon={<NoteIcon className="flex-none" />}
-          label="note"
-          testId="notebook-add-note"
-          onClick={() => setEditor({ mode: "create", type: "note" })}
-        />
         <AddButton
           icon={<PromptIcon className="flex-none" />}
           label="prompt"
@@ -145,9 +139,9 @@ export function NotebookScopeView({
         />
       </div>
 
-      {notes.length > 0 && (
+      {prompts.length > 0 && (
         <ul className="flex flex-col gap-1.5" data-testid="notebook-notes">
-          {notes.map((item) => (
+          {prompts.map((item) => (
             <NoteCard
               key={item.id}
               item={item}

@@ -159,9 +159,7 @@ func writeAtomically(root *os.Root, relative string, content []byte) error {
 			return err
 		}
 	}
-	random := make([]byte, stagingRandomBytes)
-	_, _ = rand.Read(random)
-	staging := relative + stagingInfix + hex.EncodeToString(random)
+	staging := stagingName(relative)
 	if err := root.WriteFile(staging, content, carriedFilePermissions); err != nil {
 		_ = root.Remove(staging)
 		return err
@@ -175,4 +173,10 @@ func writeAtomically(root *os.Root, relative string, content []byte) error {
 		return err
 	}
 	return nil
+}
+
+func stagingName(name string) string {
+	random := make([]byte, stagingRandomBytes)
+	_, _ = rand.Read(random)
+	return name + stagingInfix + hex.EncodeToString(random)
 }
