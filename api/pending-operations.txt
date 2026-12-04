@@ -2,9 +2,3 @@ POST /api/parcels
 GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf
 DELETE /api/parcels/{parcel_id}
-GET /api/notebook
-POST /api/notebook
-POST /api/notebook/reorder
-PUT /api/notebook/{item_id}
-DELETE /api/notebook/{item_id}
-POST /api/notebook/{item_id}/toggle-done
