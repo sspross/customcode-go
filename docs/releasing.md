@@ -150,13 +150,31 @@ which GitHub never reports as the latest release.
 A release has eleven files: the eight binaries, `SHA256SUMS`, `sbom.cdx.json` and
 `THIRD_PARTY_NOTICES`. Its text is the changelog section, unchanged.
 
-A failed run is repeated with "Re-run jobs" once its cause is fixed on the tag's
-commit. A tag that needs another commit is deleted and pushed again only while no
-release exists for it; after that, the fix is a new version.
+The checks are the slow part: the race tests take about fifteen minutes on a hosted
+runner (`make test.race` allows `RACE_TEST_TIMEOUT_MINUTES`, 30 by default), so a
+release appears roughly twenty minutes after the tag.
+
+A failed run is repeated with "Re-run jobs" when its cause was outside the commit. A
+tag that needs another commit is deleted and pushed again only while no release
+exists for it; after that, the fix is a new version. A run that failed in the checks
+has published nothing, neither a release nor an image, so moving the tag is all there
+is to do:
+
+```
+git push --delete origin v<version>
+git tag --force v<version> <fixed commit>
+git push origin v<version>
+```
 
 To rehearse the workflow, commit a section for a throwaway version such as
 `0.0.0-dryrun.1` on a branch, tag that commit `v0.0.0-dryrun.1` and push the tag only.
-The hyphen makes it a pre-release. Delete the release and the tag afterwards.
+The hyphen makes it a pre-release. Delete the release and the tag afterwards. The
+tag is the first time `ci.yml` runs on a branch without a pull request, so a rehearsal
+can fail in the checks before it reaches the release job.
+
+`0.1.0-rc.1` was cut this way from a branch, before anything was on `main`. Its
+release and image stay as the record of the first rebuild: a clean clone of the tag
+on a Linux arm64 machine gave the `SHA256SUMS` that the amd64 runner published.
 
 ## Attestation
 
@@ -242,6 +260,21 @@ check the attestation:
 ```
 gh attestation verify oci://ghcr.io/sspross/customcode-go:<version> --repo sspross/customcode-go
 ```
+
+### The image while the repository is private
+
+The package `ghcr.io/sspross/customcode-go` is created private by the first push, and
+its visibility is separate from the repository's. While it is private, `docker pull`
+and the check above need a login whose token has the `read:packages` scope:
+
+```
+gh auth refresh --scopes read:packages
+gh auth token | docker login ghcr.io --username <user> --password-stdin
+```
+
+The token `gh auth login` gives by default lacks that scope: the login succeeds and
+the pull answers `denied`. The `image` job logs the pushed digest in its "Build and
+push the image" step, which is the only place to read it without that scope.
 
 ### Attestations while the repository is private
 
@@ -337,6 +370,9 @@ With a clean scan, change the visibility, then set what a public repository need
   gh api repos/sspross/customcode-go/private-vulnerability-reporting
   ```
 
+- Make the container package public, in the package's settings on GitHub ("Change
+  visibility"). It does not follow the repository, and until then nobody can pull the
+  image without a login. Confirm with `docker logout ghcr.io` and a pull.
 - Keep Discussions off; issues are the only support channel.
 - Keep GitHub's push block for commits that expose an email address on, in the
   account's email settings.
