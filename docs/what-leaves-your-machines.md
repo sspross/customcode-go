@@ -46,6 +46,28 @@ Machine's Outpost download Microsoft's `code` CLI from the hosts in the table, u
 states this beside the enable control, so you read it before the download starts.
 Disabling removes the downloaded CLI, the service, the tunnel registration and the login.
 
+## Model-scoped weekly limit
+
+Claude Code hands its status line the 5-hour and the weekly limit, but not the weekly
+limit of a single model. To show that one, the Outpost's status line command asks
+Anthropic's usage endpoint, `https://api.anthropic.com/api/oauth/usage`, the endpoint
+Claude Code's own `/usage` reads. This is the one place where a customcode program
+talks to Anthropic.
+
+- It happens only inside a customcode Terminal, only on a Machine whose Claude Code
+  Config Dir holds a login file (`.credentials.json`) with a token that has not
+  expired, and at most once every 5 minutes per Machine. On macOS Claude Code keeps
+  its login in the Keychain, so there is no file, no request and no model-scoped limit.
+- The request carries the access token of that login, as Claude Code's own requests
+  to the same host do. The token is read from the file by the process that sends it.
+  It is never written, never refreshed, never put on a command line and never sent to
+  any other host: the gate refuses every address off the table, and the request
+  follows no redirect.
+- From the answer the Outpost keeps, per model, a label, a percentage and a reset
+  time, in `claude-usage.json` under `~/.customcode/outpost` on the Machine, which
+  `outpost uninstall` removes. Those numbers, and nothing else of the answer or the login, go to
+  your own server with the next status line reports, for 30 minutes.
+
 ## Not covered by the table
 
 - The Harness CLIs are third-party programs. They open their own connections, and the
