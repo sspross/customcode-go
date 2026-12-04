@@ -235,7 +235,7 @@ func (upgrader *Upgrader) download(ctx context.Context, target wire.Upgrade, dow
 		return fmt.Errorf("the download failed: the server answered %d", response.StatusCode)
 	}
 	_ = os.Remove(downloadPath)
-	file, err := os.OpenFile(downloadPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
+	file, err := os.OpenFile(downloadPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700) //nolint:gosec // an executable only its owner may run
 	if err != nil {
 		return fmt.Errorf("the download cannot be written: %w", err)
 	}
@@ -309,7 +309,7 @@ func keepCopy(sourcePath, copyPath string) error {
 		return err
 	}
 	defer func() { _ = source.Close() }()
-	target, err := os.OpenFile(copyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
+	target, err := os.OpenFile(copyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700) //nolint:gosec // an executable only its owner may run
 	if err != nil {
 		return err
 	}
