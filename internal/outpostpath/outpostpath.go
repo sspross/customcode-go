@@ -27,3 +27,9 @@ const (
 func ReporterCommand(harnessKey string) string {
 	return BinaryTilde + " " + ReporterSubcommand + " --" + ReporterHarnessFlag + " " + harnessKey
 }
+
+const AsideSuffix = ".pre-customcode"
+
+func FromTilde(homeDirectory, tildePath string) string {
+	return filepath.Join(homeDirectory, filepath.FromSlash(strings.TrimPrefix(tildePath, "~")))
+}
