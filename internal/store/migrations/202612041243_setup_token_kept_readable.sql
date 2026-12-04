@@ -1,0 +1,1 @@
+ALTER TABLE setup_token ADD COLUMN token TEXT NOT NULL DEFAULT '';

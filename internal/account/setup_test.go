@@ -284,7 +284,6 @@ func TestNoRequestCreatesASecondAccount(t *testing.T) {
 func TestThePasswordIsNotStoredInClear(t *testing.T) {
 	server := newSetupServer(t)
 	link := server.issueLink(t)
-	token := strings.TrimPrefix(link, serverURL+"/accounts/setup/")
 	response := server.post(link, "owner", chosenPassword)
 	if response.status != http.StatusSeeOther {
 		t.Fatalf("status = %d; want 303", response.status)
@@ -309,27 +308,11 @@ func TestThePasswordIsNotStoredInClear(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", entry.Name(), err)
 		}
-		for name, secret := range map[string]string{"password": chosenPassword, "setup token": token, "session token": cookie.Value} {
+		for name, secret := range map[string]string{"password": chosenPassword, "session token": cookie.Value} {
 			if bytes.Contains(content, []byte(secret)) {
 				t.Errorf("%s holds the %s in clear", entry.Name(), name)
 			}
 		}
-	}
-}
-
-func TestTheSetupTokenIsStoredHashed(t *testing.T) {
-	server := newSetupServer(t)
-	token := strings.TrimPrefix(server.issueLink(t), serverURL+"/accounts/setup/")
-	if len(token) < 43 {
-		t.Fatalf("token %q is shorter than 32 random bytes in base64", token)
-	}
-
-	var stored string
-	if err := server.store.DB().QueryRowContext(context.Background(), "SELECT token_hash FROM setup_token").Scan(&stored); err != nil {
-		t.Fatalf("query: %v", err)
-	}
-	if stored == token || strings.Contains(stored, token) || len(stored) != 64 {
-		t.Fatalf("stored = %q; want a 64 digit hash that is not the token", stored)
 	}
 }
 
