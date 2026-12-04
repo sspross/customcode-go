@@ -118,7 +118,7 @@ func sleepFor(ctx context.Context, delay time.Duration) error {
 }
 
 func uniformBetween(low, high time.Duration) time.Duration {
-	return low + rand.N(high-low+1)
+	return low + rand.N(high-low+1) //nolint:gosec // reconnect jitter, not a secret
 }
 
 func answerPing(ctx context.Context, session *Session, message wire.Message) error {
@@ -126,7 +126,7 @@ func answerPing(ctx context.Context, session *Session, message wire.Message) err
 	if !isPing {
 		return fmt.Errorf("outpost: ping handler got a %q message", message.Type())
 	}
-	return session.Send(ctx, wire.Pong{TS: ping.TS})
+	return session.Send(ctx, wire.Pong(ping))
 }
 
 func (client *Client) Handle(typeName string, handler Handler) {
