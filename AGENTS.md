@@ -30,6 +30,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 - **A new wire message** is three new files in `internal/wire`: `<type>.go`, `<type>_test.go` and `testdata/<type>.json`. Copy an existing message.
 - **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.
 - **Every outbound connection goes through `internal/outbound`**: `outbound.NewGate(...)`, then `gate.HTTPClient()` or `gate.DialContext(...)`. A new destination is one row in `outbound.Connections` plus `make docs`. A WebSocket dial always passes `gate.HTTPClient()`, because the library otherwise falls back to the default client unseen by the check.
+- **A generated docs page** is one new file in `internal/docgen` that registers itself; `main.go` stays unchanged. Prose outside a page's markers is hand-written.
 - **Harness facts are read from `internal/harness`**: a spawn variable, a Config Dir path or a login filename typed as a literal elsewhere fails a test.
 - A store-touching server command takes the data directory through `addDataDirFlag` (`--data-dir` / `CUSTOMCODE_DATA_DIR`, no default).
 
