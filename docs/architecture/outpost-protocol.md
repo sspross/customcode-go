@@ -55,7 +55,9 @@ What is frozen, in the order an older Outpost uses it:
 4. **The offer.** `upgrade` (`upgrade.json`) with `url`, `sha256` and `version`. `url` is a path on the
    server that begins with one `/`; the server resolves the Machine's platform into it
    (`/outpost/bin/<os>-<arch>`, for `linux` and `darwin`, `amd64` and `arm64`), so an Outpost needs no
-   naming rule. `sha256` is the lowercase hex SHA-256 of the bytes served there.
+   naming rule. `sha256` is the lowercase hex SHA-256 of the bytes served there. An optional `retry`,
+   added after the first release, marks an upgrade the user asked for: a current Outpost then tries a
+   target again that it holds as failed, an older one ignores the field and answers with the failure.
 5. **The download.** One `GET` of `url` on the endpoint the socket runs on, with
    `Authorization: Bearer <credential>` and nothing else. The answer is `200` with the build as the
    body, not a redirect: an Outpost reaches only the hosts of its endpoint list. The server may ignore

@@ -15,8 +15,11 @@
   previous binary back when no `hello_ok` arrives within its window. The window counts from the swap
   time in the record, so a build that crashes and is restarted does not get a fresh one. A build too
   broken to run this logic is what the self-test before the swap is for.
-- **A failed target is remembered and not tried again** until the server offers another hash. Without
-  that, a build that fails on one Machine would be downloaded on every connect.
+- **A failed target is remembered and not tried again on an offer** until the server offers another
+  hash. Without that, a build that fails on one Machine would be downloaded on every connect. The guard
+  stops the automatic offer only: an `upgrade` the user asked for with the button carries `retry` and
+  is tried again, because the cause may have been the network or a full disk and the user has no other
+  way to say "now".
 - **Uninstall deletes by manifest.** Every apply records the files it wrote into a Config Dir
   (`outpostpath.ManifestFilename`). A Harness keeps its own state in the same directory: logins,
   history, files the user made. Uninstall removes the listed files, the manifest and the hash, then

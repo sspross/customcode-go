@@ -32,11 +32,12 @@ type face struct {
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		policy := &upgrades{hub: dependencies.Hub, terminals: dependencies.Terminals, offeredTo: map[int]*outposthub.Connection{}, failed: map[int]string{}}
+		policy := &upgrades{hub: dependencies.Hub, terminals: dependencies.Terminals, offeredTo: map[int]*outposthub.Connection{}, failed: map[int]string{}, shown: shownFailuresOf(dependencies.Hub)}
 		served := face{store: dependencies.Store, upgrades: policy}
 		routes.Handle("GET "+upgradePattern, account.RequireSession(dependencies.Store, http.HandlerFunc(served.preview)))
 		routes.Handle("POST "+upgradePattern, account.RequireSession(dependencies.Store, http.HandlerFunc(served.upgradeNow)))
 		dependencies.Hub.OnConnect(func(_ context.Context, connection *outposthub.Connection, _ wire.Hello) {
+			policy.stopShowingTheFailureOfACurrentOutpost(connection)
 			policy.upgradeWhenIdle(connection)
 		})
 		dependencies.Hub.OnDisconnect(policy.forget)
@@ -85,9 +86,11 @@ func (f face) upgradeNow(writer http.ResponseWriter, request *http.Request) {
 		httpserver.WriteDetail(writer, http.StatusConflict, fmt.Sprintf(noBuildServedDetail, name))
 		return
 	}
+	target.Retry = true
 	if err := connection.Send(target); err != nil {
 		httpserver.WriteDetail(writer, http.StatusConflict, fmt.Sprintf(notConnectedDetail, name))
 		return
 	}
+	f.upgrades.shown.forget(machineID)
 	writer.WriteHeader(http.StatusAccepted)
 }

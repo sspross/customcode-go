@@ -3,7 +3,6 @@ package upgradepolicy
 import (
 	"context"
 	"log/slog"
-	"maps"
 	"sync"
 
 	"github.com/sspross/customcode-go/internal/outpostdist"
@@ -21,7 +20,7 @@ type upgrades struct {
 	lock      sync.Mutex
 	offeredTo map[int]*outposthub.Connection
 	failed    map[int]string
-	shown     map[int]wire.UpgradeFailed
+	shown     *shownFailures
 }
 
 func targetFor(build outposthub.OutpostBuild) (target wire.Upgrade, served bool) {
@@ -85,24 +84,12 @@ func (u *upgrades) rememberFailure(ctx context.Context, connection *outposthub.C
 	u.lock.Lock()
 	defer u.lock.Unlock()
 	u.failed[connection.MachineID()] = report.SHA256
-	u.shown[connection.MachineID()] = report
+	u.shown.show(connection.MachineID(), report)
 	return nil
-}
-
-func (u *upgrades) stopShowingTheFailure(machineID int) {
-	u.lock.Lock()
-	defer u.lock.Unlock()
-	delete(u.shown, machineID)
 }
 
 func (u *upgrades) stopShowingTheFailureOfACurrentOutpost(connection *outposthub.Connection) {
 	if !isOlderThanTheServer(connection.Outpost()) {
-		u.stopShowingTheFailure(connection.MachineID())
+		u.shown.forget(connection.MachineID())
 	}
-}
-
-func (u *upgrades) shownFailures() map[int]wire.UpgradeFailed {
-	u.lock.Lock()
-	defer u.lock.Unlock()
-	return maps.Clone(u.shown)
 }

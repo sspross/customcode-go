@@ -29,6 +29,7 @@ import {
   OsUpdatesRow,
   OutpostHashRows,
   OutpostRow,
+  OutpostUpgradeFailureRow,
   ToolRow,
 } from "@/workspace/machine-rows";
 import {
@@ -451,6 +452,9 @@ function MachineDashboard({
       <Section title="status">
         <ConnectionRow machine={machine} live={live} />
         <OutpostRow live={live} onUpgrade={() => onUpgradeMachine(machine)} />
+        <OutpostUpgradeFailureRow
+          failure={status?.outpost_upgrade_failures[String(machine.id)]}
+        />
         <OutpostHashRows live={live} />
         <OsUpdatesRow osUpdates={status?.os_updates[String(machine.id)]} />
         <NoHarnessNote tools={live?.tools ?? null} />

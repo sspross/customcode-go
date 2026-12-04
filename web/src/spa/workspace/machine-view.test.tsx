@@ -9,6 +9,7 @@ import type {
   MachineStatus,
   OsUpdates,
   Outpost,
+  OutpostUpgradeFailure,
 } from "@/api/types";
 import { HARNESSES_DOCS_URL, NETWORK_DOCS_URL } from "@/lib/docs";
 import { tunnelReport } from "@/workspace/editor-tunnel-fixture";
@@ -28,6 +29,7 @@ interface StatusStub {
   machines: Record<string, MachineStatus>;
   tunnels: Record<string, EditorTunnel>;
   os_updates: Record<string, OsUpdates>;
+  outpost_upgrade_failures: Record<string, OutpostUpgradeFailure>;
 }
 
 vi.mock("@/queries/use-editor-tunnel", () => ({
@@ -99,6 +101,7 @@ function setStatus(connected: boolean, tunnel?: EditorTunnel) {
     },
     tunnels: tunnel ? { [String(MACHINE_ID)]: tunnel } : {},
     os_updates: {},
+    outpost_upgrade_failures: {},
   };
 }
 
@@ -257,6 +260,28 @@ describe("the Machine dashboard's Harness rows", () => {
     const view = renderView();
 
     expect(view.queryByTestId("machine-no-harness")).toBeNull();
+  });
+});
+
+describe("the Machine dashboard's failed upgrade", () => {
+  it("shows the Outpost's error from the status poll and nothing without one", () => {
+    machines = [machineRow()];
+    setStatus(true);
+
+    const without = renderView();
+    expect(without.queryByTestId("machine-upgrade-failure")).toBeNull();
+    cleanup();
+
+    if (!statusData) throw new Error("no status");
+    statusData.outpost_upgrade_failures[String(MACHINE_ID)] = {
+      version: "1.5.0",
+      error: "the download failed: the server answered 502",
+    };
+    const view = renderView();
+
+    expect(view.getByTestId("machine-upgrade-failure").textContent).toBe(
+      "upgrade to 1.5.0 failed: the download failed: the server answered 502",
+    );
   });
 });
 

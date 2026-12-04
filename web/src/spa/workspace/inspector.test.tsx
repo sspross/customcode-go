@@ -81,6 +81,7 @@ function renderInspector(terminal: TerminalTelemetry) {
       onUpgradeMachine={noop}
       tunnel={undefined}
       osUpdates={undefined}
+      upgradeFailure={undefined}
       onEnableTunnel={noop}
       onRestartTunnel={noop}
       onDisableTunnel={noop}
@@ -205,6 +206,7 @@ function renderRepo(repoStatus: RepoStatus) {
       onUpgradeMachine={noop}
       tunnel={undefined}
       osUpdates={undefined}
+      upgradeFailure={undefined}
       onEnableTunnel={noop}
       onRestartTunnel={noop}
       onDisableTunnel={noop}
@@ -287,6 +289,7 @@ describe("Inspector parcels", () => {
         onUpgradeMachine={noop}
         tunnel={undefined}
         osUpdates={undefined}
+        upgradeFailure={undefined}
         onEnableTunnel={noop}
         onRestartTunnel={noop}
         onDisableTunnel={noop}

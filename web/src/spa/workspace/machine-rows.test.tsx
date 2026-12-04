@@ -3,7 +3,12 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Outpost } from "@/api/types";
-import { ConnectionRow, OutpostHashRows, OutpostRow } from "@/workspace/machine-rows";
+import {
+  ConnectionRow,
+  OutpostHashRows,
+  OutpostRow,
+  OutpostUpgradeFailureRow,
+} from "@/workspace/machine-rows";
 import type { MachineLive } from "@/workspace/machine-status";
 
 const RUNNING_HASH = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
@@ -146,5 +151,23 @@ describe("the connection row", () => {
 
     expect(getByTestId("machine-connection").textContent).toBe("disconnected");
     expect(queryByTestId("machine-reenroll-needed")).toBeNull();
+  });
+});
+
+describe("the failed upgrade row", () => {
+  it("shows the version and the Outpost's own error text", () => {
+    const { getByTestId } = render(
+      <OutpostUpgradeFailureRow
+        failure={{ version: "1.5.0", error: "the self-test of the new build failed" }}
+      />,
+    );
+    expect(getByTestId("machine-upgrade-failure").textContent).toBe(
+      "upgrade to 1.5.0 failed: the self-test of the new build failed",
+    );
+  });
+
+  it("renders nothing without a reported failure", () => {
+    const { container } = render(<OutpostUpgradeFailureRow failure={undefined} />);
+    expect(container.textContent).toBe("");
   });
 });

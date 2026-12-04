@@ -19,6 +19,11 @@ the latest release is supported.
 
 ### Fixed
 
+- The Upgrade button retries an Outpost build that failed before. The Outpost refused
+  a failed build for good; that now holds for the automatic offer only. An Outpost
+  older than this release still refuses and reports the failure.
+- A failed Outpost upgrade is shown on the Machine page and in the Inspector with the
+  Outpost's own error, until the upgrade is asked for again or succeeds.
 - `customcode tailscale` shows what `tailscale serve` prints while it runs, stops it
   after two minutes and says what to do then. Before, a `serve` that printed a link
   and waited showed nothing and never returned. The install script names the command

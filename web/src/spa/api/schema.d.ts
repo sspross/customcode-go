@@ -726,6 +726,16 @@ export interface components {
             running_terminals: number;
         };
         /**
+         * OutpostUpgradeFailureOut
+         * @description The last upgrade a Machine's Outpost reported as failed: the version it was offered and the Outpost's own error text. Present until the user asks again or the Outpost runs the server's version.
+         */
+        OutpostUpgradeFailureOut: {
+            /** Version */
+            version: string;
+            /** Error */
+            error: string;
+        };
+        /**
          * OutpostOut
          * @description What a Machine's Outpost last reported about its own build, and the server's verdict on it.
          */
@@ -1141,6 +1151,10 @@ export interface components {
             /** Os Updates */
             os_updates: {
                 [key: string]: components["schemas"]["OsUpdatesOut"];
+            };
+            /** Outpost Upgrade Failures */
+            outpost_upgrade_failures: {
+                [key: string]: components["schemas"]["OutpostUpgradeFailureOut"];
             };
         };
         /** TelemetryOut */
