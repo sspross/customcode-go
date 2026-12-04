@@ -85,6 +85,14 @@ func (onMachine *machine) withCodeOnThePath(stub codestub.Stub) *machine {
 	return onMachine
 }
 
+func (onMachine *machine) whereTheTunnelWasEnabledBefore() *machine {
+	onMachine.t.Helper()
+	if err := os.MkdirAll(onMachine.dataDirectory(), 0o700); err != nil {
+		onMachine.t.Fatal(err)
+	}
+	return onMachine
+}
+
 func (onMachine *machine) dataDirectory() string {
 	return outposttunnel.DataDirectory(onMachine.home)
 }
@@ -177,6 +185,37 @@ func TestAConnectingMachineWithoutACLIReportsOffAndStartsNothing(t *testing.T) {
 	onMachine.expectInvocations()
 }
 
+func TestAMachineWithACodeCLIWhereTheTunnelWasNeverEnabledReportsOffAndNeverRunsIt(t *testing.T) {
+	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{})
+
+	onMachine.connect()
+	onMachine.expectReports(tunnelOff)
+	onMachine.probeAgain()
+	onMachine.probeAgain()
+
+	onMachine.expectNoReport()
+	onMachine.expectInvocations()
+}
+
+func TestTheStatusProbeStartsWithEnableAndEndsWithDisable(t *testing.T) {
+	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{})
+	onMachine.connect()
+	onMachine.expectReports(tunnelOff)
+
+	onMachine.tunnel.Apply(enable)
+	onMachine.expectReports(installing, awaitingLogin, running)
+	codestub.MarkDisconnected(t, onMachine.dataDirectory(), tunnelName, "token expired")
+	onMachine.probeAgain()
+	onMachine.expectReports(wire.EditorTunnelStatus{State: wire.EditorTunnelFailed, Error: "the tunnel is not connected to the relay: token expired"})
+
+	onMachine.tunnel.Apply(disable)
+	onMachine.expectReports(tunnelOff)
+	onMachine.probeAgain()
+	onMachine.probeAgain()
+	onMachine.expectNoReport()
+	onMachine.expectInvocations(append([]string{loginInvocation, installInvocation, statusInvocation}, cleanupInvocations...)...)
+}
+
 func TestAConnectingMachineReportsWhatItsTunnelStatusSaysAndLaterOnlyAChange(t *testing.T) {
 	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{})
 	codestub.MarkRunning(t, onMachine.dataDirectory(), tunnelName)
@@ -193,7 +232,7 @@ func TestAConnectingMachineReportsWhatItsTunnelStatusSaysAndLaterOnlyAChange(t *
 }
 
 func TestAStatusThatPrintsNoJSONIsReportedAsFailed(t *testing.T) {
-	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{Status: codestub.PrintsNoStatus})
+	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{Status: codestub.PrintsNoStatus}).whereTheTunnelWasEnabledBefore()
 
 	onMachine.connect()
 
@@ -213,7 +252,7 @@ func TestEnableReportsTheDeviceCodeBeforeTheLoginReturnsAndRunningAfterTheServic
 	}
 	codestub.ApproveLogin(t, onMachine.dataDirectory())
 	onMachine.expectReports(running)
-	onMachine.expectInvocations(statusInvocation, loginInvocation, installInvocation)
+	onMachine.expectInvocations(loginInvocation, installInvocation)
 	if len(onMachine.downloads.requestedPaths) != 0 {
 		t.Errorf("downloaded %v although code is on the PATH", onMachine.downloads.requestedPaths)
 	}
@@ -287,7 +326,7 @@ func TestEnableWithoutATunnelNameFailsBeforeAnyStep(t *testing.T) {
 
 	onMachine.expectReports(installing)
 	onMachine.expectFailure("the server sent no tunnel name")
-	onMachine.expectInvocations(statusInvocation)
+	onMachine.expectInvocations()
 }
 
 func TestALaterFrameAbandonsTheStepInFlightAndOnlyItsOutcomeIsReported(t *testing.T) {
@@ -300,7 +339,7 @@ func TestALaterFrameAbandonsTheStepInFlightAndOnlyItsOutcomeIsReported(t *testin
 	onMachine.tunnel.Apply(disable)
 
 	onMachine.expectReports(tunnelOff)
-	onMachine.expectInvocations(append([]string{statusInvocation, loginInvocation}, cleanupInvocations...)...)
+	onMachine.expectInvocations(append([]string{loginInvocation}, cleanupInvocations...)...)
 	onMachine.expectNoReport()
 }
 
@@ -316,7 +355,7 @@ func TestOnlyTheLatestOfTheFramesThatArriveDuringAStepIsApplied(t *testing.T) {
 	gate()
 
 	onMachine.expectReports(tunnelOff)
-	onMachine.expectInvocations(append([]string{statusInvocation}, cleanupInvocations...)...)
+	onMachine.expectInvocations(cleanupInvocations...)
 	onMachine.expectNoReport()
 }
 
@@ -401,7 +440,7 @@ func TestAnUnknownActionIsIgnored(t *testing.T) {
 	onMachine.tunnel.Apply(wire.EditorTunnel{Action: "pause", Name: tunnelName})
 
 	onMachine.expectNoReport()
-	onMachine.expectInvocations(statusInvocation)
+	onMachine.expectInvocations()
 }
 
 func TestAConnectionMadeWhileAnEnableIsInFlightGetsTheRememberedStateWithoutAProbe(t *testing.T) {
@@ -414,7 +453,7 @@ func TestAConnectionMadeWhileAnEnableIsInFlightGetsTheRememberedStateWithoutAPro
 	onMachine.connect()
 
 	onMachine.expectReports(awaitingLogin)
-	onMachine.expectInvocations(statusInvocation, loginInvocation)
+	onMachine.expectInvocations(loginInvocation)
 	codestub.ApproveLogin(t, onMachine.dataDirectory())
 	onMachine.expectReports(running)
 }

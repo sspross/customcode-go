@@ -47,7 +47,7 @@ func Uninstall(ctx context.Context, homeDirectory string, environment []string) 
 	work := workOf(homeDirectory)
 	work.Lock()
 	defer work.Unlock()
-	if !exists(DataDirectory(homeDirectory)) && !exists(CLIDirectory(homeDirectory)) {
+	if !EnabledBefore(homeDirectory) {
 		return Uninstalled{}
 	}
 	removed := remove(ctx, homeDirectory, withFileKeychain(environment))
@@ -59,6 +59,10 @@ func Uninstall(ctx context.Context, homeDirectory string, environment []string) 
 		uninstalled.Failure = errors.Join(removed.stepFailures[0], removed.fileFailure)
 	}
 	return uninstalled
+}
+
+func EnabledBefore(homeDirectory string) bool {
+	return exists(DataDirectory(homeDirectory)) || exists(CLIDirectory(homeDirectory))
 }
 
 func exists(path string) bool {

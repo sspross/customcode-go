@@ -19,6 +19,9 @@ the latest release is supported.
 
 ### Fixed
 
+- The Outpost runs `code tunnel status` only on a Machine where the Editor Tunnel was
+  enabled, until it is disabled. Before, it ran once a minute on every Machine that
+  had a `code` CLI.
 - The login hints for Codex and Antigravity say "if this Machine has no browser"
   instead of stating it.
 - The Inspector no longer tells a signed-out `gh` to run `gh auth login`. The one `gh`

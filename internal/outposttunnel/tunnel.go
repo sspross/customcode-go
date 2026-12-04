@@ -3,6 +3,7 @@ package outposttunnel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ const (
 	cleanupTimeoutSeconds = 120
 	statusTimeoutSeconds  = 15
 	probeIntervalSeconds  = 60
+	privateDirectoryMode  = 0o700
 	pathVariable          = "PATH"
 	fileKeychainSetting   = "VSCODE_CLI_USE_FILE_KEYCHAIN=1"
 	dataDirectoryFlag     = "--cli-data-dir"
@@ -208,6 +210,9 @@ func (tunnel *Tunnel) loginAndInstall(ctx context.Context, environment []string,
 	if err != nil {
 		return err
 	}
+	if err := os.MkdirAll(DataDirectory(tunnel.options.HomeDirectory), privateDirectoryMode); err != nil {
+		return fmt.Errorf("the tunnel's data directory cannot be made: %w", err)
+	}
 	login := tunnel.step(cli, environment, loginTimeoutSeconds, loginArguments...)
 	var reportOnce sync.Once
 	login.OnOutput = func(completeLines string) {
@@ -381,6 +386,9 @@ func (tunnel *Tunnel) probe(ctx context.Context) wire.EditorTunnelStatus {
 }
 
 func (tunnel *Tunnel) probeStatus(ctx context.Context) wire.EditorTunnelStatus {
+	if !EnabledBefore(tunnel.options.HomeDirectory) {
+		return off
+	}
 	environment := tunnel.environment(ctx)
 	cli, found := FindCLI(tunnel.options.HomeDirectory, valueOf(environment, pathVariable))
 	if !found {

@@ -89,7 +89,7 @@ that no row here accounts for.
 | Repo status | `git`, with commands that only read: `rev-parse`, `symbolic-ref`, `remote get-url`, `diff`, `status`, `rev-list` | while your browser shows a Project of that Machine, about every 10 seconds, and when you press refresh | none: no command contacts a remote |
 | Repo status, the pull-request part | `gh`: `gh auth status`, `gh pr view` and `gh api search/issues` | while your browser shows a Project whose `origin` remote is on `github.com`, about once a minute, and when you press refresh | GitHub, with your own `gh` login |
 | OS updates | `apt-get -s upgrade`, a simulated upgrade that installs nothing | after each connect to your server and then every 5 minutes, on a Machine that has `apt-get` | none: the simulation reads the package lists already on the Machine |
-| Editor Tunnel | Microsoft's `code` CLI: `code tunnel user login`, `service install`, `service uninstall`, `unregister`, `user logout` and `status` | the login and the service commands only when you enable, restart or disable the tunnel, or remove the Outpost after you enabled it; `code tunnel status` once a minute while the Outpost is connected, on every Machine that has a `code` CLI on that `PATH` or downloaded by customcode | GitHub for the device login and Microsoft's tunnel relay |
+| Editor Tunnel | Microsoft's `code` CLI: `code tunnel user login`, `service install`, `service uninstall`, `unregister`, `user logout` and `status` | the login and the service commands only when you enable, restart or disable the tunnel, or remove the Outpost after you enabled it; `code tunnel status` once a minute while the Outpost is connected, only on a Machine where you enabled the tunnel and until you disable it | GitHub for the device login and Microsoft's tunnel relay |
 | Outpost as a service | `systemctl --user` and `loginctl` on Linux, `launchctl` on macOS | when you run `outpost install` or `outpost uninstall`, and when you remove a Machine together with its Outpost | none |
 | Outpost upgrade | the downloaded Outpost build with `self-test`, which starts `/bin/sh` once to echo one line; then the running Outpost replaces itself with that build | when your server offers another Outpost build | none by these programs; the Outpost downloads the build from your own server |
 | Telemetry | the Outpost binary itself, as a detached process: one to send a report, one to refresh the model-scoped weekly limit | when a Harness runs the status line command inside a customcode Terminal | the Outpost rows of the table above: your own server, and `api.anthropic.com` for the weekly limit |
@@ -110,8 +110,9 @@ what they hold themselves.
   tunnel relay, which carries your editor's traffic to the Machine. Disabling the
   tunnel, removing the Machine with its Outpost, or `outpost uninstall` removes the
   service, the registration, the login and the downloaded CLI. `code tunnel status`
-  runs on every Machine that has a `code` CLI, enabled or not; it reads the tunnel's
-  state.
+  reads the tunnel's state and runs only on a Machine where you enabled the tunnel,
+  until you disable it; a `code` CLI of your own on a Machine without an enabled
+  tunnel is never started.
 - **The server** starts no program while it serves. One server command, which you run
   yourself, starts a network program already installed on that host. A test fails
   when any other part of the server starts a program.

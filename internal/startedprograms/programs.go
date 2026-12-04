@@ -70,7 +70,7 @@ var ByTheOutpost = []Program{
 	{
 		Feature:     "Editor Tunnel",
 		Runs:        "Microsoft's `code` CLI: `code tunnel user login`, `service install`, `service uninstall`, `unregister`, `user logout` and `status`",
-		When:        "the login and the service commands only when you enable, restart or disable the tunnel, or remove the Outpost after you enabled it; `code tunnel status` once a minute while the Outpost is connected, on every Machine that has a `code` CLI on that `PATH` or downloaded by customcode",
+		When:        "the login and the service commands only when you enable, restart or disable the tunnel, or remove the Outpost after you enabled it; `code tunnel status` once a minute while the Outpost is connected, only on a Machine where you enabled the tunnel and until you disable it",
 		Connections: "GitHub for the device login and Microsoft's tunnel relay",
 		CallSites:   []string{"internal/outposttunnel/step.go"},
 	},
