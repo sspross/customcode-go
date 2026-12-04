@@ -39,6 +39,8 @@ func startedRuntime(t *testing.T) *terminal.Runtime {
 	t.Helper()
 	runtime := terminal.NewRegistry().GetOrCreate(terminalID)
 	shell := remoteShell{spawns: make(chan terminal.SpawnRequest, 1)}
+	opener := runtime.Attach(func(terminal.Frame) error { return nil })
+	defer runtime.Detach(opener)
 	if !runtime.Start(shell, projectDirectory, map[string]string{"TERM": "xterm-256color"}) {
 		t.Fatal("a fresh runtime refused to start")
 	}
@@ -151,4 +153,22 @@ func TestARunningShellRefusesARespawnAndASecondStart(t *testing.T) {
 	if len(second.spawns) != 0 {
 		t.Fatal("a spawn was requested for a running shell")
 	}
+}
+
+func TestAShellIsRequestedOnlyForARuntimeThatAViewerWatches(t *testing.T) {
+	runtime := terminal.NewRegistry().GetOrCreate(terminalID)
+	shell := remoteShell{spawns: make(chan terminal.SpawnRequest, 1)}
+
+	if runtime.Start(shell, projectDirectory, nil) || len(shell.spawns) != 0 {
+		t.Fatal("a shell was requested with no viewer attached; its first output would reach the viewer as a replay")
+	}
+
+	viewing := attached(t, runtime)
+	if !runtime.Start(shell, projectDirectory, nil) {
+		t.Fatal("a watched runtime refused to start")
+	}
+	const firstPrompt = "\x1b]11;?\x07\x1b]8;;https://docs.example\x07docs\x1b]8;;\x07 $ "
+	runtime.FeedOutput([]byte(firstPrompt))
+
+	viewing.expect(false, firstPrompt)
 }

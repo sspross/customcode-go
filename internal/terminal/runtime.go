@@ -53,7 +53,7 @@ func newRuntime(scrollbackBytes int) *Runtime {
 func (runtime *Runtime) Start(pty RemotePTY, dir string, env map[string]string) (requested bool) {
 	runtime.lock.Lock()
 	defer runtime.lock.Unlock()
-	if runtime.closed || runtime.started {
+	if runtime.closed || runtime.started || len(runtime.viewers) == 0 {
 		return false
 	}
 	runtime.spawn(pty, dir, env)

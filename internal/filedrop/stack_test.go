@@ -273,6 +273,8 @@ func (s stack) liveShellOf(terminalID int) *typedIntoThePTY {
 	s.t.Helper()
 	pty := &typedIntoThePTY{}
 	runtime := s.terminals.GetOrCreate(terminalID)
+	opener := runtime.Attach(func(terminal.Frame) error { return nil })
+	defer runtime.Detach(opener)
 	runtime.Start(pty, "~/website", nil)
 	runtime.FinishSpawn(true, "")
 	return pty
