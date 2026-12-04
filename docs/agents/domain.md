@@ -4,7 +4,7 @@ Single-context: one `GLOSSARY.md` and one `docs/adr/` at the repository root, pl
 
 ## Before working in an area
 
-- Read `GLOSSARY.md` once it exists. Until then the domain terms (Machine, Outpost, Project, Session, Terminal, Harness, Config Dir, Rucksack, Agent State) are used as `docs/spec.md` uses them.
+- Read `GLOSSARY.md`: its definitions carry the rules behind the design.
 - Read the ADRs in `docs/adr/` that touch the area.
 - Read the section of `docs/spec.md` the ticket names.
 
