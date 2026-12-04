@@ -26,6 +26,11 @@ func (h handlers) serveSocket(writer http.ResponseWriter, request *http.Request)
 		httpserver.WriteInternalError(writer, request, fmt.Errorf("read the session of a notebook socket: %w", err))
 		return
 	}
+	var subscribed *subscription
+	if hasSession {
+		subscribed = h.changes.subscribe()
+		defer h.changes.unsubscribe(subscribed)
+	}
 	connection, err := websocket.Accept(writer, request, &websocket.AcceptOptions{OriginPatterns: []string{"*"}})
 	if err != nil {
 		return
@@ -35,8 +40,6 @@ func (h handlers) serveSocket(writer http.ResponseWriter, request *http.Request)
 		_ = connection.Close(UnauthenticatedCloseCode, unauthenticatedReason)
 		return
 	}
-	subscribed := h.changes.subscribe()
-	defer h.changes.unsubscribe(subscribed)
 	browserGone := ignoringWhatTheBrowserSends(request.Context(), connection)
 	for {
 		select {
