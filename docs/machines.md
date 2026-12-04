@@ -140,9 +140,10 @@ CLI, the tunnel's service, its registration and its login.
 A Machine that still has Projects cannot be removed. Move or delete its Projects first.
 
 **In the UI.** For a connected Machine the remove dialog has the checkbox "Also
-uninstall the Outpost on this Machine", on by default. For a Machine that is not
-connected the row is removed and the dialog then shows the command to run on that
-Machine later. Either way the Machine's credential is gone and its Outpost can never
+uninstall the Outpost on this Machine", on by default. The dialog then says that the
+Outpost answered and is uninstalling itself, or, when it did not answer within a few
+seconds, shows the command to run on that Machine. For a Machine that is not
+connected the row is removed and the dialog shows that command too. Either way the Machine's credential is gone and its Outpost can never
 connect again. An enabled Editor Tunnel is torn down first.
 
 **On the Machine.**

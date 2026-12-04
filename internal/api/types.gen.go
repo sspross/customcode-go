@@ -179,8 +179,9 @@ type MachineOut struct {
 }
 
 type MachineRemovalOut struct {
-	UninstallSent    bool   `json:"uninstall_sent"`
-	UninstallCommand string `json:"uninstall_command"`
+	UninstallSent         bool   `json:"uninstall_sent"`
+	UninstallAcknowledged bool   `json:"uninstall_acknowledged"`
+	UninstallCommand      string `json:"uninstall_command"`
 }
 
 type MachineStatusOut struct {

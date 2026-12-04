@@ -19,6 +19,9 @@ the latest release is supported.
 
 ### Fixed
 
+- Removing a Machine with "Also uninstall the Outpost" waits a few seconds for the
+  Outpost to answer. The dialog says that it is uninstalling itself, or, when it did
+  not answer, shows the command to run there. Before, a sent request read as done.
 - `outpost uninstall` on Linux switches lingering off again when the install switched
   it on, leaves it alone when it was on before, and prints which it did. An Outpost
   installed before this release holds no record of that, so its lingering stays on.

@@ -3,6 +3,7 @@ package workspace_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/sspross/customcode-go/internal/apitest"
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
@@ -13,8 +14,9 @@ import (
 
 const (
 	machinePath        = "/api/machines/{machine_id}"
-	removedAndSent     = `{"uninstall_sent":true,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"
-	removedWithoutSend = `{"uninstall_sent":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"
+	removedAndSent     = `{"uninstall_sent":true,"uninstall_acknowledged":true,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"
+	removedUnanswered  = `{"uninstall_sent":true,"uninstall_acknowledged":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"
+	removedWithoutSend = `{"uninstall_sent":false,"uninstall_acknowledged":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"
 	noMachinesLeft     = "[]\n"
 )
 
@@ -30,6 +32,35 @@ func TestRemovingAConnectedMachineWithUninstallSendsItToTheOutpostAndTheRowIsGon
 		t.Errorf("the Outpost got %#v, want uninstall", message)
 	}
 	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, noMachinesLeft)
+}
+
+func TestAnOutpostThatDoesNotAnswerTheUninstallIsReportedAsSentButNotAcknowledged(t *testing.T) {
+	workspace.WaitForAnUninstallAnswer(t, 50*time.Millisecond)
+	api := loggedInWithHub(t)
+	laptop := fakeoutpost.Enroll(t, api.server, api.cookies, "laptop")
+	outpost := fakeoutpost.Connect(t, api.endpoint, laptop)
+	outpost.IgnoreUninstall()
+
+	removed := api.sendFitting(machinePath, "DELETE", "/api/machines/1?uninstall=true", "")
+
+	assertAnswer(t, removed, 200, removedUnanswered)
+	if message := outpost.Next(); message != (wire.Uninstall{}) {
+		t.Errorf("the Outpost got %#v, want uninstall", message)
+	}
+}
+
+func TestAnUninstallAnswerOfAnotherMachineAcknowledgesNothing(t *testing.T) {
+	workspace.WaitForAnUninstallAnswer(t, 50*time.Millisecond)
+	api := loggedInWithHub(t)
+	laptop := fakeoutpost.Connect(t, api.endpoint, fakeoutpost.Enroll(t, api.server, api.cookies, "laptop"))
+	laptop.IgnoreUninstall()
+	vm := fakeoutpost.Connect(t, api.endpoint, fakeoutpost.Enroll(t, api.server, api.cookies, "vm"))
+	vm.Send(wire.UninstallStarted{})
+	vm.Send(wire.Pong{})
+
+	removed := api.sendFitting(machinePath, "DELETE", "/api/machines/1?uninstall=true", "")
+
+	assertAnswer(t, removed, 200, removedUnanswered)
 }
 
 func TestRemovingAConnectedMachineWithoutUninstallOnlyRemovesTheRow(t *testing.T) {

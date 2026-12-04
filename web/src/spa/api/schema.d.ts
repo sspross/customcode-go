@@ -709,11 +709,13 @@ export interface components {
         };
         /**
          * MachineRemovalOut
-         * @description What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, and the command that uninstalls it by hand on that Machine otherwise.
+         * @description What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, whether the Outpost answered that it started to uninstall itself, and the command that uninstalls it by hand on that Machine otherwise.
          */
         MachineRemovalOut: {
             /** Uninstall Sent */
             uninstall_sent: boolean;
+            /** Uninstall Acknowledged */
+            uninstall_acknowledged: boolean;
             /** Uninstall Command */
             uninstall_command: string;
         };

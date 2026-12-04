@@ -60,8 +60,9 @@ func connectRemovableMachine(t *testing.T, operatingSystem string) removableMach
 		<-machine.finished
 	})
 	machine.waitUntilListed(cookies, `"connected":true`)
-	if answer := server.Send("DELETE", "/api/machines/1?uninstall=true", "", cookies...); answer.Status != 200 {
-		t.Fatalf("removing the Machine answered %d %s", answer.Status, answer.Body)
+	answer := server.Send("DELETE", "/api/machines/1?uninstall=true", "", cookies...)
+	if want := `{"uninstall_sent":true,"uninstall_acknowledged":true,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}` + "\n"; answer.Status != 200 || answer.Body != want {
+		t.Fatalf("removing the Machine answered %d %s; want 200 %s", answer.Status, answer.Body, want)
 	}
 	return machine
 }

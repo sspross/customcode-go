@@ -5,6 +5,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/outposthub"
 )
 
 const (
@@ -18,6 +19,7 @@ func init() {
 			tokens: dependencies.TerminalTokens, outpostEndpoints: dependencies.OutpostEndpoints()}
 		if dependencies.Hub != nil {
 			machineReportsOf(dependencies.Hub)
+			outposthub.Handle(dependencies.Hub, uninstallAnswersOf(dependencies.Hub).take)
 		}
 		for pattern, handler := range map[string]http.HandlerFunc{
 			"GET " + MachinesPath:                                 spine.listMachines,

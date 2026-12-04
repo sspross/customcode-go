@@ -1948,10 +1948,14 @@
         "type": "object"
       },
       "MachineRemovalOut": {
-        "description": "What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, and the command that uninstalls it by hand on that Machine otherwise.",
+        "description": "What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, whether the Outpost answered that it started to uninstall itself, and the command that uninstalls it by hand on that Machine otherwise.",
         "properties": {
           "uninstall_sent": {
             "title": "Uninstall Sent",
+            "type": "boolean"
+          },
+          "uninstall_acknowledged": {
+            "title": "Uninstall Acknowledged",
             "type": "boolean"
           },
           "uninstall_command": {
@@ -1961,6 +1965,7 @@
         },
         "required": [
           "uninstall_sent",
+          "uninstall_acknowledged",
           "uninstall_command"
         ],
         "title": "MachineRemovalOut",

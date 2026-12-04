@@ -24,6 +24,10 @@ under "Frozen for good" below.
 - **No acknowledgements.** A frame queued on a connection that dies is lost. What must survive a
   disconnect is restated after it: `hello` announces the Terminals, the Config Dir states and the
   Outpost build, and the server asks again for what it still wants.
+- **One answer where nothing restates it.** A removed Machine has no row and no next `hello`, so the
+  Outpost answers `uninstall` with `uninstall_started` before it tears itself down, and waits until the
+  frame is written (`SendAndWaitUntilWritten`). The removal waits a few seconds for it
+  (`uninstallAnswerWaitSeconds`), so the dialog can tell "uninstalling" from "did not answer".
 - **No success message where the next report says it.** An upgrade succeeded when the next `hello` names
   the new build; a Config Dir apply is judged by the next `tools`, not by `sync_result`. One source of
   truth cannot disagree with itself.
