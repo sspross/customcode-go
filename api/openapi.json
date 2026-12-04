@@ -3083,6 +3083,20 @@
             "title": "Projects",
             "type": "array"
           },
+          "project_agent_states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentState"
+            },
+            "title": "Project Agent States",
+            "type": "object"
+          },
+          "terminal_agent_states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentState"
+            },
+            "title": "Terminal Agent States",
+            "type": "object"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -3137,6 +3151,8 @@
         "required": [
           "terminals",
           "projects",
+          "project_agent_states",
+          "terminal_agent_states",
           "version",
           "outpost_hash",
           "machines",
@@ -4309,6 +4325,15 @@
         },
         "title": "EnvProjectsIn",
         "type": "object"
+      },
+      "AgentState": {
+        "enum": [
+          "idle",
+          "working",
+          "blocked"
+        ],
+        "title": "AgentState",
+        "type": "string"
       }
     },
     "securitySchemes": {

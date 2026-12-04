@@ -7,6 +7,14 @@ import (
 	"time"
 )
 
+type AgentState string
+
+const (
+	AgentStateIdle    AgentState = "idle"
+	AgentStateWorking AgentState = "working"
+	AgentStateBlocked AgentState = "blocked"
+)
+
 type ConfigDirEntryOut struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`
@@ -424,16 +432,18 @@ type SplitNode struct {
 }
 
 type StatusOut struct {
-	Terminals   map[string]TerminalTelemetryOut `json:"terminals"`
-	Projects    []int                           `json:"projects"`
-	Version     string                          `json:"version"`
-	OutpostHash string                          `json:"outpost_hash"`
-	Machines    map[string]MachineStatusOut     `json:"machines"`
-	Drops       map[string]DropStatusOut        `json:"drops"`
-	Repos       map[string]RepoStatusOut        `json:"repos"`
-	Parcels     map[string]ParcelStatusOut      `json:"parcels"`
-	Tunnels     map[string]EditorTunnelOut      `json:"tunnels"`
-	OsUpdates   map[string]OsUpdatesOut         `json:"os_updates"`
+	Terminals           map[string]TerminalTelemetryOut `json:"terminals"`
+	Projects            []int                           `json:"projects"`
+	ProjectAgentStates  map[string]AgentState           `json:"project_agent_states"`
+	TerminalAgentStates map[string]AgentState           `json:"terminal_agent_states"`
+	Version             string                          `json:"version"`
+	OutpostHash         string                          `json:"outpost_hash"`
+	Machines            map[string]MachineStatusOut     `json:"machines"`
+	Drops               map[string]DropStatusOut        `json:"drops"`
+	Repos               map[string]RepoStatusOut        `json:"repos"`
+	Parcels             map[string]ParcelStatusOut      `json:"parcels"`
+	Tunnels             map[string]EditorTunnelOut      `json:"tunnels"`
+	OsUpdates           map[string]OsUpdatesOut         `json:"os_updates"`
 }
 
 type TelemetryIn struct {
