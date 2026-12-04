@@ -1,0 +1,19 @@
+NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+      Keep also in mind that locking is deactivated,
+      so don't depend on the relevance to the real current situation!
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Calculating upgrade...
+The following packages have been kept back:
+  linux-generic
+The following packages will be upgraded:
+  bsdutils libssl3t64 mount
+3 upgraded, 0 newly installed, 0 to remove and 1 not upgraded.
+Inst bsdutils [1:2.39.3-9ubuntu6.6] (1:2.39.3-9ubuntu6.7 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Inst mount [2.39.3-9ubuntu6.6] (2.39.3-9ubuntu6.7 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Inst libssl3t64 [3.0.13-0ubuntu3.16] (3.0.13-0ubuntu3.18 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Conf bsdutils (1:2.39.3-9ubuntu6.7 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Conf mount (2.39.3-9ubuntu6.7 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Conf libssl3t64 (3.0.13-0ubuntu3.18 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
