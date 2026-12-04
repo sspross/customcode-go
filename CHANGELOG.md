@@ -71,6 +71,12 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+- A Terminal in the browser: opening one starts a login shell in the Project's
+  directory on its Machine. Several tabs can view and type into the same Terminal,
+  a closed tab leaves the shell running, and a tab opened later is shown what the
+  shell printed meanwhile (the newest 1,000,000 bytes). A shell that ended or failed
+  to start can be started again from the pane; deleting a Terminal or its Project
+  ends its shell.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

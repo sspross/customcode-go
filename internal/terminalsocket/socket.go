@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -100,9 +101,17 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 	socket.SetReadLimit(maxViewerFrameBytes)
 
 	runtime := s.terminals.GetOrCreate(int(terminalID))
-	if _, connected := s.connectionOf(target); connected {
+	target, found, err = s.spawnTargetOf(ctx, int(terminalID))
+	_, connected := s.connectionOf(target)
+	switch {
+	case err != nil:
+		slog.ErrorContext(ctx, "terminal viewer could not read its project", "terminal_id", terminalID, "error", err)
+		return
+	case !found:
+		s.terminals.Close(int(terminalID))
+	case connected:
 		s.request(runtime.Start, int(terminalID), target)
-	} else {
+	default:
 		runtime.MarkUnreachable()
 	}
 	viewer := runtime.Attach(func(frame terminal.Frame) error {

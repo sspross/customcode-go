@@ -250,7 +250,12 @@ func (v *viewer) outputUntil(marker string) string {
 	v.t.Helper()
 	var got []byte
 	for !bytes.Contains(got, []byte(marker)) {
-		frame := v.next()
+		var frame viewerFrame
+		select {
+		case frame = <-v.frames:
+		case <-time.After(waitSeconds * time.Second):
+			v.t.Fatalf("timed out after the output %q; want output holding %q", got, marker)
+		}
 		if frame.isControl {
 			v.t.Fatalf("control frame %s after the output %q; want output holding %q", frame.data, got, marker)
 		}
@@ -313,24 +318,51 @@ func expectMessage(t *testing.T, outpost *fakeoutpost.Outpost, want wire.Message
 	}
 }
 
-func (s stack) waitUntilItsPongWasHandled(machine fakeoutpost.Machine) {
+type listedMachine struct {
+	ID        int      `json:"id"`
+	Connected bool     `json:"connected"`
+	RTTMs     *float64 `json:"rtt_ms"`
+}
+
+func (s stack) waitUntilMachine(machine fakeoutpost.Machine, what string, holds func(listed listedMachine) bool) {
 	s.t.Helper()
 	deadline := time.Now().Add(waitSeconds * time.Second)
 	for time.Now().Before(deadline) {
-		var machines []struct {
-			ID    int      `json:"id"`
-			RTTMs *float64 `json:"rtt_ms"`
-		}
+		var machines []listedMachine
 		answer := s.server.Get("/api/machines", s.cookies...)
 		if err := json.Unmarshal([]byte(answer.Body), &machines); err != nil {
 			s.t.Fatalf("GET /api/machines answered %s: %v", answer.Body, err)
 		}
 		for _, listed := range machines {
-			if listed.ID == machine.ID && listed.RTTMs != nil {
+			if listed.ID == machine.ID && holds(listed) {
 				return
 			}
 		}
 		time.Sleep(pollMilliseconds * time.Millisecond)
 	}
-	s.t.Fatalf("the pong of machine %d was never handled", machine.ID)
+	s.t.Fatalf("timed out waiting until machine %d %s", machine.ID, what)
+}
+
+func (s stack) waitUntilItsPongWasHandled(machine fakeoutpost.Machine) {
+	s.t.Helper()
+	s.waitUntilMachine(machine, "had its pong handled", func(listed listedMachine) bool { return listed.RTTMs != nil })
+}
+
+func (s stack) waitUntilConnected(machine fakeoutpost.Machine) {
+	s.t.Helper()
+	s.waitUntilMachine(machine, "is connected", func(listed listedMachine) bool { return listed.Connected })
+}
+
+func (v *viewer) expectExitAfterOutput(want string) {
+	v.t.Helper()
+	for {
+		frame := v.next()
+		if !frame.isControl {
+			continue
+		}
+		if string(frame.data) != want {
+			v.t.Fatalf("control frame = %s; want %s", frame.data, want)
+		}
+		return
+	}
 }
