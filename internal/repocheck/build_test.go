@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,8 @@ func TestMakeBuildStampsTheGivenVersionIntoBothBinaries(t *testing.T) {
 	}
 }
 
+var versionCommandLine = regexp.MustCompile(`\nCommands:\n(  .*\n)*  version +print the version of this build\n`)
+
 func TestBothBinariesRefuseAnUnknownCommandAndListTheirCommands(t *testing.T) {
 	binDirectory := makeBuild(t)
 
@@ -97,7 +100,7 @@ func TestBothBinariesRefuseAnUnknownCommandAndListTheirCommands(t *testing.T) {
 		if !strings.HasPrefix(result.stderr, wantStart) {
 			t.Errorf("%s: stderr %q does not start with %q", name, result.stderr, wantStart)
 		}
-		if !strings.Contains(result.stderr, "\nCommands:\n  version  print the version of this build\n") {
+		if !versionCommandLine.MatchString(result.stderr) {
 			t.Errorf("%s: stderr %q does not list the version command", name, result.stderr)
 		}
 	}
