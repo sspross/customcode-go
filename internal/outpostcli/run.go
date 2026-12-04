@@ -12,6 +12,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/harnessprobe"
+	"github.com/sspross/customcode-go/internal/osupdates"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpty"
 )
@@ -62,6 +63,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	}
 	terminals.Register(client)
 	harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger}).Register(client)
+	osupdates.NewReporter(osupdates.ReporterOptions{Machine: osupdates.ThisMachine(), Logger: logger}).Register(client)
 	return client, terminals, nil
 }
 
