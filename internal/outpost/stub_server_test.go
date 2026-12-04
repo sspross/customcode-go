@@ -5,7 +5,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -29,9 +31,20 @@ type stubConnection struct {
 	Hello      wire.Hello
 }
 
+func (connection *stubConnection) testIsRunning() bool {
+	return connection.ctx.Err() == nil
+}
+
+func deliverWhileTheTestRuns[T any](connection *stubConnection, channel chan<- T, value T) {
+	select {
+	case channel <- value:
+	case <-connection.ctx.Done():
+	}
+}
+
 func (connection *stubConnection) sendText(text string) {
 	connection.t.Helper()
-	if err := connection.conn.Write(connection.ctx, websocket.MessageText, []byte(text)); err != nil {
+	if err := connection.conn.Write(connection.ctx, websocket.MessageText, []byte(text)); err != nil && connection.testIsRunning() {
 		connection.t.Errorf("stub server write: %v", err)
 	}
 }
@@ -48,7 +61,7 @@ func (connection *stubConnection) send(message wire.Message) {
 
 func (connection *stubConnection) sendBinary(frame []byte) {
 	connection.t.Helper()
-	if err := connection.conn.Write(connection.ctx, websocket.MessageBinary, frame); err != nil {
+	if err := connection.conn.Write(connection.ctx, websocket.MessageBinary, frame); err != nil && connection.testIsRunning() {
 		connection.t.Errorf("stub server write: %v", err)
 	}
 }
@@ -61,7 +74,9 @@ func (connection *stubConnection) readText() string {
 	connection.t.Helper()
 	messageType, data, err := connection.read()
 	if err != nil {
-		connection.t.Errorf("stub server read: %v", err)
+		if connection.testIsRunning() {
+			connection.t.Errorf("stub server read: %v", err)
+		}
 		return ""
 	}
 	if messageType != websocket.MessageText {
@@ -96,11 +111,19 @@ func startStubServer(t *testing.T, afterHello func(connection *stubConnection)) 
 
 func startRawStubServer(t *testing.T, afterHelloFrame func(connection *stubConnection)) *stubServer {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx := t.Context()
+	var admission sync.Mutex
 	var connections sync.WaitGroup
+	stopped := false
 	mux := http.NewServeMux()
 	mux.HandleFunc(wire.OutpostPath, func(writer http.ResponseWriter, request *http.Request) {
+		admission.Lock()
+		if stopped {
+			admission.Unlock()
+			return
+		}
 		connections.Add(1)
+		admission.Unlock()
 		defer connections.Done()
 		conn, err := websocket.Accept(writer, request, nil)
 		if err != nil {
@@ -132,7 +155,9 @@ func startRawStubServer(t *testing.T, afterHelloFrame func(connection *stubConne
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(func() {
-		cancel()
+		admission.Lock()
+		stopped = true
+		admission.Unlock()
 		server.CloseClientConnections()
 		connections.Wait()
 		server.Close()
@@ -142,15 +167,23 @@ func startRawStubServer(t *testing.T, afterHelloFrame func(connection *stubConne
 
 func refusedEndpoint(t *testing.T) string {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	boundButNotListening, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	address := listener.Addr().String()
-	if err := listener.Close(); err != nil {
+	t.Cleanup(func() { _ = syscall.Close(boundButNotListening) })
+	if err := syscall.Bind(boundButNotListening, &syscall.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}); err != nil {
 		t.Fatal(err)
 	}
-	return "http://" + address
+	bound, err := syscall.Getsockname(boundButNotListening)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, isIPv4 := bound.(*syscall.SockaddrInet4)
+	if !isIPv4 {
+		t.Fatalf("bound to %T, want an IPv4 address", bound)
+	}
+	return "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(address.Port))
 }
 
 type recordedSleeps struct {
@@ -158,7 +191,7 @@ type recordedSleeps struct {
 }
 
 func newRecordedSleeps() *recordedSleeps {
-	return &recordedSleeps{delays: make(chan time.Duration, 64)}
+	return &recordedSleeps{delays: make(chan time.Duration)}
 }
 
 func (sleeps *recordedSleeps) sleep(ctx context.Context, delay time.Duration) error {
@@ -168,6 +201,10 @@ func (sleeps *recordedSleeps) sleep(ctx context.Context, delay time.Duration) er
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+func redialAtOnce(ctx context.Context, _ time.Duration) error {
+	return ctx.Err()
 }
 
 func (sleeps *recordedSleeps) next(t *testing.T) time.Duration {

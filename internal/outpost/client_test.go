@@ -325,7 +325,7 @@ func TestAMalformedTextFrameClosesTheConnectionAndTheOutpostRedials(t *testing.T
 				connection.waitUntilClosed()
 			})
 			runInBackground(t, newClient(t, []string{server.URL}, outpost.Options{
-				Sleep: newRecordedSleeps().sleep,
+				Sleep: redialAtOnce,
 			}))
 
 			receive(t, redialed, "the redial after the malformed frame")
@@ -480,15 +480,21 @@ func TestConnectHooksRunOncePerAcceptedHelloBeforeAnyHandler(t *testing.T) {
 	events := make(chan string, 8)
 	sleeps := newRecordedSleeps()
 	client := newClient(t, []string{server.URL}, outpost.Options{Sleep: sleeps.sleep})
-	client.OnConnect(func(_ context.Context, session *outpost.Session) {
+	record := func(ctx context.Context, event string) {
+		select {
+		case events <- event:
+		case <-ctx.Done():
+		}
+	}
+	client.OnConnect(func(ctx context.Context, session *outpost.Session) {
 		if err := session.Send(context.Background(), wire.Pong{TS: []byte("1")}); err != nil {
 			t.Errorf("send from the connect hook: %v", err)
 		}
-		events <- "first hook"
+		record(ctx, "first hook")
 	})
-	client.OnConnect(func(context.Context, *outpost.Session) { events <- "second hook" })
-	client.Handle("kill", func(context.Context, *outpost.Session, wire.Message) error {
-		events <- "kill"
+	client.OnConnect(func(ctx context.Context, _ *outpost.Session) { record(ctx, "second hook") })
+	client.Handle("kill", func(ctx context.Context, _ *outpost.Session, _ wire.Message) error {
+		record(ctx, "kill")
 		return nil
 	})
 	runInBackground(t, client)

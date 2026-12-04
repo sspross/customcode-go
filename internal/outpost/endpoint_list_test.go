@@ -20,10 +20,10 @@ type endpointListServer struct {
 
 func startServerSendingEndpoints(t *testing.T, endpoints func() []string) endpointListServer {
 	t.Helper()
-	hellos := make(chan struct{}, 16)
+	hellos := make(chan struct{})
 	server := startRawStubServer(t, func(connection *stubConnection) {
 		connection.send(wire.HelloOK{MachineID: 7, Name: "laptop", ServerVersion: "1.2.3", Endpoints: endpoints()})
-		hellos <- struct{}{}
+		deliverWhileTheTestRuns(connection, hellos, struct{}{})
 		connection.closeWith(1000, "")
 	})
 	return endpointListServer{stubServer: server, hellos: hellos}
@@ -47,7 +47,7 @@ func runClientOfConfig(t *testing.T, configPath string) {
 	client, err := outpost.New(config, outpost.Options{
 		Hostname:   "laptop",
 		ConfigPath: configPath,
-		Sleep:      newRecordedSleeps().sleep,
+		Sleep:      redialAtOnce,
 	})
 	if err != nil {
 		t.Fatal(err)
