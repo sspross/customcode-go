@@ -16,6 +16,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostdrop"
 	"github.com/sspross/customcode-go/internal/outpostpty"
+	"github.com/sspross/customcode-go/internal/outpostservice"
 	"github.com/sspross/customcode-go/internal/repostatus"
 )
 
@@ -41,6 +42,7 @@ func run(_ []string, _, stderr io.Writer) int {
 	}
 	ctx, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopListening()
+	UninstallOnRequest(client, outpostservice.ThisMachine, logger, stopListening)
 	_ = client.Run(ctx)
 	terminals.Close()
 	logger.Info("stopped")
