@@ -6,6 +6,7 @@ A self-hosted web workspace for coding agents on your own Machines, written in G
 
 - `docs/spec.md`: what is being built. Read the section your ticket names.
 - `docs/adr/`: decisions with a rejected alternative. Read the ones touching your area.
+- `docs/architecture/`: why each mechanism is shaped the way it is, one page per area. Read the page of the area you change, and record a new reason there. A name in backticks on those pages must exist in the repository; a test fails a dead one.
 - `docs/agents/issue-tracker.md`: before any `gh issue` call.
 - `docs/agents/triage-labels.md`: before labelling an issue.
 - `docs/agents/domain.md`: the domain vocabulary and how to treat an ADR conflict.
