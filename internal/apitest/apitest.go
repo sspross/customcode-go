@@ -1,0 +1,109 @@
+package apitest
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sspross/customcode-go/internal/account"
+	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/openapi"
+	"github.com/sspross/customcode-go/internal/store"
+)
+
+const (
+	ServerURL        = "https://customcode.example.com"
+	Username         = "owner"
+	password         = "correct horse battery staple"
+	documentPath     = "api/openapi.json"
+	moduleFileName   = "go.mod"
+	dataDirectory    = "data"
+	maxParentLookups = 16
+)
+
+type Server struct {
+	Store   *store.Store
+	Handler http.Handler
+}
+
+type Answer struct {
+	Status int
+	Header http.Header
+	Body   string
+}
+
+func NewServer(t *testing.T) Server {
+	t.Helper()
+	opened, err := store.Open(context.Background(), filepath.Join(t.TempDir(), dataDirectory))
+	if err != nil {
+		t.Fatalf("open the store: %v", err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: ServerURL})
+	if err != nil {
+		t.Fatalf("build the handler: %v", err)
+	}
+	return Server{Store: opened, Handler: handler}
+}
+
+func (s Server) LogIn(t *testing.T) []*http.Cookie {
+	t.Helper()
+	link, err := account.IssueSetupLink(context.Background(), s.Store, ServerURL)
+	if err != nil {
+		t.Fatalf("issue a setup link: %v", err)
+	}
+	setupToken := link[strings.LastIndex(link, "/")+1:]
+	sessionToken, err := account.CreateWithSetupToken(context.Background(), s.Store, setupToken, Username, password)
+	if err != nil {
+		t.Fatalf("create the account: %v", err)
+	}
+	return []*http.Cookie{{
+		Name: account.SessionCookieName, Value: sessionToken, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	}}
+}
+
+func (s Server) Get(target string, cookies ...*http.Cookie) Answer {
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
+	recorder := httptest.NewRecorder()
+	s.Handler.ServeHTTP(recorder, request)
+	return Answer{Status: recorder.Code, Header: recorder.Header(), Body: recorder.Body.String()}
+}
+
+func AssertFitsDocument(t *testing.T, method, path string, answer Answer) {
+	t.Helper()
+	findings, err := openapi.ResponseFindings(document(t), method, path, answer.Status, []byte(answer.Body))
+	if err != nil {
+		t.Fatalf("%s %s answered %d %s: %v", method, path, answer.Status, answer.Body, err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("%s %s answered %d %s, which does not fit %s:\n%s",
+			method, path, answer.Status, answer.Body, documentPath, strings.Join(findings, "\n"))
+	}
+}
+
+func document(t *testing.T) []byte {
+	t.Helper()
+	directory, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range maxParentLookups {
+		if _, err := os.Stat(filepath.Join(directory, moduleFileName)); err == nil {
+			content, err := os.ReadFile(filepath.Join(directory, filepath.FromSlash(documentPath)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return content
+		}
+		directory = filepath.Dir(directory)
+	}
+	t.Fatalf("no %s above the working directory", moduleFileName)
+	return nil
+}

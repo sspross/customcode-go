@@ -7,7 +7,12 @@ import (
 	"testing"
 )
 
-const routeRegistryPackage = modulePath + "/internal/httpserver"
+const (
+	routeRegistryPackage = modulePath + "/internal/httpserver"
+	statusPollPackage    = modulePath + "/internal/statuspoll"
+)
+
+var testHelpersThatRegisterNothing = []string{modulePath + "/internal/apitest"}
 
 func packagesImporting(t *testing.T, imported string) []string {
 	t.Helper()
@@ -32,11 +37,20 @@ func TestEveryPackageThatRegistersRoutesIsLinkedIntoTheServer(t *testing.T) {
 	if !slices.Contains(importers, modulePath+"/internal/servercli") {
 		t.Fatalf("internal/servercli no longer imports %s; importers found: %v", routeRegistryPackage, importers)
 	}
+	assertLinkedIntoTheServer(t, importers, "the route registry")
+}
+
+func TestEveryPackageThatContributesToTheStatusPollIsLinkedIntoTheServer(t *testing.T) {
+	assertLinkedIntoTheServer(t, packagesImporting(t, statusPollPackage), "the status poll registry")
+}
+
+func assertLinkedIntoTheServer(t *testing.T, importers []string, registry string) {
+	t.Helper()
 	linked := dependenciesOf(t, "./cmd/customcode")
 	for _, importer := range importers {
-		if !slices.Contains(linked, importer) {
-			t.Errorf("%s imports the route registry but is not linked into cmd/customcode: "+
-				"add internal/servercli/routes_<feature>.go with a blank import of it", importer)
+		if !slices.Contains(linked, importer) && !slices.Contains(testHelpersThatRegisterNothing, importer) {
+			t.Errorf("%s imports %s but is not linked into cmd/customcode: "+
+				"add internal/servercli/routes_<feature>.go with a blank import of it", importer, registry)
 		}
 	}
 }

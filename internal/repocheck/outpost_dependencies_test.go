@@ -19,6 +19,10 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/web",
 	modulePath + "/internal/webroutes",
 	modulePath + "/internal/outpostdist",
+	modulePath + "/internal/apitest",
+	modulePath + "/internal/statuspoll",
+	modulePath + "/internal/workspace",
+	modulePath + "/internal/notebook",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
