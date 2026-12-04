@@ -1,6 +1,6 @@
 .PHONY: build test docs
 .PHONY: licenses notices
-.PHONY: test.race lint lint.golangci lint.comments lint.tidy lint.vulnerabilities format
+.PHONY: test.race lint lint.shell lint.golangci lint.comments lint.tidy lint.vulnerabilities format
 .PHONY: test.go test.web lint.go lint.web web.install web.build web.dev
 
 MODULE := github.com/sspross/customcode-go
@@ -21,15 +21,18 @@ build:
 DIST_DIR ?= dist
 DIST_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 DIST_NAMES := $(addprefix outpost-,$(DIST_TARGETS)) $(addprefix customcode-,$(DIST_TARGETS))
+OUTPOST_BUILDS_DIR := internal/outpostdist/builds
+OUTPOST_BUILDS_TAG := embedoutposts
 DIST_LDFLAGS := -s -w -buildid= $(LDFLAGS)
 SHA256SUM ?= $(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo shasum -a 256)
 
 dist:
-	mkdir -p $(DIST_DIR)
+	mkdir -p $(DIST_DIR) $(OUTPOST_BUILDS_DIR)
 	set -e; for name in $(DIST_NAMES); do \
 		command=$${name%%-*}; target=$${name#*-}; \
 		CGO_ENABLED=0 GOOS=$${target%-*} GOARCH=$${target#*-} GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
-			go build -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)" -o $(DIST_DIR)/$$name ./cmd/$$command; \
+			go build -trimpath -buildvcs=false -tags $(OUTPOST_BUILDS_TAG) -ldflags "$(DIST_LDFLAGS)" -o $(DIST_DIR)/$$name ./cmd/$$command; \
+		if [ $$command = outpost ]; then cp $(DIST_DIR)/$$name $(OUTPOST_BUILDS_DIR)/$$name; fi; \
 	done
 	cd $(DIST_DIR) && $(SHA256SUM) $(DIST_NAMES) > SHA256SUMS
 
@@ -56,7 +59,10 @@ test.web: | web/node_modules
 test.race:
 	go test -race ./...
 
-lint: lint.go lint.web schema.check
+lint: lint.go lint.web lint.shell schema.check
+
+lint.shell:
+	sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh
 
 lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
 
