@@ -1986,13 +1986,18 @@
           "install_command": {
             "title": "Install Command",
             "type": "string"
+          },
+          "this_machine_only": {
+            "title": "This Machine Only",
+            "type": "boolean"
           }
         },
         "required": [
           "machine_id",
           "name",
           "enroll_token",
-          "install_command"
+          "install_command",
+          "this_machine_only"
         ],
         "title": "MachineEnrollmentOut",
         "type": "object"

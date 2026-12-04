@@ -138,10 +138,11 @@ type MachineEditIn struct {
 }
 
 type MachineEnrollmentOut struct {
-	MachineID      int    `json:"machine_id"`
-	Name           string `json:"name"`
-	EnrollToken    string `json:"enroll_token"`
-	InstallCommand string `json:"install_command"`
+	MachineID       int    `json:"machine_id"`
+	Name            string `json:"name"`
+	EnrollToken     string `json:"enroll_token"`
+	InstallCommand  string `json:"install_command"`
+	ThisMachineOnly bool   `json:"this_machine_only"`
 }
 
 type MachineIn struct {

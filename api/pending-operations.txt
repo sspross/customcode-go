@@ -1,6 +1,4 @@
-POST /api/machines/{machine_id}/enroll-token
 GET /api/projects/{project_id}/spawn-command
-POST /api/outpost/enroll
 POST /api/machines/{machine_id}/upgrade
 POST /api/parcels
 GET /api/parcels/{parcel_id}/download

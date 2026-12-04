@@ -38,12 +38,17 @@ type Answer struct {
 
 func NewServer(t *testing.T) Server {
 	t.Helper()
+	return NewServerAt(t, ServerURL)
+}
+
+func NewServerAt(t *testing.T, url string) Server {
+	t.Helper()
 	opened, err := store.Open(context.Background(), filepath.Join(t.TempDir(), dataDirectory))
 	if err != nil {
 		t.Fatalf("open the store: %v", err)
 	}
 	t.Cleanup(func() { _ = opened.Close() })
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: ServerURL})
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
 	}
