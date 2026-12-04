@@ -62,7 +62,7 @@ func OpenWithMigrations(ctx context.Context, dataDir, appVersion string, migrati
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	if err := migrate(ctx, db, appVersion, migrations); err != nil {
+	if err := migrate(ctx, db, filepath.Join(absoluteDataDir, BackupDirectoryName), appVersion, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
 	}

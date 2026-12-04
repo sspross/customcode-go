@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -72,10 +73,10 @@ func loadMigrations(migrationFiles fs.FS) ([]migration, error) {
 	return migrations, nil
 }
 
-func migrate(ctx context.Context, db *sql.DB, appVersion string, migrations []migration) error {
+func migrate(ctx context.Context, db *sql.DB, backupDir, appVersion string, migrations []migration) error {
 	deadline := time.Now().Add(busyTimeoutMS * time.Millisecond)
 	for {
-		err := migrateOnce(ctx, db, appVersion, migrations)
+		err := migrateOnce(ctx, db, backupDir, appVersion, migrations)
 		if !isBusy(err) || time.Now().After(deadline) {
 			return err
 		}
@@ -92,7 +93,7 @@ func isBusy(err error) bool {
 	return errors.As(err, &sqliteError) && sqliteError.Code()&sqlitePrimaryCodeMask == sqlite3.SQLITE_BUSY
 }
 
-func migrateOnce(ctx context.Context, db *sql.DB, appVersion string, migrations []migration) error {
+func migrateOnce(ctx context.Context, db *sql.DB, backupDir, appVersion string, migrations []migration) error {
 	pending, err := pendingMigrations(ctx, db, migrations)
 	if err != nil {
 		return err
@@ -108,23 +109,50 @@ func migrateOnce(ctx context.Context, db *sql.DB, appVersion string, migrations 
 	if err != nil {
 		return fmt.Errorf("begin migration: %w", err)
 	}
-	if err := applyPending(ctx, transaction, appVersion, migrations); err != nil {
+	backupPath := ""
+	backUpWhileWritesAreLockedOut := func(writtenBy string) error {
+		backupPath, err = writeBackup(ctx, db, backupDir, writtenBy)
+		return err
+	}
+	if err := applyPending(ctx, transaction, appVersion, migrations, backUpWhileWritesAreLockedOut); err != nil {
 		_ = transaction.Rollback()
+		removeBackupOfAnUnchangedDatabase(backupPath)
 		return err
 	}
 	if err := transaction.Commit(); err != nil {
+		removeBackupOfAnUnchangedDatabase(backupPath)
 		return fmt.Errorf("commit migration: %w", err)
 	}
-	return nil
+	if backupPath == "" {
+		return nil
+	}
+	return pruneBackups(backupDir)
 }
 
-func applyPending(ctx context.Context, transaction *sql.Tx, appVersion string, migrations []migration) error {
+func removeBackupOfAnUnchangedDatabase(backupPath string) {
+	if backupPath != "" {
+		_ = os.Remove(backupPath)
+	}
+}
+
+func applyPending(
+	ctx context.Context, transaction *sql.Tx, appVersion string, migrations []migration, backUp func(writtenBy string) error,
+) error {
+	writtenBy, err := lastWriterVersion(ctx, transaction)
+	if err != nil {
+		return err
+	}
 	if _, err := transaction.ExecContext(ctx, bookkeepingSchema); err != nil {
 		return fmt.Errorf("create migration bookkeeping: %w", err)
 	}
 	pending, err := pendingMigrations(ctx, transaction, migrations)
 	if err != nil {
 		return err
+	}
+	if len(pending) > 0 && writtenBy != "" {
+		if err := backUp(writtenBy); err != nil {
+			return err
+		}
 	}
 	now := time.Now().UTC().Format(storedTimestampLayout)
 	for _, next := range pending {
