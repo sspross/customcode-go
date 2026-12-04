@@ -21,7 +21,7 @@ LABEL org.opencontainers.image.title="customcode" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}"
 
-COPY customcode-linux-${TARGETARCH} /usr/local/bin/customcode
+COPY --chmod=0755 customcode-linux-${TARGETARCH} /usr/local/bin/customcode
 
 # The data directory exists in the image and belongs to the user, so a fresh named
 # volume mounted over it starts out writable by that user.

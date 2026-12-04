@@ -125,3 +125,45 @@ func TestUninstallUndoesTheLinkOfARealApplyAndNamesTheSettingsKeysThatApplyMerge
 		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestUninstallRemovesASettingsFileThatHoldsNothingButWhatTheApplyMerged(t *testing.T) {
+	fixture := &uninstallFixture{home: t.TempDir(), operatingOS: "linux", failingCalls: map[string]bool{}}
+	t.Setenv("HOME", fixture.home)
+
+	fixture.applyConfigDir(t, "antigravity", map[string]string{
+		"hash":                appliedTarHash,
+		"rules/customcode.md": "words\n",
+		"settings.json":       carriedSettings,
+	})
+
+	wantApplied := []string{
+		".customcode/antigravity/.customcode-manifest.json",
+		".customcode/antigravity/hash",
+		".customcode/antigravity/rules/customcode.md",
+		".customcode/antigravity/settings.json",
+		".gemini/antigravity-cli/settings.json",
+		".gemini/config",
+	}
+	if got := fixture.remainingFiles(t); !reflect.DeepEqual(got, wantApplied) {
+		t.Fatalf("files after the apply:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(wantApplied, "\n  "))
+	}
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+
+	if got := fixture.remainingFiles(t); len(got) != 0 {
+		t.Errorf("files left:\n  %s\nwant none", strings.Join(got, "\n  "))
+	}
+	fixture.assertGone(t, ".gemini", ".customcode")
+	want := strings.Join([]string{
+		"Removed the Antigravity Config Dir ~/.customcode/antigravity.",
+		"Removed the link ~/.gemini/config.",
+		"Removed ~/.gemini/antigravity-cli/settings.json: it held nothing but the keys customcode merged into it.",
+		"Removed the systemd user service customcode-outpost.service; stopping it now. Lingering stays as it is.",
+		"",
+	}, "\n")
+	if got := fixture.stdout.String(); got != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
+	}
+}

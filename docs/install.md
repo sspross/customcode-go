@@ -9,6 +9,10 @@ changes nothing outside Docker until you enroll a Machine.
 docker run --name customcode --volume customcode-data:/var/lib/customcode --publish 127.0.0.1:8000:8000 ghcr.io/sspross/customcode-go:latest
 ```
 
+The tag `latest` is the newest stable release. A pre-release has its exact tag only, so
+to try one, write that tag in place of `latest`, here and under "Remove it":
+`ghcr.io/sspross/customcode-go:<version>`.
+
 What the command sets:
 
 - `--publish 127.0.0.1:8000:8000`: the server is reachable from this computer only, at
@@ -60,6 +64,10 @@ On the enrolled Machine:
 ```
 ~/.customcode/outpost/outpost uninstall
 ```
+
+It prints what it removed and what stayed. Your Projects, the logins of your Harnesses
+and files customcode did not write stay. On Linux, lingering stays enabled for your
+user, as the enrollment set it.
 
 Then the container, its data and the image:
 

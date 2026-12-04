@@ -183,7 +183,9 @@ type frozenStack struct {
 }
 
 func TestMain(m *testing.M) {
-	version.Version = releaseOfTheFrozenAnswers
+	if os.Getenv(fixtureOutpostEnvVar) == "" {
+		version.Version = releaseOfTheFrozenAnswers
+	}
 	os.Exit(m.Run())
 }
 

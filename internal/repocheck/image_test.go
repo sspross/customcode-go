@@ -229,3 +229,22 @@ func TestTheServerInTheImageServesTheSPA(t *testing.T) {
 		t.Errorf("web manifest from the image: status %d, body %q; want 200 and the file of web/public", response.StatusCode, body)
 	}
 }
+
+func TestAnImageBuiltFromABinaryWithoutTheExecutableBitStillRuns(t *testing.T) {
+	skipWithoutDocker(t)
+	built := makeImage(t, runtime.GOARCH)
+	downloadedBinary := filepath.Join(built.distDirectory, "customcode-linux-"+runtime.GOARCH)
+	if err := os.Chmod(downloadedBinary, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reference := uniqueDockerName(t) + ":downloaded"
+	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", reference).Run() })
+
+	docker(t, "build", "--file", filepath.Join(repositoryRoot(t), "Dockerfile"),
+		"--build-arg", "VERSION="+imageVersion, "--tag", reference, built.distDirectory)
+	output := docker(t, "run", "--rm", reference, "version")
+
+	if output != imageVersion+"\n" {
+		t.Fatalf("docker run <image> version: %q, want %q", output, imageVersion+"\n")
+	}
+}

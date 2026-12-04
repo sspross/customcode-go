@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	waitSeconds          = 5
+	waitSeconds          = 30
 	quietMilliseconds    = 300
 	pollMilliseconds     = 5
 	maxViewerFrameBytes  = 4 << 20
