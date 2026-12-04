@@ -87,6 +87,11 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+- Changing the URL: the server sends its endpoint list to an Outpost on every connect,
+  and the Outpost saves a changed list and dials it from the next connect. A Machine
+  that was offline during the change keeps the old list; its row reads "re-enroll"
+  until it is re-enrolled. `serve --outpost-url` / `CUSTOMCODE_OUTPOST_URL` is an
+  advanced setting that gives the Outposts their own URL instead of the URL setting.
 - A Terminal in the browser: opening one starts a login shell in the Project's
   directory on its Machine. Several tabs can view and type into the same Terminal,
   a closed tab leaves the shell running, and a tab opened later is shown what the
