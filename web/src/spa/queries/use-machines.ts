@@ -1,9 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
-import type { Machine, MachineDraft, MachineEnrollment } from "@/api/types";
+import type {
+  Machine,
+  MachineDraft,
+  MachineEnrollment,
+  OutpostUpgradePreview,
+} from "@/api/types";
 
 const machineKeys = {
   all: () => ["machines"] as const,
+  upgradePreview: (machineId: number) => ["machines", machineId, "upgrade"] as const,
 };
 
 export function useMachines() {
@@ -90,5 +96,23 @@ export function useUpgradeMachine() {
       });
       if (error) throw detailError(error, "Could not send the upgrade.");
     },
+  });
+}
+
+export function useUpgradePreview(machineId: number) {
+  return useQuery<OutpostUpgradePreview>({
+    queryKey: machineKeys.upgradePreview(machineId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET(
+        "/api/machines/{machine_id}/upgrade",
+        {
+          params: { path: { machine_id: machineId } },
+        },
+      );
+      if (error) throw error;
+      return data!;
+    },
+    staleTime: 0,
+    gcTime: 0,
   });
 }
