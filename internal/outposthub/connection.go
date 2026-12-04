@@ -21,9 +21,17 @@ type outboundFrame struct {
 	data        []byte
 }
 
+type OutpostBuild struct {
+	Version string
+	OS      string
+	Arch    string
+	SHA256  string
+}
+
 type Connection struct {
 	machineID int
 	name      string
+	outpost   OutpostBuild
 	socket    *websocket.Conn
 	started   time.Time
 	end       context.CancelFunc
@@ -39,10 +47,11 @@ type Connection struct {
 	hasRTT          bool
 }
 
-func newConnection(machine Machine, socket *websocket.Conn, started time.Time, end context.CancelFunc) *Connection {
+func newConnection(machine Machine, hello wire.Hello, socket *websocket.Conn, started time.Time, end context.CancelFunc) *Connection {
 	return &Connection{
 		machineID:   machine.ID,
 		name:        machine.Name,
+		outpost:     OutpostBuild{Version: hello.Version, OS: hello.OS, Arch: hello.Arch, SHA256: hello.SHA256},
 		socket:      socket,
 		started:     started,
 		end:         end,
@@ -53,6 +62,8 @@ func newConnection(machine Machine, socket *websocket.Conn, started time.Time, e
 func (connection *Connection) MachineID() int { return connection.machineID }
 
 func (connection *Connection) MachineName() string { return connection.name }
+
+func (connection *Connection) Outpost() OutpostBuild { return connection.outpost }
 
 func (connection *Connection) RTTMilliseconds() (rttMilliseconds float64, measured bool) {
 	connection.pingLock.Lock()

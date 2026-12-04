@@ -16,7 +16,7 @@ import (
 
 const (
 	statusPath  = "/api/status"
-	emptyStatus = `{"terminals":{},"projects":[],"project_agent_states":{},"terminal_agent_states":{},"version":"1.4.0-rc.1","outpost_hash":"","machines":{},` +
+	emptyStatus = `{"terminals":{},"projects":[],"project_agent_states":{},"terminal_agent_states":{},"version":"1.4.0-rc.1","machines":{},` +
 		`"drops":{},"repos":{},"parcels":{},"tunnels":{},"os_updates":{}}` + "\n"
 )
 
@@ -77,7 +77,7 @@ func TestEveryRegisteredContributorFillsItsOwnPartOfOneAnswer(t *testing.T) {
 
 	answer := pollOf(statusPath, presence, tunnels)
 
-	want := `{"terminals":{},"projects":[4,9],"project_agent_states":{},"terminal_agent_states":{},"version":"1.4.0-rc.1","outpost_hash":"","machines":{},` +
+	want := `{"terminals":{},"projects":[4,9],"project_agent_states":{},"terminal_agent_states":{},"version":"1.4.0-rc.1","machines":{},` +
 		`"drops":{},"repos":{},"parcels":{},"tunnels":{"3":{"enabled":true,"name":"vm","report":null}},"os_updates":{}}` + "\n"
 	if answer.Status != 200 || answer.Body != want {
 		t.Fatalf("status = %d, body = %s; want 200 and %s", answer.Status, answer.Body, want)

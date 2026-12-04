@@ -47,10 +47,10 @@ func init() {
 			for _, machine := range machines {
 				live := spine.liveState(machine.ID)
 				status.Machines[strconv.Itoa(machine.ID)] = api.MachineStatusOut{
-					Connected:   live.connected,
-					RttMs:       live.rttMilliseconds,
-					OutpostHash: machine.OutpostHash,
-					Tools:       live.tools,
+					Connected: live.connected,
+					RttMs:     live.rttMilliseconds,
+					Outpost:   machine.Outpost,
+					Tools:     live.tools,
 				}
 			}
 			return nil

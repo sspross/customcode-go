@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/wire"
@@ -55,7 +56,7 @@ func TestAMachineWithoutAnOutpostReadsDisconnectedInTheStatusPoll(t *testing.T) 
 
 	polled, isPolled := stack.polledMachines()["1"]
 
-	if !isPolled || polled.Connected || polled.RttMs != nil || polled.OutpostHash != "" || polled.Tools != nil {
+	if !isPolled || polled.Connected || polled.RttMs != nil || polled.Outpost != (api.OutpostOut{State: "unknown"}) || polled.Tools != nil {
 		t.Fatalf("status poll machine 1 = %+v (present %v); want a disconnected Machine", polled, isPolled)
 	}
 }

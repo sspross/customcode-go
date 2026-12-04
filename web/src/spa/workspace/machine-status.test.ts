@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OsUpdates, Tools } from "@/api/types";
+import type { OsUpdates, Outpost, Tools } from "@/api/types";
 import {
   AGENT_TOOL_FIELDS,
   AUTO_UPDATES_FIX_COMMAND,
@@ -16,7 +16,7 @@ import {
   noHarnessFound,
   osUpdatesCheck,
   osUpdatesWarning,
-  outpostState,
+  outpostPlatform,
   REBOOT_COMMAND,
   toolCheck,
   toolLabel,
@@ -67,6 +67,17 @@ const oldOutpost: Tools = {
 
 const withUnreadKey: Tools = { ...fit, agents: { ...fit.agents, retired: "0.55.0" } };
 
+const current: Outpost = {
+  state: "current",
+  version: "1.4.0",
+  os: "linux",
+  arch: "arm64",
+  hash: "aaa1111",
+  offered_hash: "aaa1111",
+};
+
+const outdated: Outpost = { ...current, state: "outdated", version: "1.3.9" };
+
 describe("the fit-for-work check list", () => {
   it("covers every Harness's CLI, gh and every Harness's Config Dir, in row order", () => {
     expect(MACHINE_CHECKS).toEqual([
@@ -110,7 +121,7 @@ describe("liveMachine", () => {
   const row = {
     connected: false,
     rtt_ms: null,
-    outpost_hash: "aaa1111",
+    outpost: current,
     tools: null,
   };
 
@@ -118,7 +129,7 @@ describe("liveMachine", () => {
     const poll = {
       connected: true,
       rtt_ms: 12,
-      outpost_hash: "bbb2222",
+      outpost: outdated,
       tools: fit,
     };
     expect(liveMachine(row, poll)).toEqual(poll);
@@ -129,7 +140,7 @@ describe("liveMachine", () => {
     expect(liveMachine({ ...row, tools }, undefined)).toEqual({
       connected: false,
       rtt_ms: null,
-      outpost_hash: "aaa1111",
+      outpost: current,
       tools,
     });
   });
@@ -399,7 +410,7 @@ describe("connectionLabel", () => {
   it("shows connected with the RTT", () => {
     expect(
       connectionLabel(
-        { connected: true, rtt_ms: 12, outpost_hash: "x", tools: null },
+        { connected: true, rtt_ms: 12, outpost: current, tools: null },
         true,
       ),
     ).toBe("connected · 12 ms");
@@ -408,7 +419,7 @@ describe("connectionLabel", () => {
   it("shows connected alone before the first pong", () => {
     expect(
       connectionLabel(
-        { connected: true, rtt_ms: null, outpost_hash: "x", tools: null },
+        { connected: true, rtt_ms: null, outpost: current, tools: null },
         true,
       ),
     ).toBe("connected");
@@ -417,7 +428,7 @@ describe("connectionLabel", () => {
   it("shows disconnected when there is no live socket", () => {
     expect(
       connectionLabel(
-        { connected: false, rtt_ms: null, outpost_hash: "x", tools: null },
+        { connected: false, rtt_ms: null, outpost: current, tools: null },
         true,
       ),
     ).toBe("disconnected");
@@ -428,49 +439,40 @@ describe("connectionLabel", () => {
   });
 });
 
-describe("outpostState", () => {
-  it("is stale when the served script differs from the one running", () => {
-    expect(outpostState("aaa1111", "bbb2222")).toBe("stale");
-  });
-
-  it("is current when the hashes match", () => {
-    expect(outpostState("aaa1111", "aaa1111")).toBe("current");
-  });
-
-  it("is unknown, never stale, when either side is unknown", () => {
-    expect(outpostState("", "bbb2222")).toBe("unknown");
-    expect(outpostState("aaa1111", null)).toBe("unknown");
-    expect(outpostState("", null)).toBe("unknown");
-  });
-});
-
-const SERVED = "aaa1111";
-
 const healthy: MachineLive = {
   connected: true,
   rtt_ms: 12,
-  outpost_hash: SERVED,
+  outpost: current,
   tools: fit,
 };
 
+describe("outpostPlatform", () => {
+  it("names the operating system and architecture the Outpost reported", () => {
+    expect(outpostPlatform(current)).toBe("linux/arm64");
+  });
+
+  it("is null while either half is unreported", () => {
+    expect(outpostPlatform({ ...current, os: "" })).toBeNull();
+    expect(outpostPlatform({ ...current, arch: "" })).toBeNull();
+  });
+});
+
 describe("machineAccent", () => {
   it("is silent for a healthy, current Machine", () => {
-    expect(machineAccent(healthy, SERVED)).toBeNull();
+    expect(machineAccent(healthy)).toBeNull();
   });
 
   it("is red when the Outpost is disconnected", () => {
-    expect(machineAccent({ ...healthy, connected: false }, SERVED)).toBe("danger");
+    expect(machineAccent({ ...healthy, connected: false })).toBe("danger");
   });
 
   it("is red when gh is absent", () => {
-    expect(machineAccent({ ...healthy, tools: { ...fit, gh: null } }, SERVED)).toBe(
-      "danger",
-    );
+    expect(machineAccent({ ...healthy, tools: { ...fit, gh: null } })).toBe("danger");
   });
 
   it("is silent when only some Agent CLIs are absent", () => {
     const noPi: Tools = { ...fit, agents: { ...fit.agents, pi: null } };
-    expect(machineAccent({ ...healthy, tools: noPi }, SERVED)).toBeNull();
+    expect(machineAccent({ ...healthy, tools: noPi })).toBeNull();
   });
 
   it("is red when no Agent CLI is installed", () => {
@@ -478,7 +480,7 @@ describe("machineAccent", () => {
       ...fit,
       agents: { claude: null, pi: null, opencode: null, codex: null },
     };
-    expect(machineAccent({ ...healthy, tools: noAgents }, SERVED)).toBe("danger");
+    expect(machineAccent({ ...healthy, tools: noAgents })).toBe("danger");
   });
 
   it("is red when a Harness's Config Dir apply failed", () => {
@@ -487,18 +489,23 @@ describe("machineAccent", () => {
       hash: null,
       error: "Read-only file system",
     });
-    expect(machineAccent({ ...healthy, tools: failed }, SERVED)).toBe("danger");
+    expect(machineAccent({ ...healthy, tools: failed })).toBe("danger");
+  });
+
+  it("takes the server's verdict and compares no hash itself", () => {
+    const differentHashes: Outpost = { ...current, hash: "bbb2222" };
+    expect(machineAccent({ ...healthy, outpost: differentHashes })).toBeNull();
+    const sameHashes: Outpost = { ...outdated, hash: "aaa1111" };
+    expect(machineAccent({ ...healthy, outpost: sameHashes })).toBe("attention");
   });
 
   it("is orange when the Outpost is outdated", () => {
-    expect(machineAccent({ ...healthy, outpost_hash: "bbb2222" }, SERVED)).toBe(
-      "attention",
-    );
+    expect(machineAccent({ ...healthy, outpost: outdated })).toBe("attention");
   });
 
   it("lets red win when the Machine is both outdated and unreachable", () => {
-    const both: MachineLive = { ...healthy, connected: false, outpost_hash: "bbb2222" };
-    expect(machineAccent(both, SERVED)).toBe("danger");
+    const both: MachineLive = { ...healthy, connected: false, outpost: outdated };
+    expect(machineAccent(both)).toBe("danger");
   });
 
   it("is silent for a Config Dir still pending (a normal enroll never flashes red)", () => {
@@ -507,29 +514,29 @@ describe("machineAccent", () => {
       hash: null,
       error: null,
     });
-    expect(machineAccent({ ...healthy, tools: pending }, SERVED)).toBeNull();
+    expect(machineAccent({ ...healthy, tools: pending })).toBeNull();
   });
 
-  it("is silent when nothing is known: no report, no probe, no served hash", () => {
-    expect(machineAccent({ ...healthy, tools: null }, SERVED)).toBeNull();
-    expect(machineAccent({ ...healthy, tools: oldOutpost }, SERVED)).toBeNull();
-    expect(machineAccent(healthy, null)).toBeNull();
+  it("is silent when nothing is known: no report, no probe, no Outpost verdict", () => {
+    expect(machineAccent({ ...healthy, tools: null })).toBeNull();
+    expect(machineAccent({ ...healthy, tools: oldOutpost })).toBeNull();
+    expect(
+      machineAccent({ ...healthy, outpost: { ...current, state: "unknown" } }),
+    ).toBeNull();
   });
 
   it("is silent with no live state at all (no Machine linked)", () => {
-    expect(machineAccent(null, SERVED)).toBeNull();
+    expect(machineAccent(null)).toBeNull();
   });
 });
 
 describe("machineAccentColor", () => {
   it("resolves each level to a palette token, never raw hex", () => {
-    expect(machineAccentColor({ ...healthy, connected: false }, SERVED)).toBe(
-      "var(--danger)",
-    );
-    expect(machineAccentColor({ ...healthy, outpost_hash: "bbb2222" }, SERVED)).toBe(
+    expect(machineAccentColor({ ...healthy, connected: false })).toBe("var(--danger)");
+    expect(machineAccentColor({ ...healthy, outpost: outdated })).toBe(
       "var(--attention)",
     );
-    expect(machineAccentColor(healthy, SERVED)).toBeNull();
+    expect(machineAccentColor(healthy)).toBeNull();
   });
 });
 

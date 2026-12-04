@@ -3,13 +3,17 @@ package outpost_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/sspross/customcode-go/internal/outpost"
+	"github.com/sspross/customcode-go/internal/version"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -33,17 +37,56 @@ func TestFirstEndpointRefusedSecondWinsAndBecomesTheActiveEndpoint(t *testing.T)
 	}
 }
 
-func TestHelloCarriesTheCredentialTheHostnameAndAnEmptyTerminalList(t *testing.T) {
+func TestHelloCarriesTheCredentialTheHostnameAnEmptyTerminalListAndTheBuild(t *testing.T) {
 	hellos := make(chan string, 1)
 	server := startStubServer(t, func(connection *stubConnection) {
 		hellos <- string(connection.HelloFrame)
 		connection.waitUntilClosed()
 	})
-	runInBackground(t, newClient(t, []string{server.URL}, outpost.Options{}))
+	runInBackground(t, newClient(t, []string{server.URL}, outpost.Options{
+		Version:      "1.4.0-rc.1",
+		BinarySHA256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+	}))
 
-	want := `{"type":"hello","credential":"secret-credential","hostname":"laptop","terminals":[]}`
+	want := `{"type":"hello","credential":"secret-credential","hostname":"laptop","terminals":[],"version":"1.4.0-rc.1",` +
+		`"os":"` + runtime.GOOS + `","arch":"` + runtime.GOARCH + `","sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}`
 	if got := receive(t, hellos, "the hello"); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestHelloCarriesTheVersionOfTheBinaryWhenNoneIsGiven(t *testing.T) {
+	before := version.Version
+	version.Version = "1.5.0"
+	t.Cleanup(func() { version.Version = before })
+	hellos := make(chan wire.Hello, 1)
+	server := startStubServer(t, func(connection *stubConnection) {
+		hellos <- connection.Hello
+		connection.waitUntilClosed()
+	})
+	runInBackground(t, newClient(t, []string{server.URL}, outpost.Options{}))
+
+	if got := receive(t, hellos, "the hello"); got.Version != "1.5.0" || got.SHA256 != "" {
+		t.Fatalf("version = %q, sha256 = %q; want 1.5.0 and no hash", got.Version, got.SHA256)
+	}
+}
+
+func TestFileSHA256IsTheHexDigestOfTheFileContent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "outpost")
+	if err := os.WriteFile(path, []byte("test"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	digest, err := outpost.FileSHA256(path)
+
+	if err != nil || digest != "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" {
+		t.Fatalf("FileSHA256 = %q, %v; want the digest of the four bytes", digest, err)
+	}
+}
+
+func TestFileSHA256OfAMissingFileIsAnError(t *testing.T) {
+	if digest, err := outpost.FileSHA256(filepath.Join(t.TempDir(), "absent")); err == nil {
+		t.Fatalf("FileSHA256 = %q without an error", digest)
 	}
 }
 

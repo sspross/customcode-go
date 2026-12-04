@@ -29,9 +29,9 @@ export function UpgradeMachineModal({
     <Modal title="Upgrade Outpost" onClose={onClose} widthClass="w-[440px]">
       <p className="text-xs leading-relaxed text-mid">
         Upgrade the Outpost on <span className="text-foreground">{machine.name}</span>?
-        It fetches this server's current outpost.py, restarts under systemd, and
-        reconnects — shells running on the Machine end with it and their panes offer
-        Respawn.
+        It downloads this server's Outpost build for that Machine, checks its SHA-256,
+        restarts and reconnects — shells running on the Machine end with it and their
+        panes offer Respawn.
       </p>
       {error && <span className="text-[11px] text-danger">{error}</span>}
       <div className="flex items-center gap-2.5 pt-1">

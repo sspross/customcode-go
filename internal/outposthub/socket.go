@@ -78,7 +78,7 @@ func (hub *Hub) readHello(ctx context.Context, socket *websocket.Conn) (hello wi
 
 func (hub *Hub) serve(ctx context.Context, socket *websocket.Conn, machine Machine, hello wire.Hello) {
 	connectionCtx, end := context.WithCancel(ctx)
-	connection := newConnection(machine, socket, hub.started, end)
+	connection := newConnection(machine, hello, socket, hub.started, end)
 	if superseded := hub.adopt(connection); superseded != nil {
 		slog.InfoContext(ctx, "machine superseded: a newer outpost took the socket", "machine_id", machine.ID)
 		go func() { _ = superseded.socket.Close(wire.CloseSuperseded, supersededReason) }()

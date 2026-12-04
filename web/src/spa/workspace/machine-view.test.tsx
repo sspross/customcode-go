@@ -8,6 +8,7 @@ import type {
   MachineEnrollment,
   MachineStatus,
   OsUpdates,
+  Outpost,
 } from "@/api/types";
 import { HARNESSES_DOCS_URL, NETWORK_DOCS_URL } from "@/lib/docs";
 import { tunnelReport } from "@/workspace/editor-tunnel-fixture";
@@ -24,7 +25,6 @@ let mintedEnrollment: MachineEnrollment | null = null;
 let statusData: StatusStub | null = null;
 
 interface StatusStub {
-  outpost_hash: string;
   machines: Record<string, MachineStatus>;
   tunnels: Record<string, EditorTunnel>;
   os_updates: Record<string, OsUpdates>;
@@ -60,6 +60,15 @@ vi.mock("@/queries/use-status", () => ({
 
 const MACHINE_ID = 7;
 
+const REPORTED_OUTPOST: Outpost = {
+  state: "current",
+  version: "1.4.0",
+  os: "linux",
+  arch: "arm64",
+  hash: "hash",
+  offered_hash: "hash",
+};
+
 function machineRow(over: Partial<Machine> = {}): Machine {
   return {
     id: MACHINE_ID,
@@ -69,7 +78,7 @@ function machineRow(over: Partial<Machine> = {}): Machine {
     enrolled: true,
     connected: true,
     rtt_ms: 12,
-    outpost_hash: "hash",
+    outpost: REPORTED_OUTPOST,
     tools: null,
     last_seen_at: null,
     projects_count: 0,
@@ -79,12 +88,11 @@ function machineRow(over: Partial<Machine> = {}): Machine {
 
 function setStatus(connected: boolean, tunnel?: EditorTunnel) {
   statusData = {
-    outpost_hash: "hash",
     machines: {
       [String(MACHINE_ID)]: {
         connected,
         rtt_ms: 12,
-        outpost_hash: "hash",
+        outpost: REPORTED_OUTPOST,
         tools: null,
       },
     },

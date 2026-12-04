@@ -18,7 +18,7 @@ import {
   noHarnessFound,
   osUpdatesCheck,
   osUpdatesWarning,
-  outpostState,
+  outpostPlatform,
   type ToolField,
   toolCheck,
   toolLabel,
@@ -51,14 +51,13 @@ export function ConnectionRow({
 
 export function OutpostRow({
   live,
-  serverOutpostHash,
   onUpgrade,
 }: {
   live: MachineLive | null;
-  serverOutpostHash: string | null;
   onUpgrade: () => void;
 }) {
-  const state = outpostState(live?.outpost_hash ?? "", serverOutpostHash);
+  const state = live?.outpost.state ?? "unknown";
+  const version = live?.outpost.version ? ` · ${live.outpost.version}` : "";
   return (
     <Row
       label="outpost"
@@ -79,19 +78,74 @@ export function OutpostRow({
     >
       <span data-testid="machine-outpost">
         {state === "current" ? (
-          <span className="text-mid">current</span>
-        ) : state === "stale" ? (
+          <span className="text-mid">current{version}</span>
+        ) : state === "outdated" ? (
           <span
             className="text-attention"
-            title="This server serves a different outpost.py — upgrading restarts it and ends its shells"
+            title="This Outpost's version differs from the server's. Upgrading restarts it and ends the shells running on this Machine."
           >
-            outdated
+            outdated{version}
           </span>
         ) : (
-          <span className="text-dim">—</span>
+          <span
+            className="text-dim"
+            title="This Machine's Outpost has not connected yet, so its version is not known."
+          >
+            unknown
+          </span>
         )}
       </span>
     </Row>
+  );
+}
+
+function HashValue({
+  hash,
+  title,
+  testId,
+}: {
+  hash: string;
+  title: string;
+  testId: string;
+}) {
+  return (
+    <span
+      className={hash ? "select-all font-mono text-mid" : "text-dim"}
+      title={title}
+      data-testid={testId}
+    >
+      {hash || "—"}
+    </span>
+  );
+}
+
+export function OutpostHashRows({ live }: { live: MachineLive | null }) {
+  const platform = live ? outpostPlatform(live.outpost) : null;
+  return (
+    <>
+      <Row label="outpost platform">
+        <span
+          className={platform ? "text-mid" : "text-dim"}
+          data-testid="machine-outpost-platform"
+        >
+          {platform ?? "—"}
+        </span>
+      </Row>
+      <Row label="outpost sha-256">
+        <HashValue
+          hash={live?.outpost.hash ?? ""}
+          title="SHA-256 of the Outpost binary running on this Machine, as it reported it. Compare it with the release's checksums file."
+          testId="machine-outpost-hash"
+        />
+      </Row>
+      <Row label="server's build sha-256">
+        <HashValue
+          hash={live?.outpost.offered_hash ?? ""}
+          title="SHA-256 of the Outpost build this server hands a Machine of that platform, on install and on upgrade."
+          testId="machine-outpost-offered-hash"
+        />
+      </Row>
+    </>
   );
 }
 

@@ -1,1 +1,1 @@
-{"type":"hello","credential":"credential-of-laptop","hostname":"laptop","terminals":[{"terminal_id":7,"alive":true},{"terminal_id":8,"alive":false,"exit_code":130},{"terminal_id":9,"alive":false}]}
+{"type":"hello","credential":"credential-of-laptop","hostname":"laptop","terminals":[{"terminal_id":7,"alive":true},{"terminal_id":8,"alive":false,"exit_code":130},{"terminal_id":9,"alive":false}],"version":"1.4.0-rc.1","os":"linux","arch":"arm64","sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}

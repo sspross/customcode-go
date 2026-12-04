@@ -57,7 +57,12 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	}
 	hostname, _ := os.Hostname()
 	terminals := outpostpty.New(outpostpty.Options{HomeDirectory: homeDirectory, Logger: logger})
-	client, err := outpost.New(config, outpost.Options{Hostname: hostname, Terminals: terminals.Terminals, Logger: logger})
+	client, err := outpost.New(config, outpost.Options{
+		Hostname:     hostname,
+		BinarySHA256: runningBinarySHA256(logger),
+		Terminals:    terminals.Terminals,
+		Logger:       logger,
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -66,6 +71,20 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	tools.Register(client)
 	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	return client, terminals, nil
+}
+
+func runningBinarySHA256(logger *slog.Logger) string {
+	executable, err := os.Executable()
+	if err != nil {
+		logger.Warn("the running binary is unknown, so hello carries no hash", "error", err)
+		return ""
+	}
+	digest, err := outpost.FileSHA256(executable)
+	if err != nil {
+		logger.Warn("the running binary cannot be read, so hello carries no hash", "error", err)
+		return ""
+	}
+	return digest
 }
 
 func logLevel(name string) slog.Level {

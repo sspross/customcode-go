@@ -13,7 +13,7 @@ import (
 )
 
 const machineColumns = `SELECT machine.id, machine.name, machine.hostname, machine.color, machine.enrolled_at,
-	machine.last_seen_at, machine.outpost_hash,
+	machine.last_seen_at, machine.outpost_version, machine.outpost_os, machine.outpost_arch, machine.outpost_hash,
 	(SELECT count(*) FROM project WHERE project.machine_id = machine.id)
 	FROM machine`
 
@@ -30,10 +30,11 @@ func scanMachine(row rowScanner) (api.MachineOut, error) {
 	var machine api.MachineOut
 	var enrolledAt, lastSeenAt sql.NullString
 	err := row.Scan(&machine.ID, &machine.Name, &machine.Hostname, &machine.Color, &enrolledAt, &lastSeenAt,
-		&machine.OutpostHash, &machine.ProjectsCount)
+		&machine.Outpost.Version, &machine.Outpost.Os, &machine.Outpost.Arch, &machine.Outpost.Hash, &machine.ProjectsCount)
 	if err != nil {
 		return api.MachineOut{}, err
 	}
+	completeOutpost(&machine.Outpost, lastSeenAt.Valid)
 	machine.Enrolled = enrolledAt.Valid
 	if lastSeenAt.Valid {
 		moment, err := store.ParseTimestamp(lastSeenAt.String)
