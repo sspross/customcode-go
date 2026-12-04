@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	_ "embed"
 	"errors"
 	"fmt"
 	"html/template"
@@ -27,29 +28,8 @@ var (
 	errWrongCredentials = errors.New("wrong username or password")
 )
 
-var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Log in · customcode</title>
-</head>
-<body>
-<main>
-<h1>customcode</h1>
-{{if .NoAccount}}<p role="alert">No account exists yet. Run <code>customcode setup-link</code> on the server and open the link it prints.</p>
-{{end}}{{if .Refusal}}<p role="alert">{{.Refusal}}</p>
-{{end}}<form method="post" action="` + LoginPath + `" data-testid="login-form">
-<input type="hidden" name="next" value="{{.Next}}">
-<p><label>Username <input type="text" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150" required autofocus></label></p>
-<p><label>Password <input type="password" name="password" autocomplete="current-password" required></label></p>
-<p><button type="submit">Log in</button></p>
-</form>
-</main>
-</body>
-</html>
-`))
+//go:embed login.html
+var loginPageBlocks string
 
 type loginPageData struct {
 	Next      string
@@ -60,13 +40,14 @@ type loginPageData struct {
 
 type loginHandlers struct {
 	store *store.Store
+	page  *template.Template
 }
 
 func (h loginHandlers) render(writer http.ResponseWriter, data loginPageData) {
 	headers := writer.Header()
 	headers.Set("Content-Type", "text/html; charset=utf-8")
 	headers.Set("Cache-Control", "no-store")
-	_ = loginPage.Execute(writer, data)
+	_ = h.page.Execute(writer, data)
 }
 
 func (h loginHandlers) showForm(writer http.ResponseWriter, request *http.Request) {

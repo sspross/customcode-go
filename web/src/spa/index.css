@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@source "../../../**/*.html";
+@source "../../../internal/**/*.html";
 
 /* Tokens: docs/design/design-system.md. */
 @theme {
