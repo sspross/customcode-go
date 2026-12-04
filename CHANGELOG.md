@@ -51,3 +51,8 @@ the latest release is supported.
   skips the question. The server uses the new URL after a restart.
 - Machines, Projects, their one Session and its Terminals are stored and served over
   the API: create, list, edit and delete, opening a Project, and saving its layout.
+- Enrolling a Machine: adding one or re-enrolling it shows a one-time `curl | sh`
+  built from the URL setting; its token works once, for 15 minutes. `customcode
+  enroll-command` prints the same command from the server's shell (`--name`, default
+  this host's name). While the URL is localhost the command is shown with a note that
+  it works on this machine only. Re-enrolling replaces the Machine's credential.
