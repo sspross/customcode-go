@@ -17,6 +17,13 @@ the latest release is supported.
 
 ## [Unreleased]
 
+### Fixed
+
+- `customcode tailscale` shows what `tailscale serve` prints while it runs, stops it
+  after two minutes and says what to do then. Before, a `serve` that printed a link
+  and waited showed nothing and never returned. The install script names the command
+  to run again.
+
 ### Added
 
 - The user pages: `docs/install.md` (install script, plain binary, container, checking

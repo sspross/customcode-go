@@ -2,6 +2,7 @@ package servercli
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -23,13 +26,18 @@ const (
 	tailscaleProgramName  = "tailscale"
 	tailscaleRunningState = "Running"
 	loopbackProxyTarget   = "http://127.0.0.1:"
+
+	TailscaleServeWaitSeconds   = 120
+	killedProgramPipeWaitSecond = 1
 )
 
 var yesSetting = setting.Setting{Flag: "yes", Switch: true, Help: "run the shown line without asking"}
 
 var errTailscaleNotFound = errors.New(tailscaleProgramName + " was not found on PATH")
 
-type ExternalProgram func(ctx context.Context, argv []string) (stdout []byte, err error)
+var errServeDidNotFinish = errors.New("did not finish")
+
+type ExternalProgram func(ctx context.Context, argv []string, live io.Writer) (stdout []byte, err error)
 
 type tailscaleStatus struct {
 	BackendState string `json:"BackendState"`
@@ -49,16 +57,41 @@ func tailscaleCommand() cli.Command {
 	}
 }
 
-func ProgramOnPath(ctx context.Context, argv []string) ([]byte, error) {
-	stdout, err := exec.CommandContext(ctx, argv[0], argv[1:]...).Output()
+func ProgramOnPath(ctx context.Context, argv []string, live io.Writer) ([]byte, error) {
+	var captured, complaints bytes.Buffer
+	command := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	command.WaitDelay = killedProgramPipeWaitSecond * time.Second
+	command.Stdout, command.Stderr = &captured, &complaints
+	if live != nil {
+		shown := &lockedWriter{to: live}
+		command.Stdout, command.Stderr = io.MultiWriter(&captured, shown), io.MultiWriter(&complaints, shown)
+	}
+	err := command.Run()
 	var exited *exec.ExitError
 	if errors.As(err, &exited) {
-		return stdout, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(exited.Stderr)))
+		return captured.Bytes(), fmt.Errorf("%w: %s", err, strings.TrimSpace(complaints.String()))
 	}
-	return stdout, err
+	return captured.Bytes(), err
+}
+
+type lockedWriter struct {
+	mu sync.Mutex
+	to io.Writer
+}
+
+func (w *lockedWriter) Write(output []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.to.Write(output)
 }
 
 func Tailscale(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, run ExternalProgram) int {
+	return TailscaleWithin(ctx, args, stdin, stdout, stderr, run, TailscaleServeWaitSeconds*time.Second)
+}
+
+func TailscaleWithin(
+	ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, run ExternalProgram, serveWait time.Duration,
+) int {
 	failed := func(err error, exitCode int) int {
 		_, _ = fmt.Fprintf(stderr, "customcode %s: %s\n", tailscaleCommandName, firstLine(err.Error()))
 		return exitCode
@@ -90,9 +123,13 @@ func Tailscale(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		_, _ = fmt.Fprintln(stdout, "Nothing changed.")
 		return 0
 	}
-	output, err := run(ctx, serveLine)
-	_, _ = stdout.Write(output)
-	if err != nil {
+	if err := serveWithin(ctx, run, serveLine, stdout, serveWait); err != nil {
+		if errors.Is(err, errServeDidNotFinish) {
+			_, _ = fmt.Fprintf(stderr, "customcode %s: %s serve did not finish within %d seconds and was stopped; the URL was not set.\n"+
+				"If it printed a link above, open it, allow what it asks for, and run this command again.\n",
+				tailscaleCommandName, tailscaleProgramName, int(serveWait.Seconds()))
+			return failureExitCode
+		}
 		return failed(fmt.Errorf("%s serve failed: %w", tailscaleProgramName, err), failureExitCode)
 	}
 	if err := opened.SetSetting(ctx, store.SettingURL, nodeURL); err != nil {
@@ -102,8 +139,18 @@ func Tailscale(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	return 0
 }
 
+func serveWithin(ctx context.Context, run ExternalProgram, serveLine []string, live io.Writer, wait time.Duration) error {
+	bounded, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	_, err := run(bounded, serveLine, live)
+	if err != nil && ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
+		return errServeDidNotFinish
+	}
+	return err
+}
+
 func tailscaleNodeURL(ctx context.Context, run ExternalProgram) (string, error) {
-	output, err := run(ctx, []string{tailscaleProgramName, "status", "--json"})
+	output, err := run(ctx, []string{tailscaleProgramName, "status", "--json"}, nil)
 	if errors.Is(err, exec.ErrNotFound) {
 		return "", errTailscaleNotFound
 	}

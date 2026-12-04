@@ -387,6 +387,28 @@ func TestABuildThatFailedItsSelfTestIsNotDownloadedAgainUntilAnotherHashIsOffere
 	}
 }
 
+func TestABuildThatFailedIsTriedAgainWhenTheUserAsksForItWithTheButton(t *testing.T) {
+	stub := startServer(t)
+	stub.served.Store(failingBuild)
+	host := newMachine(t)
+	host.startOutpost(stub.url, runningBuild, outpostupgrade.Options{})
+	conn := stub.nextConnection()
+	send(t, conn, upgradeTo(failingBuild))
+	first := nextFailure(t, conn)
+
+	askedFor := upgradeTo(failingBuild)
+	askedFor.Retry = true
+	send(t, conn, askedFor)
+
+	if again := nextFailure(t, conn); again != first {
+		t.Errorf("answer to the retry = %#v, want the self-test to fail again as %#v", again, first)
+	}
+	if downloads := stub.downloads.Load(); downloads != 2 {
+		t.Errorf("%d downloads, want 2: the retry downloads the build again", downloads)
+	}
+	host.assertNothingSwapped()
+}
+
 func TestARecordedFailedTargetIsReportedAfterEveryHelloOK(t *testing.T) {
 	stub := startServer(t)
 	stub.served.Store(failingBuild)

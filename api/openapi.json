@@ -1980,6 +1980,25 @@
         "title": "OutpostUpgradeOut",
         "type": "object"
       },
+      "OutpostUpgradeFailureOut": {
+        "description": "The last upgrade a Machine's Outpost reported as failed: the version it was offered and the Outpost's own error text. Present until the user asks again or the Outpost runs the server's version.",
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "error"
+        ],
+        "title": "OutpostUpgradeFailureOut",
+        "type": "object"
+      },
       "OutpostOut": {
         "description": "What a Machine's Outpost last reported about its own build, and the server's verdict on it.",
         "properties": {
@@ -3183,6 +3202,13 @@
             },
             "title": "Os Updates",
             "type": "object"
+          },
+          "outpost_upgrade_failures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OutpostUpgradeFailureOut"
+            },
+            "title": "Outpost Upgrade Failures",
+            "type": "object"
           }
         },
         "required": [
@@ -3196,7 +3222,8 @@
           "repos",
           "parcels",
           "tunnels",
-          "os_updates"
+          "os_updates",
+          "outpost_upgrade_failures"
         ],
         "title": "StatusOut",
         "type": "object"

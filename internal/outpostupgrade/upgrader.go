@@ -192,7 +192,7 @@ func (upgrader *Upgrader) upgrade(sessionCtx context.Context, target wire.Upgrad
 		return nil
 	}
 	if recorded, exists := readState(upgrader.binaryPath); exists && recorded.State == stateFailed {
-		if recorded.SHA256 == target.SHA256 {
+		if recorded.SHA256 == target.SHA256 && !target.Retry {
 			upgrader.logger.Info("not retrying a build that failed before", "version", target.Version)
 			return new(failureOf(recorded))
 		}

@@ -92,7 +92,10 @@ Continue? [y/N]
 
 On `y` it runs that line and stores `https://<node name>` as the URL. On anything else
 it changes nothing. `--yes` skips the question; the line is still shown first. If the
-`tailscale serve` line fails, the URL is left as it was. The restart makes the running
+`tailscale serve` line fails, the URL is left as it was. What that line prints is shown
+while it runs. When it has not finished after two minutes, for instance because it
+printed a link and waits for you to open it, the command stops it, leaves the URL as it
+was and asks you to run the command again. The restart makes the running
 server use the new URL.
 
 Notes:
