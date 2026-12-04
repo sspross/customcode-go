@@ -262,3 +262,58 @@ func TestInstallOnMacOSFailsWhenNeitherDomainTakesTheAgent(t *testing.T) {
 		t.Fatalf("got %v, want the failed bootstrap named", err)
 	}
 }
+
+func isFile(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func TestInstallOnLinuxRecordsThatItSwitchedLingeringOn(t *testing.T) {
+	home := t.TempDir()
+	recorded := &recordedCommands{outputs: map[string]string{lingerQuery: "Linger=no\n"}}
+
+	if _, err := outpostservice.Install(context.Background(), recorded.host("linux", home)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !isFile(outpostservice.LingeringRecordPath(home)) {
+		t.Fatal("no record that customcode switched lingering on")
+	}
+}
+
+func TestInstallOnLinuxRecordsNothingWhenLingeringWasOnBeforeOrCouldNotBeSwitchedOn(t *testing.T) {
+	for name, recorded := range map[string]*recordedCommands{
+		"on before":                  {outputs: map[string]string{lingerQuery: "Linger=yes\n"}},
+		"could not be switched on":   {outputs: map[string]string{lingerQuery: "Linger=no\n"}, failing: map[string]int{enableLinger: always}},
+		"state could not be queried": {failing: map[string]int{lingerQuery: always, enableLinger: always}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+
+			if _, err := outpostservice.Install(context.Background(), recorded.host("linux", home)); err != nil {
+				t.Fatal(err)
+			}
+
+			if isFile(outpostservice.LingeringRecordPath(home)) {
+				t.Fatal("a record says customcode switched lingering on")
+			}
+		})
+	}
+}
+
+func TestInstallAgainKeepsTheRecordOfTheInstallThatSwitchedLingeringOn(t *testing.T) {
+	home := t.TempDir()
+	first := &recordedCommands{outputs: map[string]string{lingerQuery: "Linger=no\n"}}
+	if _, err := outpostservice.Install(context.Background(), first.host("linux", home)); err != nil {
+		t.Fatal(err)
+	}
+	again := &recordedCommands{outputs: map[string]string{lingerQuery: "Linger=yes\n"}}
+
+	if _, err := outpostservice.Install(context.Background(), again.host("linux", home)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !isFile(outpostservice.LingeringRecordPath(home)) {
+		t.Fatal("the second install dropped the record of the first")
+	}
+}

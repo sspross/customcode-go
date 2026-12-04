@@ -184,7 +184,8 @@ What stays, and is named in the output:
 - **Other directories renamed aside** (`.pre-customcode.2` and later) stay and are
   named. Only the first one is put back.
 - **Projects.** Your repositories and working directories are never touched.
-- **Lingering** stays as it is.
+- **Lingering** is switched off again when the install switched it on. When it was on
+  before, it stays on. The output says which.
 - **Dropped files** in the drop directory.
 
 The command exits with a failure and says what is left when something could not be

@@ -127,3 +127,34 @@ func TestRemoveReportsAServiceFileItCannotDelete(t *testing.T) {
 		t.Fatal("no error for a unit path that cannot be deleted")
 	}
 }
+
+func TestRemoveOnLinuxSaysWhetherTheInstallSwitchedLingeringOn(t *testing.T) {
+	home := t.TempDir()
+	plantFile(t, outpostservice.SystemdUnitPath(home), plantedUnit)
+	plantFile(t, outpostservice.LingeringRecordPath(home), "")
+
+	removal, err := outpostservice.Remove(context.Background(), (&recordedCommands{}).host("linux", home))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := (outpostservice.Removal{Supervisor: outpostservice.Systemd, HadServiceFile: true, SwitchedLingeringOn: true}); removal != want {
+		t.Errorf("removal %+v, want %+v", removal, want)
+	}
+}
+
+func TestSwitchLingeringOffRunsTheCommandAndReportsItsFailure(t *testing.T) {
+	recorded := &recordedCommands{}
+	if err := outpostservice.SwitchLingeringOff(context.Background(), recorded.host("linux", t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	assertCalls(t, recorded.calls, []string{"loginctl disable-linger dev"})
+
+	refused := &recordedCommands{failing: map[string]int{"loginctl disable-linger dev": always}}
+	if err := outpostservice.SwitchLingeringOff(context.Background(), refused.host("linux", t.TempDir())); err == nil {
+		t.Fatal("a refused disable-linger was reported as done")
+	}
+	if got, want := outpostservice.DisableLingeringCommand("dev"), "sudo loginctl disable-linger dev"; got != want {
+		t.Errorf("DisableLingeringCommand = %q, want %q", got, want)
+	}
+}

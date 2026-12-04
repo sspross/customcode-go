@@ -87,8 +87,9 @@ On the enrolled Machine:
 ```
 
 It prints what it removed and what stayed. Your Projects, the logins of your Harnesses
-and files customcode did not write stay. On Linux, lingering stays enabled for your
-user, as the enrollment set it.
+and files customcode did not write stay. On Linux, lingering is switched off again when
+the enrollment switched it on, and left alone when it was on before; the output says
+which.
 
 Then the container, its data and the image:
 

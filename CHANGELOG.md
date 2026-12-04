@@ -19,6 +19,9 @@ the latest release is supported.
 
 ### Fixed
 
+- `outpost uninstall` on Linux switches lingering off again when the install switched
+  it on, leaves it alone when it was on before, and prints which it did. An Outpost
+  installed before this release holds no record of that, so its lingering stays on.
 - The Outpost runs `code tunnel status` only on a Machine where the Editor Tunnel was
   enabled, until it is disabled. Before, it ran once a minute on every Machine that
   had a `code` CLI.

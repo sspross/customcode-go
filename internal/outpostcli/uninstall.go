@@ -60,12 +60,19 @@ func uninstall(thisMachine func() (outpostservice.Host, error), args []string, s
 	if tunnel.HadState {
 		_, _ = fmt.Fprintln(stdout, "Tore down the Editor Tunnel: its service, its registration and its GitHub login, and the VS Code CLI if customcode downloaded it.")
 	}
-	reportRemoval(removal, report, stdout)
+	reportRemoval(removal, report, host.Username, stdout)
+	if removal.SwitchedLingeringOn {
+		if err := outpostservice.SwitchLingeringOff(ctx, host); err != nil {
+			_, _ = fmt.Fprintf(stderr, "outpost: lingering could not be switched off again for %s; do it with:\n  %s\n",
+				host.Username, outpostservice.DisableLingeringCommand(host.Username))
+			exitCode = failureExitCode
+		}
+	}
 	outpostservice.Stop(ctx, host, removal.Supervisor)
 	return exitCode
 }
 
-func reportRemoval(removal outpostservice.Removal, report outpostuninstall.Report, stdout io.Writer) {
+func reportRemoval(removal outpostservice.Removal, report outpostuninstall.Report, username string, stdout io.Writer) {
 	if report.OutpostDirectoryExisted {
 		_, _ = fmt.Fprintf(stdout, "Removed %s with the Outpost and its credential.\n", outpostpath.DirectoryTilde)
 	}
@@ -75,7 +82,7 @@ func reportRemoval(removal outpostservice.Removal, report outpostuninstall.Repor
 	for _, link := range report.Links {
 		reportLink(link, stdout)
 	}
-	reportService(removal, stdout)
+	reportService(removal, username, stdout)
 }
 
 func reportConfigDir(configDir outpostuninstall.ConfigDir, stdout io.Writer) {
@@ -115,10 +122,14 @@ func reportLink(link outpostuninstall.Link, stdout io.Writer) {
 	}
 }
 
-func reportService(removal outpostservice.Removal, stdout io.Writer) {
+func reportService(removal outpostservice.Removal, username string, stdout io.Writer) {
 	switch removal.Supervisor {
 	case outpostservice.Systemd:
-		_, _ = fmt.Fprintf(stdout, "Removed the systemd user service %s; stopping it now. Lingering stays as it is.\n", outpostservice.SystemdUnitName)
+		lingering := "Lingering stays as it is."
+		if removal.SwitchedLingeringOn {
+			lingering = fmt.Sprintf("Lingering is switched off again for %s: it was off before customcode was installed.", username)
+		}
+		_, _ = fmt.Fprintf(stdout, "Removed the systemd user service %s; stopping it now. %s\n", outpostservice.SystemdUnitName, lingering)
 	case outpostservice.Launchd:
 		_, _ = fmt.Fprintf(stdout, "Removed the LaunchAgent %s; stopping it now.\n", outpostservice.LaunchAgentLabel)
 	default:

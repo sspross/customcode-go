@@ -36,7 +36,9 @@ const (
 	commandTimeoutSeconds     = 30
 	launchdGUIDomainPrefix    = "gui/"
 	launchdUserDomainPrefix   = "user/"
-	enableLingeringSubcommand = "enable-linger"
+	enableLingeringSubcommand  = "enable-linger"
+	disableLingeringSubcommand = "disable-linger"
+	lingeringRecordMode        = 0o600
 )
 
 type Host struct {
@@ -82,6 +84,14 @@ func runCommand(ctx context.Context, name string, args ...string) (string, error
 
 func EnableLingeringCommand(username string) string {
 	return "sudo " + loginctlBinary + " " + enableLingeringSubcommand + " " + username
+}
+
+func DisableLingeringCommand(username string) string {
+	return "sudo " + loginctlBinary + " " + disableLingeringSubcommand + " " + username
+}
+
+func SwitchLingeringOff(ctx context.Context, host Host) error {
+	return host.mustRun(ctx, loginctlBinary, disableLingeringSubcommand, host.Username)
 }
 
 func Detect(ctx context.Context, host Host) Supervisor {
@@ -146,8 +156,21 @@ func ensureLingering(ctx context.Context, host Host) bool {
 	if err == nil && strings.TrimSpace(state) == lingeringIsOn {
 		return true
 	}
-	_, err = host.Run(ctx, loginctlBinary, enableLingeringSubcommand, host.Username)
-	return err == nil
+	wasOff := err == nil
+	if _, err = host.Run(ctx, loginctlBinary, enableLingeringSubcommand, host.Username); err != nil {
+		return false
+	}
+	if wasOff {
+		recordThatLingeringWasSwitchedOn(host.HomeDirectory)
+	}
+	return true
+}
+
+func recordThatLingeringWasSwitchedOn(homeDirectory string) {
+	path := LingeringRecordPath(homeDirectory)
+	if os.MkdirAll(filepath.Dir(path), privateDirectoryMode) == nil {
+		_ = os.WriteFile(path, nil, lingeringRecordMode)
+	}
 }
 
 func LaunchdGUIDomain(uid int) string {
