@@ -175,6 +175,12 @@ the latest release is supported.
   limit windows and the applied Config Dir hash to your own server and marks the line
   with `◧`. The post runs in a detached process with a 3 second limit, so the line
   prints at once when the server does not answer. Outside a Terminal nothing is sent.
+- The status line of Antigravity reports Telemetry: inside a Terminal,
+  `outpost statusline --harness antigravity` posts model, effort, context use with the
+  size of the context window, the tightest of `agy`'s 5-hour quota windows, the tightest
+  of its weekly ones and the applied Config Dir hash to your own server and marks the
+  line with `◧`. Only these fields leave the Machine; the account email in `agy`'s
+  payload never does. Outside a Terminal nothing is sent.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
