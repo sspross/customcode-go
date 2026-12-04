@@ -14,15 +14,15 @@ import (
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
-func TestHelloOKIsTheFirstFrameAndCarriesTheServerVersion(t *testing.T) {
+func TestHelloOKIsTheFirstFrameAndCarriesTheServerVersionAndTheEndpointList(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
 	machine := stack.enroll("laptop")
 	outpost := fakeoutpost.Dial(t, stack.endpoint)
 
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: "laptop"})
 
-	want := wire.HelloOK{MachineID: 1, Name: "laptop", ServerVersion: "1.4.0-rc.1"}
-	if first := outpost.Next(); first != want {
+	want := wire.HelloOK{MachineID: 1, Name: "laptop", ServerVersion: "1.4.0-rc.1", Endpoints: []string{"https://customcode.example.com"}}
+	if first := outpost.Next(); !reflect.DeepEqual(first, want) {
 		t.Fatalf("first frame = %#v; want %#v", first, want)
 	}
 }

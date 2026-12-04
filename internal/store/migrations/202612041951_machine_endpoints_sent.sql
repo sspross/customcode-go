@@ -1,0 +1,1 @@
+ALTER TABLE machine ADD COLUMN endpoints_sent TEXT NOT NULL DEFAULT '';

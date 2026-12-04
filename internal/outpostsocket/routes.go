@@ -18,22 +18,24 @@ import (
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		authenticate := machineOfCredential(dependencies.Store)
+		authenticate := machineOfCredential(dependencies.Store, dependencies.OutpostEndpoints())
 		routes.HandleWithoutOriginCheck("GET "+wire.OutpostPath+"{$}", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			dependencies.Hub.ServeSocket(writer, request, authenticate)
 		}))
 	})
 }
 
-func machineOfCredential(opened *store.Store) outposthub.Authenticate {
+func machineOfCredential(opened *store.Store, endpoints []string) outposthub.Authenticate {
+	endpointsSent := workspace.EndpointListMark(endpoints)
 	return func(ctx context.Context, hello wire.Hello) (outposthub.Machine, bool, error) {
 		presentedHash := workspace.CredentialHash(hello.Credential)
-		var machine outposthub.Machine
+		machine := outposthub.Machine{Endpoints: endpoints}
 		var storedHash string
 		err := opened.DB().QueryRowContext(ctx,
-			`UPDATE machine SET last_seen_at = ?, outpost_version = ?, outpost_os = ?, outpost_arch = ?, outpost_hash = ?
+			`UPDATE machine SET last_seen_at = ?, outpost_version = ?, outpost_os = ?, outpost_arch = ?, outpost_hash = ?,
+				endpoints_sent = ?
 			WHERE credential_hash = ? RETURNING id, name, credential_hash`,
-			store.Timestamp(time.Now()), hello.Version, hello.OS, hello.Arch, hello.SHA256, presentedHash).Scan(&machine.ID, &machine.Name, &storedHash)
+			store.Timestamp(time.Now()), hello.Version, hello.OS, hello.Arch, hello.SHA256, endpointsSent, presentedHash).Scan(&machine.ID, &machine.Name, &storedHash)
 		if errors.Is(err, sql.ErrNoRows) {
 			return outposthub.Machine{}, false, nil
 		}

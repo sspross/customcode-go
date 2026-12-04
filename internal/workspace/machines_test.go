@@ -12,7 +12,7 @@ func TestACreatedMachineIsListedAsNeitherEnrolledNorConnected(t *testing.T) {
 
 	listed := api.sendFitting("/api/machines", "GET", "/api/machines", "")
 	assertAnswer(t, listed, 200, `[{"id":1,"name":"server","hostname":"","color":"","enrolled":false,"connected":false,`+
-		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":""},"tools":null,"last_seen_at":null,"projects_count":0}]`+"\n")
+		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":"","reenroll_needed":false},"tools":null,"last_seen_at":null,"projects_count":0}]`+"\n")
 }
 
 func TestMachinesAreListedByNameWithTheirProjectCount(t *testing.T) {
@@ -25,9 +25,9 @@ func TestMachinesAreListedByNameWithTheirProjectCount(t *testing.T) {
 	listed := api.sendFitting("/api/machines", "GET", "/api/machines", "")
 
 	assertAnswer(t, listed, 200, `[{"id":2,"name":"laptop","hostname":"","color":"","enrolled":false,"connected":false,`+
-		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":""},"tools":null,"last_seen_at":null,"projects_count":0},`+
+		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":"","reenroll_needed":false},"tools":null,"last_seen_at":null,"projects_count":0},`+
 		`{"id":1,"name":"vm","hostname":"","color":"","enrolled":false,"connected":false,`+
-		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":""},"tools":null,"last_seen_at":null,"projects_count":2}]`+"\n")
+		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":"","reenroll_needed":false},"tools":null,"last_seen_at":null,"projects_count":2}]`+"\n")
 }
 
 func TestASecondMachineOfTheSameNameIsRefused(t *testing.T) {
@@ -69,7 +69,7 @@ func TestEditingAMachineSetsItsColour(t *testing.T) {
 	edited := api.sendFitting("/api/machines/{machine_id}", "PATCH", "/api/machines/1", `{"color":"#1A2b3c"}`)
 
 	want := `{"id":1,"name":"server","hostname":"","color":"#1A2b3c","enrolled":false,"connected":false,` +
-		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":""},"tools":null,"last_seen_at":null,"projects_count":0}` + "\n"
+		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":"","reenroll_needed":false},"tools":null,"last_seen_at":null,"projects_count":0}` + "\n"
 	assertAnswer(t, edited, 200, want)
 	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, "["+strings.TrimSuffix(want, "\n")+"]\n")
 }
@@ -82,7 +82,7 @@ func TestEditingAMachineWithoutAColourClearsIt(t *testing.T) {
 	edited := api.send("PATCH", "/api/machines/1", `{}`)
 
 	assertAnswer(t, edited, 200, `{"id":1,"name":"server","hostname":"","color":"","enrolled":false,"connected":false,`+
-		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":""},"tools":null,"last_seen_at":null,"projects_count":0}`+"\n")
+		`"rtt_ms":null,"outpost":{"state":"unknown","version":"","os":"","arch":"","hash":"","offered_hash":"","reenroll_needed":false},"tools":null,"last_seen_at":null,"projects_count":0}`+"\n")
 }
 
 func TestAColourThatIsNoHexTripletIsRefused(t *testing.T) {
@@ -119,7 +119,7 @@ func TestDeletingAMachineRemovesIt(t *testing.T) {
 
 	deleted := api.sendFitting("/api/machines/{machine_id}", "DELETE", "/api/machines/1", "")
 
-	assertAnswer(t, deleted, 204, "")
+	assertAnswer(t, deleted, 200, `{"uninstall_sent":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}`+"\n")
 	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, "[]\n")
 }
 
@@ -134,5 +134,5 @@ func TestDeletingAMachineWithProjectsIsRefusedWithTheirCount(t *testing.T) {
 	assertAnswer(t, refused, 409, `{"detail":"Machine 'server' still has 2 Project(s) pointing at it — move or delete them first."}`+"\n")
 	api.mustSend(204, "DELETE", "/api/projects/1", "")
 	api.mustSend(200, "PATCH", "/api/projects/2", `{"machine_id":null}`)
-	api.mustSend(204, "DELETE", "/api/machines/1", "")
+	api.mustSend(200, "DELETE", "/api/machines/1", "")
 }

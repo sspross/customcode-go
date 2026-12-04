@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	uninstallCommandName = "uninstall"
+	uninstallCommandName = outpostpath.UninstallSubcommand
 	uninstallUsage       = "Usage: outpost uninstall"
 )
 

@@ -3,11 +3,13 @@ package servercli_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -280,5 +282,67 @@ func TestServeFinishesARunningRequestBeforeItStops(t *testing.T) {
 	if connection, err := net.DialTimeout("tcp", running.boundAddress, time.Second); err == nil {
 		_ = connection.Close()
 		t.Fatal("the stopped server still accepts connections")
+	}
+}
+
+func enrollAt(t *testing.T, running runningServer, enrollToken string) (endpoints []string) {
+	t.Helper()
+	response, err := http.Post("http://"+running.boundAddress+"/api/outpost/enroll", "application/json",
+		strings.NewReader(`{"token":"`+enrollToken+`","hostname":"vm.example"}`))
+	if err != nil {
+		t.Fatalf("POST the enroll exchange: %v", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	var enrolled struct {
+		Endpoints []string `json:"endpoints"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&enrolled); err != nil || response.StatusCode != 201 {
+		t.Fatalf("enroll exchange: status = %d, decode error = %v", response.StatusCode, err)
+	}
+	return enrolled.Endpoints
+}
+
+func mintEnrollToken(t *testing.T, dataDir string) string {
+	t.Helper()
+	exitCode, stdout, stderr := runServer(t, "enroll-command", "--data-dir", dataDir, "--name", "vm")
+	_, afterFlag, hasToken := strings.Cut(stdout, "--token ")
+	if exitCode != 0 || !hasToken {
+		t.Fatalf("enroll-command: exit code = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
+	}
+	token, _, _ := strings.Cut(afterFlag, " ")
+	return token
+}
+
+func TestServeHandsOutpostsTheURLUnlessASeparateOutpostEndpointIsSet(t *testing.T) {
+	dataDir := withoutNetworkSettings(t)
+	t.Setenv("CUSTOMCODE_URL", "https://customcode.example.com")
+	t.Setenv("CUSTOMCODE_OUTPOST_URL", "")
+
+	sharingTheURL := startServer(t, "--data-dir", dataDir, "--port", "0")
+	if endpoints := enrollAt(t, sharingTheURL, mintEnrollToken(t, dataDir)); !slices.Equal(endpoints, []string{"https://customcode.example.com"}) {
+		t.Fatalf("endpoints = %v; want the URL setting alone", endpoints)
+	}
+	sharingTheURL.stop()
+	<-sharingTheURL.exitCode
+
+	t.Setenv("CUSTOMCODE_OUTPOST_URL", "https://outposts.example:8443/")
+	separate := startServer(t, "--data-dir", dataDir, "--port", "0")
+	if endpoints := enrollAt(t, separate, mintEnrollToken(t, dataDir)); !slices.Equal(endpoints, []string{"https://outposts.example:8443"}) {
+		t.Fatalf("endpoints = %v; want the separate Outpost endpoint alone", endpoints)
+	}
+	if separate.url != "https://customcode.example.com" {
+		t.Fatalf("URL = %q; want it untouched by the Outpost endpoint", separate.url)
+	}
+}
+
+func TestServeRefusesAnUnusableOutpostEndpoint(t *testing.T) {
+	dataDir := withoutNetworkSettings(t)
+	var stdout, stderr bytes.Buffer
+
+	exitCode := servercli.Serve(context.Background(), []string{"--data-dir", dataDir, "--port", "0", "--outpost-url", "outposts.example"}, &stdout, &stderr)
+
+	want := "customcode serve: separate Outpost endpoint: URL \"outposts.example\": want http:// or https:// followed by a host and nothing after it\n"
+	if exitCode != 2 || stderr.String() != want {
+		t.Fatalf("exit code = %d, stderr = %q; want 2 and %q", exitCode, stderr.String(), want)
 	}
 }
