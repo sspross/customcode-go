@@ -37,7 +37,12 @@ type statuslineRun struct {
 
 func runStatusline(stdin io.Reader, args ...string) statuslineRun {
 	var stdout, stderr bytes.Buffer
-	command := outpostcli.StatuslineCommand(stdin, func() (string, error) { return "/home/dev", nil })
+	command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{
+		Stdin:         stdin,
+		HomeDirectory: func() (string, error) { return "/home/dev", nil },
+		Getenv:        func(string) string { return "" },
+		StartSender:   func(string, []byte) error { return nil },
+	})
 	exitCode := command.Run(args, &stdout, &stderr)
 	return statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}
 }
@@ -56,7 +61,7 @@ func (failingReader) Read([]byte) (int, error) {
 }
 
 func TestTheStatuslineCommandCarriesTheNameTheSeededSettingsRun(t *testing.T) {
-	command := outpostcli.StatuslineCommand(strings.NewReader(""), func() (string, error) { return "/home/dev", nil })
+	command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{})
 	if command.Name != "statusline" {
 		t.Errorf("Name = %q, want %q", command.Name, "statusline")
 	}
@@ -152,8 +157,11 @@ func (endlessReader) Read(buffer []byte) (int, error) {
 
 func TestStatuslinePrintsALineWhenTheHomeDirectoryIsUnknown(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	command := outpostcli.StatuslineCommand(strings.NewReader(`{"cwd": "/home/dev"}`), func() (string, error) {
-		return "", errors.New("$HOME is not defined")
+	command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{
+		Stdin:         strings.NewReader(`{"cwd": "/home/dev"}`),
+		HomeDirectory: func() (string, error) { return "", errors.New("$HOME is not defined") },
+		Getenv:        func(string) string { return "" },
+		StartSender:   func(string, []byte) error { return nil },
 	})
 	exitCode := command.Run([]string{"--harness", "claude"}, &stdout, &stderr)
 	expectLine(t, statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}, "0% · dev\n")
