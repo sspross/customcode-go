@@ -193,6 +193,13 @@ func (applier *Applier) applyOnce(ctx context.Context, h harness.Harness, url st
 			return "", fmt.Errorf("link %s to the Config Dir: %w", h.ConfigDirLinkTilde, err)
 		}
 	}
+	if h.SettingsMergeTargetTilde != "" {
+		carriedSettings := filepath.Join(configDir, filepath.FromSlash(h.SettingsPath))
+		realSettings := outpostpath.FromTilde(applier.homeDirectory, h.SettingsMergeTargetTilde)
+		if err := mergeSettings(carriedSettings, realSettings); err != nil {
+			return "", fmt.Errorf("merge the settings into %s: %w", h.SettingsMergeTargetTilde, err)
+		}
+	}
 	if err := writeHash(configDir, carried.hash); err != nil {
 		return "", err
 	}
