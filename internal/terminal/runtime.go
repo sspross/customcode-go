@@ -84,10 +84,7 @@ func (runtime *Runtime) spawn(pty RemotePTY, dir string, env map[string]string) 
 	runtime.buffer = newRingBuffer(runtime.scrollbackBytes)
 	runtime.pty = pty
 	runtime.readingPaused = false
-	if runtime.unreachable {
-		runtime.unreachable = false
-		runtime.broadcast(bare(reachableType))
-	}
+	runtime.becomeReachable()
 	request := SpawnRequest{Dir: dir, Env: env, Cols: DefaultCols, Rows: DefaultRows, ScrollbackBytes: runtime.scrollbackBytes}
 	if runtime.lastCols > 0 && runtime.lastRows > 0 {
 		request.Cols, request.Rows = runtime.lastCols, runtime.lastRows
@@ -144,6 +141,54 @@ func (runtime *Runtime) MarkUnreachable() {
 	}
 	runtime.unreachable = true
 	runtime.broadcast(bare(unreachableType))
+}
+
+func (runtime *Runtime) MarkReachable() {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	runtime.becomeReachable()
+}
+
+func (runtime *Runtime) becomeReachable() {
+	if !runtime.unreachable {
+		return
+	}
+	runtime.unreachable = false
+	runtime.broadcast(bare(reachableType))
+}
+
+func (runtime *Runtime) MarkAlive(pty RemotePTY) {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	if runtime.closed {
+		return
+	}
+	runtime.started = true
+	runtime.spawning = false
+	runtime.ended = false
+	runtime.exitCode = nil
+	runtime.spawnError = nil
+	runtime.pty = pty
+	runtime.readingPaused = false
+	runtime.becomeReachable()
+}
+
+func (runtime *Runtime) Started() bool {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	return runtime.started
+}
+
+func (runtime *Runtime) Live() bool {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	return runtime.isLive()
+}
+
+func (runtime *Runtime) Watched() bool {
+	runtime.lock.Lock()
+	defer runtime.lock.Unlock()
+	return len(runtime.viewers) > 0
 }
 
 func (runtime *Runtime) Attach(send Send) *Viewer {

@@ -102,19 +102,6 @@ func TestAFailedSpawnShowsTheRealErrorAndStaysRespawnable(t *testing.T) {
 	viewer.expectOutput("$ ")
 }
 
-func TestAViewerOfATerminalWhoseMachineIsOfflineSeesUnreachableAndTheNextViewerStartsIt(t *testing.T) {
-	stack := newStack(t)
-	place := stack.workplace()
-
-	waiting := stack.view(place.terminalID)
-
-	waiting.expectControl(unreachable)
-	outpost := stack.connect(place.machine)
-	stack.view(place.terminalID)
-	expectSpawn(t, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
-	waiting.expectControl(reachable)
-}
-
 func TestOutputAndExitsOfAnotherMachineNeverReachATerminal(t *testing.T) {
 	stack := newStack(t)
 	place := stack.workplace()

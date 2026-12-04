@@ -16,12 +16,14 @@ func init() {
 			store:     dependencies.Store,
 			hub:       dependencies.Hub,
 			terminals: dependencies.Terminals,
-			bound:     newBindings(),
+			bound:     bindingsOf(dependencies.Hub),
 		}
 		routes.Handle("GET /ws/terminal/{"+terminalIDSegment+"}/{$}",
 			account.RequireSession(dependencies.Store, http.HandlerFunc(terminals.serveViewer)))
 		outposthub.Handle(dependencies.Hub, terminals.finishSpawn)
 		outposthub.Handle(dependencies.Hub, terminals.endOnExit)
 		dependencies.Hub.HandleFrames(terminals.feedOutput)
+		dependencies.Hub.OnConnect(terminals.reattach)
+		dependencies.Hub.OnDisconnect(terminals.markUnreachable)
 	})
 }

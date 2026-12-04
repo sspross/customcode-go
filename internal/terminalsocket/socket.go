@@ -113,6 +113,9 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 	case connected:
 		s.request(runtime.Start, terminalID, target)
 	default:
+		if target.machineID.Valid {
+			s.bound.bindUnlessBound(terminalID, int(target.machineID.Int64))
+		}
 		runtime.MarkUnreachable()
 	}
 	viewer := runtime.Attach(func(frame terminal.Frame) error {
