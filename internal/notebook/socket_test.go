@@ -3,6 +3,7 @@ package notebook_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,9 +17,10 @@ import (
 )
 
 const (
-	socketPath         = "/ws/notebook/"
-	quietMilliseconds  = 300
-	dialTimeoutSeconds = 10
+	socketPath           = "/ws/notebook/"
+	unauthenticatedClose = 4401
+	quietMilliseconds    = 300
+	dialTimeoutSeconds   = 10
 )
 
 type dialed struct {
@@ -100,7 +102,7 @@ func TestWhatTheBrowserSendsIsIgnoredAndTheSocketStaysOpen(t *testing.T) {
 	}
 }
 
-func TestASocketIsRefusedWithoutASessionOrFromAForeignOrigin(t *testing.T) {
+func TestASocketFromAForeignOriginIsRefusedBeforeTheUpgrade(t *testing.T) {
 	server := apitest.NewServer(t)
 	cookies := server.LogIn(t)
 	cases := []struct {
@@ -109,8 +111,6 @@ func TestASocketIsRefusedWithoutASessionOrFromAForeignOrigin(t *testing.T) {
 		cookies    []*http.Cookie
 		wantStatus int
 	}{
-		{"no session", apitest.ServerURL, nil, 401},
-		{"an unknown session", apitest.ServerURL, []*http.Cookie{{Name: "sessionid", Value: "unknown"}}, 401},
 		{"a foreign origin", "https://foreign.example", cookies, 403},
 		{"no origin", "", cookies, 403},
 	}
@@ -122,4 +122,121 @@ func TestASocketIsRefusedWithoutASessionOrFromAForeignOrigin(t *testing.T) {
 				testCase.name, socket.status, socket.err, testCase.wantStatus)
 		}
 	}
+}
+
+func TestASocketWithoutASessionIsClosedWith4401(t *testing.T) {
+	server := apitest.NewServer(t)
+	cases := []struct {
+		name    string
+		cookies []*http.Cookie
+	}{
+		{"no session", nil},
+		{"an unknown session", []*http.Cookie{{Name: "sessionid", Value: "unknown"}}},
+	}
+	for _, testCase := range cases {
+		socket := dial(t, server, apitest.ServerURL, testCase.cookies)
+		if socket.err != nil {
+			t.Fatalf("%s: dial: status = %d, err = %v; want the close code to reach the browser", testCase.name, socket.status, socket.err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), dialTimeoutSeconds*time.Second)
+		_, received, err := socket.connection.Read(ctx)
+		cancel()
+
+		if got := websocket.CloseStatus(err); got != unauthenticatedClose {
+			t.Errorf("%s: read = %q, err = %v; want close code %d", testCase.name, received, err, unauthenticatedClose)
+		}
+	}
+}
+
+func (n notebook) listening() *websocket.Conn {
+	n.t.Helper()
+	socket := dial(n.t, n.server, apitest.ServerURL, n.cookies)
+	if socket.err != nil {
+		n.t.Fatalf("dial: status = %d, err = %v", socket.status, socket.err)
+	}
+	return socket.connection
+}
+
+func nextFrame(t *testing.T, socket *websocket.Conn) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), dialTimeoutSeconds*time.Second)
+	defer cancel()
+	kind, frame, err := socket.Read(ctx)
+	if err != nil || kind != websocket.MessageText {
+		t.Fatalf("read: kind = %v, err = %v; want a text frame", kind, err)
+	}
+	return string(frame)
+}
+
+func assertNoFrame(t *testing.T, socket *websocket.Conn) {
+	t.Helper()
+	quiet, cancel := context.WithTimeout(context.Background(), quietMilliseconds*time.Millisecond)
+	defer cancel()
+	_, received, err := socket.Read(quiet)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("read = %q, err = %v; want no frame", received, err)
+	}
+}
+
+func TestAWriteOverATerminalTokenReachesEveryOpenSocketAsOneFrameNamingItsProject(t *testing.T) {
+	n := newNotebook(t)
+	n.projectWithTerminal("first")
+	projectID, token := n.projectWithTerminal("second")
+	if projectID != 2 {
+		t.Fatalf("project id = %d, want 2", projectID)
+	}
+	sockets := []*websocket.Conn{n.listening(), n.listening()}
+
+	n.created(n.terminal(token), `{"type":"todo","title":"from the agent"}`)
+
+	for index, socket := range sockets {
+		if got := nextFrame(t, socket); got != `{"project_id":2}` {
+			t.Errorf("socket %d: frame = %s, want %s", index, got, `{"project_id":2}`)
+		}
+	}
+	assertNoFrame(t, sockets[0])
+}
+
+func TestEveryCommittedChangeIsOneFrameNamingTheScopeOfTheItem(t *testing.T) {
+	n := newNotebook(t)
+	n.projectWithTerminal("first")
+	socket := n.listening()
+	const inGlobal, inProject = `{"project_id":null}`, `{"project_id":1}`
+	expectFrame := func(step, want string) {
+		t.Helper()
+		if got := nextFrame(t, socket); got != want {
+			t.Fatalf("%s: frame = %s, want %s", step, got, want)
+		}
+	}
+
+	global := n.created(n.browser, `{"type":"todo","title":"global todo"}`)
+	expectFrame("create in the global Notebook", inGlobal)
+	first := n.created(n.browser, `{"type":"todo","title":"one","project_id":1}`)
+	expectFrame("create in a Project", inProject)
+	second := n.created(n.browser, `{"type":"todo","title":"two","project_id":1}`)
+	expectFrame("second create in a Project", inProject)
+
+	n.must(200, n.browser("POST", reorderPath, fmt.Sprintf(`{"todo_ids":[%d,%d],"project_id":1}`, first.ID, second.ID)))
+	expectFrame("reorder", inProject)
+	n.must(200, n.browser("PUT", fmt.Sprintf("/api/notebook/%d", first.ID), `{"type":"prompt","title":"one","body":"text"}`))
+	expectFrame("update", inProject)
+	n.must(200, n.browser("POST", fmt.Sprintf("/api/notebook/%d/toggle-done", global.ID), ""))
+	expectFrame("toggle", inGlobal)
+	n.must(204, n.browser("DELETE", fmt.Sprintf("/api/notebook/%d", second.ID), ""))
+	expectFrame("delete", inProject)
+	assertNoFrame(t, socket)
+}
+
+func TestARefusedWriteAndAReadSendNoFrame(t *testing.T) {
+	n := newNotebook(t)
+	n.projectWithTerminal("first")
+	socket := n.listening()
+
+	n.must(422, n.browser("POST", notebookPath, `{"type":"note","title":"cut"}`))
+	n.must(404, n.browser("DELETE", "/api/notebook/99", ""))
+	n.must(404, n.browser("POST", "/api/notebook/99/toggle-done", ""))
+	n.must(409, n.browser("POST", reorderPath, `{"todo_ids":[99],"project_id":1}`))
+	n.must(200, n.browser("GET", notebookPath, ""))
+
+	assertNoFrame(t, socket)
 }

@@ -13,7 +13,6 @@ import {
   useUpdateNotebookItem,
 } from "@/queries/use-notebook";
 import { PromptIcon } from "@/workspace/icons";
-import { MarkdownPreview } from "@/workspace/markdown";
 import {
   arrangeOver,
   sameTodoOrder,
@@ -140,9 +139,9 @@ export function NotebookScopeView({
       </div>
 
       {prompts.length > 0 && (
-        <ul className="flex flex-col gap-1.5" data-testid="notebook-notes">
+        <ul className="flex flex-col gap-1.5" data-testid="notebook-prompts">
           {prompts.map((item) => (
-            <NoteCard
+            <PromptCard
               key={item.id}
               item={item}
               onInsertPrompt={onInsertPrompt}
@@ -354,7 +353,7 @@ function TodoRow({
   );
 }
 
-function NoteCard({
+function PromptCard({
   item,
   onInsertPrompt,
   onCopy,
@@ -369,7 +368,6 @@ function NoteCard({
 }) {
   const canInsert = insertsOnCardClick(item.type, item.body, onInsertPrompt != null);
   const insert = canInsert ? () => onInsertPrompt?.(item.body) : undefined;
-  const isPrompt = item.type === "prompt";
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the `»` button (a real button) is the keyboard path to the same insert; the card click is a pointer convenience, and interactive descendants are skipped via the closest() guard below.
     <li
@@ -377,7 +375,7 @@ function NoteCard({
         "group/item flex flex-col gap-1 rounded-lg border border-edge bg-surface px-2.5 py-2",
         insert && "cursor-pointer hover:border-edge-hover",
       )}
-      data-testid="notebook-note"
+      data-testid="notebook-prompt"
       title={
         insert ? "Insert this prompt into the focused Terminal (no Enter)" : undefined
       }
@@ -391,21 +389,17 @@ function NoteCard({
           : undefined
       }
     >
-      <div className={cn("flex gap-1.5", isPrompt ? "items-start" : "items-center")}>
+      <div className="flex items-start gap-1.5">
         <span
           className={cn(
-            "flex-none text-[9px] uppercase tracking-[.08em]",
+            "mt-[3px] flex-none text-[9px] uppercase tracking-[.08em]",
             typeTone(item.type),
-            isPrompt && "mt-[3px]",
           )}
         >
           {typeLabel(item.type)}
         </span>
         <span
-          className={cn(
-            "min-w-0 flex-1 text-[12px] text-bright",
-            isPrompt ? "break-words" : "truncate",
-          )}
+          className="min-w-0 flex-1 break-words text-[12px] text-bright"
           title={item.title}
         >
           {item.title}
@@ -422,17 +416,14 @@ function NoteCard({
         )}
         <ItemActions onCopy={onCopy} onEdit={onEdit} onDelete={onDelete} />
       </div>
-      {item.body.length > 0 &&
-        (isPrompt ? (
-          <p
-            className="line-clamp-2 break-words text-[11px] leading-snug text-dim"
-            data-testid="notebook-prompt-snippet"
-          >
-            {item.body}
-          </p>
-        ) : (
-          <MarkdownPreview text={item.body} />
-        ))}
+      {item.body.length > 0 && (
+        <p
+          className="line-clamp-2 break-words text-[11px] leading-snug text-dim"
+          data-testid="notebook-prompt-snippet"
+        >
+          {item.body}
+        </p>
+      )}
     </li>
   );
 }
