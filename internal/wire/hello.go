@@ -6,6 +6,10 @@ type Hello struct {
 	Credential string         `json:"credential"`
 	Hostname   string         `json:"hostname"`
 	Terminals  HelloTerminals `json:"terminals"`
+	Version    string         `json:"version,omitempty"`
+	OS         string         `json:"os,omitempty"`
+	Arch       string         `json:"arch,omitempty"`
+	SHA256     string         `json:"sha256,omitempty"`
 }
 
 type HelloTerminals []HelloTerminal
