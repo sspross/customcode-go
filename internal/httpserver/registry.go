@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/sspross/customcode-go/internal/configstore"
+	"github.com/sspross/customcode-go/internal/outbound"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/settingsguard"
 	"github.com/sspross/customcode-go/internal/store"
@@ -16,6 +17,16 @@ type Dependencies struct {
 	Web    *web.Bundle
 	Hub    *outposthub.Hub
 	Config *configstore.Store
+
+	Outbound *http.Client
+}
+
+func NewOutboundClient() (*http.Client, error) {
+	gate, err := outbound.NewGate(outbound.Server)
+	if err != nil {
+		return nil, err
+	}
+	return gate.HTTPClient(), nil
 }
 
 func NewConfigStore(opened *store.Store) *configstore.Store {
@@ -60,6 +71,13 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 	}
 	if dependencies.Config == nil && dependencies.Store != nil {
 		dependencies.Config = NewConfigStore(dependencies.Store)
+	}
+	if dependencies.Outbound == nil {
+		gated, err := NewOutboundClient()
+		if err != nil {
+			return nil, err
+		}
+		dependencies.Outbound = gated
 	}
 	routes := &Routes{mux: http.NewServeMux(), origins: originPolicy{configuredOrigin: canonical}}
 	for _, routeSet := range routeSets {
