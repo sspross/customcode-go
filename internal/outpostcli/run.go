@@ -20,23 +20,36 @@ import (
 	"github.com/sspross/customcode-go/internal/outpostservice"
 	"github.com/sspross/customcode-go/internal/outposttunnel"
 	"github.com/sspross/customcode-go/internal/repostatus"
+	"github.com/sspross/customcode-go/internal/setting"
 )
 
-const (
-	logLevelEnvVar  = "CUSTOMCODE_OUTPOST_LOG_LEVEL"
-	failureExitCode = 1
+const failureExitCode = 1
+
+var (
+	configPathSetting = setting.Setting{
+		EnvVar:  outpost.ConfigPathEnvVar,
+		Default: outpost.DefaultConfigPathTilde,
+		Help: "file holding the server's endpoints and this Machine's credential; " +
+			"install always writes the default path, so a service started from another path is set up by hand",
+	}
+	logLevelSetting = setting.Setting{
+		EnvVar:  "CUSTOMCODE_OUTPOST_LOG_LEVEL",
+		Default: "info",
+		Help:    "lowest level the Outpost logs: debug, info, warn or error",
+	}
 )
 
 func runCommand() cli.Command {
 	return cli.Command{
-		Name:    "run",
-		Summary: "connect to the server and serve this Machine until stopped",
-		Run:     run,
+		Name:     "run",
+		Summary:  "connect to the server and serve this Machine until stopped",
+		Settings: []setting.Setting{configPathSetting, logLevelSetting, upgradeWindowSetting},
+		Run:      run,
 	}
 }
 
 func run(_ []string, _, stderr io.Writer) int {
-	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelEnvVar))}))
+	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelSetting.EnvVar))}))
 	client, terminals, err := newClient(logger)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)

@@ -22,7 +22,7 @@ func startDetachedSender(harnessKey string, report []byte) error {
 	defer func() { _ = reportWriter.Close() }()
 
 	sender := exec.CommandContext(context.Background(), executable,
-		outpostpath.ReporterSubcommand, "--"+outpostpath.ReporterHarnessFlag, harnessKey, "--"+statuslineSendFlag)
+		outpostpath.ReporterSubcommand, "--"+outpostpath.ReporterHarnessFlag, harnessKey, detachedSendSetting.Label())
 	sender.Stdin = reportReader
 	sender.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	err = sender.Start()

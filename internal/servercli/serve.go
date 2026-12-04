@@ -3,7 +3,6 @@ package servercli
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -16,10 +15,12 @@ import (
 	"github.com/sspross/customcode-go/internal/agentconfig"
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
 const (
+	programName              = "customcode"
 	serveCommandName         = "serve"
 	failureExitCode          = 1
 	usageExitCode            = 2
@@ -31,7 +32,11 @@ func serveCommand() cli.Command {
 	return cli.Command{
 		Name:    serveCommandName,
 		Summary: "run the server",
-		Run:     runServe,
+		Settings: []setting.Setting{
+			dataDirSetting, listenSetting, portSetting, urlSetting, outpostURLSetting,
+			tlsCertificateSetting, tlsKeySetting, dropDirSetting,
+		},
+		Run: runServe,
 	}
 }
 
@@ -42,16 +47,14 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 }
 
 func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("customcode "+serveCommandName, flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	dataDir := addDataDirFlag(flags)
-	network := addNetworkFlags(flags)
-	certificateFiles := addTLSFlags(flags)
-	dropDirectory := addDropDirFlag(flags)
+	flags := serveCommand().Flags(programName, stderr)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}
-	if *dataDir == "" {
+	dataDir := flags.String(dataDirSetting)
+	network := networkSettingsOf(flags)
+	certificateFiles := tlsSettingsOf(flags)
+	if dataDir == "" {
 		return serveFailed(stderr, errNoDataDir, usageExitCode)
 	}
 	bindAddress, err := network.bindAddress()
@@ -70,7 +73,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 	startContext := context.WithoutCancel(ctx)
-	opened, err := store.Open(startContext, *dataDir)
+	opened, err := store.Open(startContext, dataDir)
 	if err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
@@ -79,7 +82,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
-	_, _ = fmt.Fprintf(stdout, "database ready in %s at schema version %s\n", *dataDir, schemaVersion)
+	_, _ = fmt.Fprintf(stdout, "database ready in %s at schema version %s\n", dataDir, schemaVersion)
 	config := httpserver.NewConfigStore(opened)
 	if err := agentconfig.WriteToStore(startContext, config); err != nil {
 		return serveFailed(stderr, err, failureExitCode)
@@ -94,12 +97,12 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if !isTCP {
 		return serveFailed(stderr, fmt.Errorf("listener address %s is not TCP", listener.Addr()), failureExitCode)
 	}
-	url, err := resolveURL(startContext, opened, *network.url, boundAddress.Port)
+	url, err := resolveURL(startContext, opened, flags.String(urlSetting), boundAddress.Port)
 	if err != nil {
 		return serveFailed(stderr, err, usageExitCode)
 	}
 	handler, err := httpserver.NewHandler(httpserver.Dependencies{
-		Store: opened, URL: url, OutpostURL: outpostURL, Config: config, DataDirectory: *dataDir, DropDirectory: *dropDirectory,
+		Store: opened, URL: url, OutpostURL: outpostURL, Config: config, DataDirectory: dataDir, DropDirectory: flags.String(dropDirSetting),
 	})
 	if err != nil {
 		return serveFailed(stderr, err, failureExitCode)

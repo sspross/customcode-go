@@ -3,7 +3,6 @@ package outpostcli
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,10 +13,28 @@ import (
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/harness"
 	"github.com/sspross/customcode-go/internal/outpostpath"
+	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/statusline"
 )
 
-const statuslineSendFlag = "send"
+var (
+	reporterHarnessSetting = setting.Setting{
+		Flag:     outpostpath.ReporterHarnessFlag,
+		Required: true,
+		Help:     "key of the Harness whose status line is printed: " + strings.Join(reportingHarnessKeys(), " or "),
+	}
+	detachedSendSetting = setting.Setting{Flag: "send", Switch: true, Internal: true}
+	reportServerSetting = setting.Setting{
+		EnvVar: statusline.ServerURLVariable,
+		Help: "URL of the server the report is sent to; customcode sets it in every Terminal, " +
+			"and without it nothing is sent",
+	}
+	reportTokenSetting = setting.Setting{
+		EnvVar: statusline.TerminalTokenVariable,
+		Help: "token that names the Terminal the report belongs to; customcode sets it in every Terminal, " +
+			"and without it nothing is sent",
+	}
+)
 
 type StatuslineProcess struct {
 	Stdin                    io.Reader
@@ -49,43 +66,51 @@ type statuslineCall struct {
 }
 
 func StatuslineCommand(process StatuslineProcess) cli.Command {
-	return cli.Command{
+	command := cli.Command{
 		Name:    outpostpath.ReporterSubcommand,
 		Summary: "print a Harness's status line from the payload on stdin; a Harness runs this, not a person",
-		Run: func(args []string, stdout, stderr io.Writer) int {
-			call, valid := statuslineCallOf(args)
-			if !valid {
-				_, _ = fmt.Fprintln(stderr, statuslineUsage())
-				return usageExitCode
-			}
-			destination, hasDestination := statusline.DestinationOf(process.Getenv)
-			if call.sends {
-				if report, err := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxReportBytes)); err == nil && hasDestination {
-					_ = destination.Send(context.Background(), report)
-				}
-				return 0
-			}
-			home, _ := process.HomeDirectory()
-			claudeUsage := process.claudeUsageOn(home)
-			if call.refreshesUsage {
-				if client, err := process.usageClientOf(call.harnessKey); err == nil {
-					_ = claudeUsage.Refresh(context.Background(), client)
-				}
-				return 0
-			}
-			payload, _ := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxPayloadBytes))
-			report := process.reportOf(call.harnessKey, payload, claudeUsage)
-			reporting := hasDestination && report != nil && len(report) <= statusline.MaxReportBytes
-			if reporting {
-				_ = process.StartSender(call.harnessKey, report)
-			}
-			if hasDestination && call.harnessKey == harness.ClaudeCode.Key && process.StartClaudeUsageRefresh != nil && claudeUsage.ClaimRefresh() {
-				_ = process.StartClaudeUsageRefresh()
-			}
-			_, _ = fmt.Fprintln(stdout, statusline.Line(payload, home, reporting))
-			return 0
+		Settings: []setting.Setting{
+			reporterHarnessSetting, detachedSendSetting, usageRefreshSetting, reportServerSetting, reportTokenSetting,
 		},
 	}
+	command.Run = func(args []string, stdout, stderr io.Writer) int {
+		return process.printStatusline(command.Flags(programName, io.Discard), args, stdout, stderr)
+	}
+	return command
+}
+
+func (process StatuslineProcess) printStatusline(flags *setting.Flags, args []string, stdout, stderr io.Writer) int {
+	call, valid := statuslineCallOf(flags, args)
+	if !valid {
+		_, _ = fmt.Fprintln(stderr, statuslineUsage())
+		return usageExitCode
+	}
+	destination, hasDestination := statusline.DestinationOf(process.Getenv)
+	if call.sends {
+		if report, err := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxReportBytes)); err == nil && hasDestination {
+			_ = destination.Send(context.Background(), report)
+		}
+		return 0
+	}
+	home, _ := process.HomeDirectory()
+	claudeUsage := process.claudeUsageOn(home)
+	if call.refreshesUsage {
+		if client, err := process.usageClientOf(call.harnessKey); err == nil {
+			_ = claudeUsage.Refresh(context.Background(), client)
+		}
+		return 0
+	}
+	payload, _ := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxPayloadBytes))
+	report := process.reportOf(call.harnessKey, payload, claudeUsage)
+	reporting := hasDestination && report != nil && len(report) <= statusline.MaxReportBytes
+	if reporting {
+		_ = process.StartSender(call.harnessKey, report)
+	}
+	if hasDestination && call.harnessKey == harness.ClaudeCode.Key && process.StartClaudeUsageRefresh != nil && claudeUsage.ClaimRefresh() {
+		_ = process.StartClaudeUsageRefresh()
+	}
+	_, _ = fmt.Fprintln(stdout, statusline.Line(payload, home, reporting))
+	return 0
 }
 
 var errNoUsageToRefresh = errors.New("statusline: no usage to refresh")
@@ -120,25 +145,29 @@ func (process StatuslineProcess) reportOf(harnessKey string, payload []byte, cla
 	return nil
 }
 
-func statuslineCallOf(args []string) (statuslineCall, bool) {
-	flags := flag.NewFlagSet(outpostpath.ReporterSubcommand, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	harnessKey := flags.String(outpostpath.ReporterHarnessFlag, "", "")
-	sends := flags.Bool(statuslineSendFlag, false, "")
-	refreshesUsage := flags.Bool(statuslineRefreshUsageFlag, false, "")
+func statuslineCallOf(flags *setting.Flags, args []string) (statuslineCall, bool) {
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return statuslineCall{}, false
 	}
-	named, known := harness.ByKey(*harnessKey)
-	return statuslineCall{harnessKey: *harnessKey, sends: *sends, refreshesUsage: *refreshesUsage}, known && named.HasTelemetryReporter
+	harnessKey := flags.String(reporterHarnessSetting)
+	named, known := harness.ByKey(harnessKey)
+	return statuslineCall{
+		harnessKey:     harnessKey,
+		sends:          flags.Bool(detachedSendSetting),
+		refreshesUsage: flags.Bool(usageRefreshSetting),
+	}, known && named.HasTelemetryReporter
 }
 
-func statuslineUsage() string {
+func reportingHarnessKeys() []string {
 	var reportingKeys []string
 	for _, candidate := range harness.All() {
 		if candidate.HasTelemetryReporter {
 			reportingKeys = append(reportingKeys, candidate.Key)
 		}
 	}
-	return fmt.Sprintf("Usage: outpost %s --%s %s", outpostpath.ReporterSubcommand, outpostpath.ReporterHarnessFlag, strings.Join(reportingKeys, "|"))
+	return reportingKeys
+}
+
+func statuslineUsage() string {
+	return fmt.Sprintf("Usage: outpost %s --%s %s", outpostpath.ReporterSubcommand, outpostpath.ReporterHarnessFlag, strings.Join(reportingHarnessKeys(), "|"))
 }
