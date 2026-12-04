@@ -10,10 +10,12 @@ import (
 	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/harness"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/skillimport"
 )
 
 type handlers struct {
 	config *configstore.Store
+	skills *skillimport.Fetcher
 }
 
 func absentWhenEmpty(text string) *string {
@@ -80,15 +82,23 @@ func (h handlers) configDirOut(ctx context.Context) (api.ConfigDirOut, error) {
 	return out, nil
 }
 
+func (h handlers) rucksackOut(ctx context.Context) (api.RucksackOut, error) {
+	configDir, err := h.configDirOut(ctx)
+	if err != nil {
+		return api.RucksackOut{}, err
+	}
+	skillSources, err := h.skillSourcesOut(ctx)
+	if err != nil {
+		return api.RucksackOut{}, err
+	}
+	return api.RucksackOut{ConfigDir: configDir, Env: []api.EnvItemOut{}, SkillSources: skillSources}, nil
+}
+
 func (h handlers) list(writer http.ResponseWriter, request *http.Request) {
-	configDir, err := h.configDirOut(request.Context())
+	listed, err := h.rucksackOut(request.Context())
 	if err != nil {
 		httpserver.WriteInternalError(writer, request, err)
 		return
 	}
-	httpserver.WriteJSON(writer, http.StatusOK, api.RucksackOut{
-		ConfigDir:    configDir,
-		Env:          []api.EnvItemOut{},
-		SkillSources: []api.SkillSourceOut{},
-	})
+	httpserver.WriteJSON(writer, http.StatusOK, listed)
 }

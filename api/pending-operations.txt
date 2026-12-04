@@ -13,10 +13,6 @@ PUT /api/notebook/{item_id}
 DELETE /api/notebook/{item_id}
 POST /api/notebook/{item_id}/toggle-done
 POST /api/projects/{project_id}/repo-status/refresh
-GET /api/rucksack/skill-sources/offered
-POST /api/rucksack/skill-sources
-POST /api/rucksack/skill-sources/{source_id}/update
-DELETE /api/rucksack/skill-sources/{source_id}
 POST /api/rucksack/env
 PUT /api/env/{env_id}
 DELETE /api/env/{env_id}
