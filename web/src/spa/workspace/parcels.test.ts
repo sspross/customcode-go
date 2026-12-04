@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ParcelStatus } from "@/api/types";
 import {
-  isMarkdownFilename,
   parcelDownloadHref,
-  parcelPdfHref,
   parcelRows,
   parcelsWaitingLabel,
 } from "@/workspace/parcels";
@@ -120,75 +118,26 @@ describe("parcelRows", () => {
     expect(row.href).toBe("/api/parcels/abc123/download");
   });
 
-  it("names the pane whose Agent mailed it", () => {
-    const [row] = parcelRows(map(parcel({ terminal_id: 42 })), 1);
-    expect(row.terminalId).toBe(42);
-  });
-
-  it("offers a render on a Markdown Parcel, named for the file it came from", () => {
+  it("offers a Markdown Parcel as the same attachment download and nothing more", () => {
     const [row] = parcelRows(
       map(parcel({ id: "abc123", filename: "release-notes.md" })),
       1,
     );
-    expect(row.pdf).toEqual({
-      parcelId: "abc123",
-      href: "/api/parcels/abc123/pdf",
-      downloadName: "release-notes.pdf",
-    });
+    expect(Object.keys(row).sort()).toEqual([
+      "age",
+      "filename",
+      "href",
+      "id",
+      "size",
+      "terminalId",
+      "title",
+    ]);
+    expect(row.href).toBe("/api/parcels/abc123/download");
   });
 
-  it("offers no render on a Parcel that is not Markdown", () => {
-    const [row] = parcelRows(map(parcel({ filename: "build.log" })), 1);
-    expect(row.pdf).toBeNull();
-  });
-});
-
-describe("isMarkdownFilename", () => {
-  it("accepts the two extensions that mean Markdown", () => {
-    expect(isMarkdownFilename("notes.md")).toBe(true);
-    expect(isMarkdownFilename("notes.markdown")).toBe(true);
-  });
-
-  it("folds case, though the server already lowercased the name", () => {
-    expect(isMarkdownFilename("README.MD")).toBe(true);
-    expect(isMarkdownFilename("Readme.Markdown")).toBe(true);
-  });
-
-  it("reads only the final extension, so a wrapped Markdown file is not one", () => {
-    expect(isMarkdownFilename("notes.md.gz")).toBe(false);
-    expect(isMarkdownFilename("readme.md.txt")).toBe(false);
-  });
-
-  it("refuses the near misses rather than growing a long tail", () => {
-    expect(isMarkdownFilename("notes.txt")).toBe(false);
-    expect(isMarkdownFilename("diagram.png")).toBe(false);
-    expect(isMarkdownFilename("notes.mdx")).toBe(false);
-  });
-
-  it("refuses a name with no extension at all", () => {
-    expect(isMarkdownFilename("file")).toBe(false);
-    expect(isMarkdownFilename("")).toBe(false);
-  });
-
-  it("refuses a name that is only an extension — a dotfile has no stem", () => {
-    expect(isMarkdownFilename(".md")).toBe(false);
-    expect(isMarkdownFilename(".markdown")).toBe(false);
-  });
-
-  it("is not fooled by a name that merely contains the extension", () => {
-    expect(isMarkdownFilename("md")).toBe(false);
-    expect(isMarkdownFilename("a.mdown")).toBe(false);
-    expect(isMarkdownFilename("notes.md.")).toBe(false);
-  });
-});
-
-describe("parcelPdfHref", () => {
-  it("is a relative URL at the Parcel's own render endpoint", () => {
-    expect(parcelPdfHref("p1")).toBe("/api/parcels/p1/pdf");
-  });
-
-  it("escapes an id that would otherwise change the path", () => {
-    expect(parcelPdfHref("a/b?c")).toBe("/api/parcels/a%2Fb%3Fc/pdf");
+  it("names the pane whose Agent mailed it", () => {
+    const [row] = parcelRows(map(parcel({ terminal_id: 42 })), 1);
+    expect(row.terminalId).toBe(42);
   });
 });
 

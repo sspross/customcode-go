@@ -13,11 +13,15 @@ const (
 	homeDisplay     = "~"
 	rootDisplay     = "/"
 	unknownDisplay  = "."
+	reportingMark   = "\x1b[38;5;40m◧\x1b[0m"
 )
 
-func Line(payload []byte, homeDirectory string) string {
+func Line(payload []byte, homeDirectory string, reporting bool) string {
 	fields := object(payload)
 	var parts []string
+	if reporting {
+		parts = append(parts, reportingMark)
+	}
 	if model := modelName(fields); model != "" {
 		parts = append(parts, model)
 	}

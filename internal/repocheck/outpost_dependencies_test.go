@@ -42,12 +42,14 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/osupdatewarning",
 	modulePath + "/internal/editortunnel",
 	modulePath + "/internal/filedrop",
+	modulePath + "/internal/parcel",
 	modulePath + "/internal/rucksack",
 	modulePath + "/internal/configsync",
 	modulePath + "/internal/skillimport",
 	modulePath + "/internal/skillimport/skilltest",
 	modulePath + "/internal/envvars",
 	modulePath + "/internal/spawnenv",
+	modulePath + "/internal/skillcommands",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {

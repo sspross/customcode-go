@@ -65,12 +65,7 @@ import { WindowBar } from "@/workspace/meter";
 import { ModelBadge } from "@/workspace/model-badge";
 import { modelFamilyColor } from "@/workspace/model-family";
 import { PanelResizeHandle } from "@/workspace/panel-resize";
-import {
-  type ParcelPdfRequest,
-  type ParcelRow,
-  parcelRows,
-  parcelsWaitingLabel,
-} from "@/workspace/parcels";
+import { type ParcelRow, parcelRows, parcelsWaitingLabel } from "@/workspace/parcels";
 import {
   type ReportingAgent,
   telemetrySectionTitle,
@@ -90,8 +85,6 @@ interface InspectorProps {
   onRefreshRepo: () => void;
   parcels: Record<string, ParcelStatus> | undefined;
   onDismissParcel: (parcelId: string) => void;
-  onRenderParcelPdf: (request: ParcelPdfRequest) => void;
-  renderingParcelId: string | null;
   hasTerminals: boolean;
   telemetry: Telemetry | null;
   telemetryAgent: ReportingAgent | null;
@@ -119,8 +112,6 @@ export function Inspector({
   onRefreshRepo,
   parcels,
   onDismissParcel,
-  onRenderParcelPdf,
-  renderingParcelId,
   hasTerminals,
   telemetry,
   telemetryAgent,
@@ -361,12 +352,7 @@ export function Inspector({
             ) : undefined
           }
         >
-          <ParcelsBody
-            rows={parcelList}
-            onDismiss={onDismissParcel}
-            onRenderPdf={onRenderParcelPdf}
-            renderingParcelId={renderingParcelId}
-          />
+          <ParcelsBody rows={parcelList} onDismiss={onDismissParcel} />
         </CollapsibleSection>
 
         {hasTerminals && (
@@ -513,13 +499,9 @@ function ClaudeTelemetry({ telemetry }: { telemetry: Telemetry | null }) {
 function ParcelsBody({
   rows,
   onDismiss,
-  onRenderPdf,
-  renderingParcelId,
 }: {
   rows: readonly ParcelRow[];
   onDismiss: (parcelId: string) => void;
-  onRenderPdf: (request: ParcelPdfRequest) => void;
-  renderingParcelId: string | null;
 }) {
   if (rows.length === 0) {
     return (
@@ -531,13 +513,7 @@ function ParcelsBody({
   return (
     <>
       {rows.map((row) => (
-        <ParcelRowView
-          key={row.id}
-          row={row}
-          onDismiss={onDismiss}
-          onRenderPdf={onRenderPdf}
-          rendering={row.id === renderingParcelId}
-        />
+        <ParcelRowView key={row.id} row={row} onDismiss={onDismiss} />
       ))}
     </>
   );
@@ -546,15 +522,10 @@ function ParcelsBody({
 function ParcelRowView({
   row,
   onDismiss,
-  onRenderPdf,
-  rendering,
 }: {
   row: ParcelRow;
   onDismiss: (parcelId: string) => void;
-  onRenderPdf: (request: ParcelPdfRequest) => void;
-  rendering: boolean;
 }) {
-  const pdf = row.pdf;
   return (
     <div className="flex items-center gap-1.5" data-testid="parcel-row">
       <a
@@ -567,17 +538,6 @@ function ParcelRowView({
         <span className="flex-none tabular-nums text-faint">{row.size}</span>
         {row.age && <span className="flex-none text-faint">{row.age}</span>}
       </a>
-      {pdf && (
-        <IconButton
-          title={`Render ${row.filename} as a PDF`}
-          testId="parcel-pdf"
-          className="w-auto min-w-[30px] px-1"
-          disabled={rendering}
-          onClick={() => onRenderPdf(pdf)}
-        >
-          {rendering ? <MarkSpinner /> : "PDF"}
-        </IconButton>
-      )}
       <IconButton
         title={`Dismiss ${row.filename}`}
         testId="parcel-dismiss"

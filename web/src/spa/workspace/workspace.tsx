@@ -13,7 +13,7 @@ import {
 import { useEditMachine, useMachines } from "@/queries/use-machines";
 import { useMe } from "@/queries/use-me";
 import { useNotebookLivePush } from "@/queries/use-notebook";
-import { useDismissParcel, useRenderParcelPdf } from "@/queries/use-parcels";
+import { useDismissParcel } from "@/queries/use-parcels";
 import {
   useCreateTerminal,
   useDeleteTerminal,
@@ -323,12 +323,6 @@ export function Workspace() {
 
   const { mutate: dismissParcel } = useDismissParcel();
 
-  const {
-    mutate: renderParcelPdf,
-    isPending: renderingParcelPdf,
-    variables: renderingParcelPdfRequest,
-  } = useRenderParcelPdf();
-
   const [modal, setModal] = useState<ModalState>(null);
 
   const toggleSidebarDrawer = useCallback(
@@ -623,14 +617,6 @@ export function Workspace() {
               dismissParcel(parcelId, {
                 onError: (error) => showToast(error.message),
               })
-            }
-            onRenderParcelPdf={(request) =>
-              renderParcelPdf(request, {
-                onError: (error) => showToast(error.message),
-              })
-            }
-            renderingParcelId={
-              renderingParcelPdf ? (renderingParcelPdfRequest?.parcelId ?? null) : null
             }
             hasTerminals={terminals.length > 0}
             telemetry={focusedReport?.telemetry ?? null}

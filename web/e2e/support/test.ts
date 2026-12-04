@@ -14,12 +14,23 @@ type Fixtures = {
   startServer: StartServer;
   server: RunningServer;
   machine: Machine;
+  secondMachine: Machine;
   relay: Relay;
   requestsElsewhere: string[];
   uncaughtPageErrors: string[];
 };
 
 const LOCAL_SCHEMES = ["data:", "blob:", "about:"];
+
+async function useAMachineInItsOwnHome(
+  use: (machine: Machine) => Promise<void>,
+): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), "customcode-e2e-machine-"));
+  const machine = await prepareMachine(directory);
+  await use(machine);
+  await machine.stop();
+  await rm(directory, { recursive: true, force: true });
+}
 
 export const test = base.extend<Fixtures>({
   dataDirectory: async ({ browserName: _ }, use) => {
@@ -47,11 +58,11 @@ export const test = base.extend<Fixtures>({
   },
 
   machine: async ({ browserName: _ }, use) => {
-    const directory = await mkdtemp(join(tmpdir(), "customcode-e2e-machine-"));
-    const machine = await prepareMachine(directory);
-    await use(machine);
-    await machine.stop();
-    await rm(directory, { recursive: true, force: true });
+    await useAMachineInItsOwnHome(use);
+  },
+
+  secondMachine: async ({ browserName: _ }, use) => {
+    await useAMachineInItsOwnHome(use);
   },
 
   relay: async ({ browserName: _ }, use) => {

@@ -12,9 +12,14 @@ type remotePTY struct {
 	connection *outposthub.Connection
 	terminalID uint32
 	bound      *bindings
+
+	beforeTheOutpostHearsOfTheSpawn func()
 }
 
 func (pty remotePTY) Spawn(request terminal.SpawnRequest) {
+	if pty.beforeTheOutpostHearsOfTheSpawn != nil {
+		pty.beforeTheOutpostHearsOfTheSpawn()
+	}
 	pty.bound.bindSpawnedOn(pty.terminalID, pty.connection)
 	_ = pty.connection.Send(wire.Spawn{
 		TerminalID:      pty.terminalID,

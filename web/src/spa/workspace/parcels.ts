@@ -9,44 +9,11 @@ export interface ParcelRow {
   age: string;
   href: string;
   title: string;
-  pdf: ParcelPdfRequest | null;
   terminalId: number;
 }
 
 export function parcelDownloadHref(parcelId: string): string {
   return `/api/parcels/${encodeURIComponent(parcelId)}/download`;
-}
-
-export interface ParcelPdfRequest {
-  parcelId: string;
-  href: string;
-  downloadName: string;
-}
-
-export function parcelPdfHref(parcelId: string): string {
-  return `/api/parcels/${encodeURIComponent(parcelId)}/pdf`;
-}
-
-const MARKDOWN_EXTENSIONS = [".md", ".markdown"];
-
-export function isMarkdownFilename(filename: string): boolean {
-  const name = filename.toLowerCase();
-  return MARKDOWN_EXTENSIONS.some(
-    (extension) => name.length > extension.length && name.endsWith(extension),
-  );
-}
-
-function parcelPdfName(filename: string): string {
-  return `${filename.slice(0, filename.lastIndexOf("."))}.pdf`;
-}
-
-function parcelPdfRequest(parcel: ParcelStatus): ParcelPdfRequest | null {
-  if (!isMarkdownFilename(parcel.filename)) return null;
-  return {
-    parcelId: parcel.id,
-    href: parcelPdfHref(parcel.id),
-    downloadName: parcelPdfName(parcel.filename),
-  };
 }
 
 function stampMs(iso: string): number | null {
@@ -87,7 +54,6 @@ function parcelRow(parcel: ParcelStatus): ParcelRow {
     title: [parcel.filename, size, age, "click to download"]
       .filter((field) => field !== "")
       .join(" · "),
-    pdf: parcelPdfRequest(parcel),
     terminalId: parcel.terminal_id,
   };
 }

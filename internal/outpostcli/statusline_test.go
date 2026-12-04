@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/outpostcli"
+	"github.com/sspross/customcode-go/internal/statusline"
 )
 
 const (
@@ -35,11 +36,42 @@ type statuslineRun struct {
 	exitCode int
 }
 
-func runStatusline(stdin io.Reader, args ...string) statuslineRun {
+type startedSender struct {
+	harnessKey string
+	report     string
+}
+
+type statuslineMachine struct {
+	stdin         io.Reader
+	homeDirectory func() (string, error)
+	variables     map[string]string
+	senderFailure error
+	weeklyScoped  func() []statusline.ScopedWindow
+	started       []startedSender
+}
+
+func (machine *statuslineMachine) run(args ...string) statuslineRun {
+	if machine.homeDirectory == nil {
+		machine.homeDirectory = func() (string, error) { return "/home/dev", nil }
+	}
 	var stdout, stderr bytes.Buffer
-	command := outpostcli.StatuslineCommand(stdin, func() (string, error) { return "/home/dev", nil })
+	command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{
+		Stdin:         machine.stdin,
+		HomeDirectory: machine.homeDirectory,
+		Getenv:        func(name string) string { return machine.variables[name] },
+		StartSender: func(harnessKey string, report []byte) error {
+			machine.started = append(machine.started, startedSender{harnessKey: harnessKey, report: string(report)})
+			return machine.senderFailure
+		},
+		ClaudeWeeklyScopedLimits: machine.weeklyScoped,
+	})
 	exitCode := command.Run(args, &stdout, &stderr)
 	return statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}
+}
+
+func runStatusline(stdin io.Reader, args ...string) statuslineRun {
+	machine := &statuslineMachine{stdin: stdin}
+	return machine.run(args...)
 }
 
 func expectLine(t *testing.T, got statuslineRun, want string) {
@@ -56,7 +88,7 @@ func (failingReader) Read([]byte) (int, error) {
 }
 
 func TestTheStatuslineCommandCarriesTheNameTheSeededSettingsRun(t *testing.T) {
-	command := outpostcli.StatuslineCommand(strings.NewReader(""), func() (string, error) { return "/home/dev", nil })
+	command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{})
 	if command.Name != "statusline" {
 		t.Errorf("Name = %q, want %q", command.Name, "statusline")
 	}
@@ -151,12 +183,11 @@ func (endlessReader) Read(buffer []byte) (int, error) {
 }
 
 func TestStatuslinePrintsALineWhenTheHomeDirectoryIsUnknown(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	command := outpostcli.StatuslineCommand(strings.NewReader(`{"cwd": "/home/dev"}`), func() (string, error) {
-		return "", errors.New("$HOME is not defined")
-	})
-	exitCode := command.Run([]string{"--harness", "claude"}, &stdout, &stderr)
-	expectLine(t, statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}, "0% · dev\n")
+	machine := &statuslineMachine{
+		stdin:         strings.NewReader(`{"cwd": "/home/dev"}`),
+		homeDirectory: func() (string, error) { return "", errors.New("$HOME is not defined") },
+	}
+	expectLine(t, machine.run("--harness", "claude"), "0% · dev\n")
 }
 
 func TestStatuslineRefusesACallThatNamesNoReportingHarness(t *testing.T) {
