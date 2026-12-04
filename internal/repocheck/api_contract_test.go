@@ -3,6 +3,7 @@ package repocheck_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,5 +50,29 @@ func TestGeneratedGoTypesAreWhatTheDocumentGenerates(t *testing.T) {
 
 	if string(repositoryFile(t, generatedGoTypesPath)) != string(want) {
 		t.Errorf("%s is not what %s generates: run make schema", generatedGoTypesPath, openAPIDocumentPath)
+	}
+}
+
+func TestTheDocumentOffersAParcelAsADownloadOnly(t *testing.T) {
+	operations, err := openapi.Operations(repositoryFile(t, openAPIDocumentPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var ofParcels []string
+	for _, operation := range operations {
+		if strings.Contains(operation, "/api/parcels") {
+			ofParcels = append(ofParcels, operation)
+		}
+	}
+
+	want := []string{"DELETE /api/parcels/{parcel_id}", "GET /api/parcels/{parcel_id}/download", "POST /api/parcels"}
+	slices.Sort(ofParcels)
+	if !slices.Equal(ofParcels, want) {
+		t.Errorf("%s has the Parcel operations %q; want %q, with no rendered, printed or previewed form",
+			openAPIDocumentPath, ofParcels, want)
+	}
+	if document := strings.ToLower(string(repositoryFile(t, openAPIDocumentPath))); strings.Contains(document, "pdf") {
+		t.Errorf("%s mentions a PDF; the server renders none", openAPIDocumentPath)
 	}
 }
