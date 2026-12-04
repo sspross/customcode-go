@@ -45,6 +45,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	dataDir := addDataDirFlag(flags)
 	network := addNetworkFlags(flags)
+	certificateFiles := addTLSFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}
@@ -54,6 +55,13 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	bindAddress, err := network.bindAddress()
 	if err != nil {
 		return serveFailed(stderr, err, usageExitCode)
+	}
+	if err := certificateFiles.complete(); err != nil {
+		return serveFailed(stderr, err, usageExitCode)
+	}
+	wrapListener, err := certificateFiles.listenerWrap(stderr)
+	if err != nil {
+		return serveFailed(stderr, err, failureExitCode)
 	}
 	startContext := context.WithoutCancel(ctx)
 	opened, err := store.Open(startContext, *dataDir)
@@ -88,7 +96,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err := printSetupLinkWhileNoAccountExists(startContext, opened, url, stdout); err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
-	if err := serveUntilDone(ctx, listener, handler); err != nil {
+	if err := serveUntilDone(ctx, wrapListener(listener), handler); err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 	return 0
