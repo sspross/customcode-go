@@ -17,3 +17,15 @@ func TestTheOutpostBinaryLivesInTheOutpostDirectoryOfTheHome(t *testing.T) {
 		t.Errorf("BinaryTilde = %q", outpostpath.BinaryTilde)
 	}
 }
+
+func TestTheReporterCommandRunsTheOutpostBinaryForOneHarness(t *testing.T) {
+	if got, want := outpostpath.ReporterCommand("claude"), "~/.customcode/outpost/outpost statusline --harness claude"; got != want {
+		t.Errorf("ReporterCommand(claude) = %q, want %q", got, want)
+	}
+	if got, want := outpostpath.ReporterCommand("antigravity"), "~/.customcode/outpost/outpost statusline --harness antigravity"; got != want {
+		t.Errorf("ReporterCommand(antigravity) = %q, want %q", got, want)
+	}
+	if outpostpath.ReporterSubcommand != "statusline" || outpostpath.ReporterHarnessFlag != "harness" {
+		t.Errorf("subcommand %q, flag %q", outpostpath.ReporterSubcommand, outpostpath.ReporterHarnessFlag)
+	}
+}
