@@ -96,6 +96,29 @@ fails on any other licence and on a module whose licence it cannot identify.
 licence name and the licence text, sorted by module path. The file is generated for a
 release and is not checked in. `NOTICES_FILE=<path>` writes it elsewhere.
 
+## Versions and the changelog
+
+One [SemVer](https://semver.org/spec/v2.0.0.html) number per release, shared by the
+server and the Outpost. The first release is `0.1.0`; `1.0.0` comes when the wire and
+database promises are meant to hold. Releases are stable ones. A pre-release
+(`0.2.0-rc.1`) is allowed and is never the latest release.
+
+Only the latest release is supported. A fix is a new release; nothing is backported.
+
+`CHANGELOG.md` is written by hand, in Keep a Changelog format. A change a user will
+notice adds its line under `## [Unreleased]` in the commit that makes the change.
+Before a release, read the section against these rules:
+
+- Upgrade notes come first, under `### Upgrade notes`: anything a user must do or know
+  before or after upgrading.
+- During `0.x`, every break is named there: a change to the wire that stops an older
+  Outpost from running Terminals against the new server, a setting or command that
+  was renamed or removed, a change to the data directory.
+- Every new outbound connection of the server or the Outpost is named, with its host
+  and the feature it belongs to. `git diff v<previous> -- docs/what-leaves-your-machines.md`
+  shows whether the list changed since the last release.
+- A fixed vulnerability is named under `### Security`, with its advisory.
+
 ## Cutting a release
 
 A release is a pushed tag `v<version>`. The tag starts `.github/workflows/release.yml`;
@@ -230,3 +253,90 @@ publication, such as an `-rc`, succeeds and has checksums, SBOM, notices and the
 image, but no attestation, and `gh attestation verify` finds nothing for it. The
 first release tagged after the repository is public is attested with no change to
 the workflow.
+
+## Security advisories
+
+Vulnerability reports arrive through GitHub private vulnerability reporting, as
+`SECURITY.md` tells reporters; they show up under the repository's Security tab, in
+"Advisories". Nothing about a report goes into an issue, a pull request or a commit
+message before the fix is released.
+
+1. Accept the report as a draft advisory, or close it with an answer.
+2. Fix it in the advisory's temporary private fork, so the fix is not public early.
+3. Add the line under `### Security` in `CHANGELOG.md`, merge the fix and cut a release.
+4. Publish the advisory once the release exists, with the fixing version filled in as
+   the patched version.
+
+This is best effort with no deadline. Only the latest release gets the fix.
+
+## Before the repository goes public
+
+The repository is written as public from its first commit, and its history is
+published unsquashed. This scan runs once, right before the visibility is changed,
+and again before any later import of history from elsewhere.
+
+Work in a fresh mirror clone, so every branch, tag and pull-request ref is covered:
+
+```
+git clone --mirror https://github.com/sspross/customcode-go.git scan.git
+cd scan.git
+```
+
+1. Scan the full history for secrets. CI runs gitleaks over the history on every
+   push; run the same version here over all refs:
+
+   ```
+   go run github.com/zricethezav/gitleaks/v8@<version in ci.yml> git --redact --no-banner --log-opts=--all .
+   ```
+
+2. List every author and committer identity. Each line must be the GitHub noreply
+   address:
+
+   ```
+   git log --all --format='%an <%ae>%n%cn <%ce>' | sort -u
+   ```
+
+3. Search file contents and commit messages, at every commit, for the three private
+   values: the owner's email address, the tailnet hostname and the OrbStack hostname.
+   `<pattern>` is an extended regular expression joining the email address, the
+   tailnet's name and the two patterns the repository test uses,
+   `tail[0-9a-f]+\.ts\.net` and `\.orb\.local`:
+
+   ```
+   git log --all -i -E -G'<pattern>' --format='%H %s'
+   git log --all -i -E --grep='<pattern>' --format='%H %s'
+   ```
+
+   Both must print nothing. Do not save the pattern in a file inside a checkout.
+
+4. Search the same pattern in issues and pull requests: titles, bodies, comments and
+   review comments.
+
+   ```
+   gh api --paginate 'repos/sspross/customcode-go/issues?state=all' --jq '.[] | .title, .body' | grep -i -E '<pattern>'
+   gh api --paginate repos/sspross/customcode-go/issues/comments --jq '.[].body' | grep -i -E '<pattern>'
+   gh api --paginate repos/sspross/customcode-go/pulls/comments --jq '.[].body' | grep -i -E '<pattern>'
+   ```
+
+   The first call covers pull requests too. An edited issue or comment keeps its
+   earlier text in its edit history, which these calls do not return: when a private
+   value was ever edited out, delete that revision in the edit history.
+
+On a finding in the history, do not rewrite it in place: GitHub keeps commits that no
+branch reaches, and pull-request refs keep pointing at them. Push the cleaned history
+to another fresh repository, run the scan there, and make that one public. Its issues
+and pull requests start empty.
+
+With a clean scan, change the visibility, then set what a public repository needs:
+
+- Enable private vulnerability reporting, which `SECURITY.md` and the issue chooser
+  link to, and confirm it:
+
+  ```
+  gh api -X PUT repos/sspross/customcode-go/private-vulnerability-reporting
+  gh api repos/sspross/customcode-go/private-vulnerability-reporting
+  ```
+
+- Keep Discussions off; issues are the only support channel.
+- Keep GitHub's push block for commits that expose an email address on, in the
+  account's email settings.

@@ -8,6 +8,13 @@ one version number.
 Each section starts with its upgrade notes, when it has any. A new outbound connection
 of the server or the Outpost is named in the section of the release that adds it.
 
+During `0.x` a release may break something an earlier one did: the wire between server
+and Outpost, a setting, a command or the data directory. Its upgrade notes name every
+such break. A fixed vulnerability is listed under "Security" with its advisory.
+
+The text of a GitHub release is that version's section of this file, unchanged. Only
+the latest release is supported.
+
 ## [Unreleased]
 
 ### Added
