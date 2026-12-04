@@ -44,7 +44,7 @@ func Load(ctx context.Context, config *configstore.Store, owner harness.Harness)
 	if err != nil {
 		return Payload{}, err
 	}
-	return resolve(files, owner), nil
+	return Resolve(files, owner), nil
 }
 
 func StoredEntries(ctx context.Context, config *configstore.Store) ([]Entry, error) {
@@ -52,11 +52,15 @@ func StoredEntries(ctx context.Context, config *configstore.Store) ([]Entry, err
 	if err != nil {
 		return nil, err
 	}
+	return Stored(files), nil
+}
+
+func Stored(files []configstore.File) []Entry {
 	entries := make([]Entry, 0, len(files))
 	for _, file := range files {
 		entries = append(entries, Entry{Path: file.Path, SizeBytes: len(file.Content), Section: file.Section})
 	}
-	return entries, nil
+	return entries
 }
 
 func enclosingSkillPrefix(path string) (string, bool) {
@@ -67,7 +71,7 @@ func enclosingSkillPrefix(path string) (string, bool) {
 	return configpath.SkillsPrefix + "/" + name + "/", true
 }
 
-func resolve(files []configstore.File, owner harness.Harness) Payload {
+func Resolve(files []configstore.File, owner harness.Harness) Payload {
 	members := map[string]member{}
 	overriddenSkills := map[string]bool{}
 	for _, file := range files {

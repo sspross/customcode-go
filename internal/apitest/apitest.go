@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/account"
+	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/openapi"
 	"github.com/sspross/customcode-go/internal/outposthub"
@@ -28,6 +29,7 @@ const (
 
 type Server struct {
 	Store   *store.Store
+	Config  *configstore.Store
 	Handler http.Handler
 }
 
@@ -54,11 +56,12 @@ func NewServerWithHub(t *testing.T, url string, hub *outposthub.Hub) Server {
 		t.Fatalf("open the store: %v", err)
 	}
 	t.Cleanup(func() { _ = opened.Close() })
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url, Hub: hub})
+	config := httpserver.NewConfigStore(opened)
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url, Hub: hub, Config: config})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
 	}
-	return Server{Store: opened, Handler: handler}
+	return Server{Store: opened, Config: config, Handler: handler}
 }
 
 func (s Server) LogIn(t *testing.T) []*http.Cookie {
