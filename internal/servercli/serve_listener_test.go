@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/servercli"
 	"github.com/sspross/customcode-go/internal/store"
@@ -27,7 +28,11 @@ var (
 )
 
 func init() {
-	httpserver.Register(func(routes *httpserver.Routes, _ httpserver.Dependencies) {
+	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
+		routes.Handle("/api/test/private", account.RequireSession(dependencies.Store,
+			http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(http.StatusNoContent)
+			})))
 		routes.HandleFunc("POST /test/write", func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusNoContent)
 		})

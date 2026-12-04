@@ -27,3 +27,7 @@ the latest release is supported.
   `ghcr.io/sspross/customcode-go`, holding the release binary and running as a
   non-root user, with its data in the volume `/var/lib/customcode`. Tags: the exact
   version, `major.minor` and `latest`; a pre-release gets its exact tag only.
+- Login with the one account at `/accounts/login/`, a session cookie that outlives a
+  server restart, and logout that ends the session on the server.
+- The setup link printed by `customcode serve` stays the same across restarts until it
+  is used; `customcode setup-link` replaces it.

@@ -48,3 +48,22 @@ func SetSessionCookie(writer http.ResponseWriter, request *http.Request, session
 		SameSite: http.SameSiteLaxMode,
 	})
 }
+
+func endSession(ctx context.Context, opened *store.Store, sessionToken string) error {
+	if _, err := opened.DB().ExecContext(ctx, "DELETE FROM web_session WHERE token_hash = ?", tokenHash(sessionToken)); err != nil {
+		return fmt.Errorf("end session: %w", err)
+	}
+	return nil
+}
+
+func deleteCookie(writer http.ResponseWriter, request *http.Request, name string, httpOnly bool) {
+	//nolint:gosec // mirrors the attributes the cookie was set with, so the browser drops it
+	http.SetCookie(writer, &http.Cookie{
+		Name:     name,
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: httpOnly,
+		Secure:   httpserver.RequestIsHTTPS(request),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
