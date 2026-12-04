@@ -254,6 +254,10 @@ type OutpostOut struct {
 	OfferedHash string `json:"offered_hash"`
 }
 
+type OutpostUpgradeOut struct {
+	RunningTerminals int `json:"running_terminals"`
+}
+
 type PaneNode struct {
 	Type       string `json:"type"`
 	TerminalID int    `json:"terminal_id"`

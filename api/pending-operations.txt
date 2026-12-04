@@ -1,5 +1,4 @@
 GET /api/projects/{project_id}/spawn-command
-POST /api/machines/{machine_id}/upgrade
 POST /api/parcels
 GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf

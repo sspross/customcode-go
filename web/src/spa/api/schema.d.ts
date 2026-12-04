@@ -236,7 +236,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Upgrade Preview */
+        get: operations["core_outpost_http_upgrade_preview"];
         put?: never;
         /** Trigger Upgrade */
         post: operations["core_outpost_http_trigger_upgrade"];
@@ -722,6 +723,14 @@ export interface components {
             last_seen_at: string | null;
             /** Projects Count */
             projects_count: number;
+        };
+        /**
+         * OutpostUpgradeOut
+         * @description What pressing Upgrade on a Machine would end: the shells the server counts as running there.
+         */
+        OutpostUpgradeOut: {
+            /** Running Terminals */
+            running_terminals: number;
         };
         /**
          * OutpostOut
@@ -1936,6 +1945,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollOut"];
+                };
+            };
+        };
+    };
+    core_outpost_http_upgrade_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutpostUpgradeOut"];
                 };
             };
         };
