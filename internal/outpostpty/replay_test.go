@@ -145,7 +145,7 @@ func TestAnExitBetweenTheHelloAndTheAttachIsReportedBehindTheReplay(t *testing.T
 	directory := t.TempDir()
 	server.spawn(wire.Spawn{TerminalID: 7, Dir: directory})
 	server.silenceEcho(7)
-	server.typeInto(7, waitForGo+"echo last-$((40+2))-words; exit 4\n")
+	server.typeInto(7, waitForGo+"echo last-$((40+2))-words; exec sh -c 'exit 4'\n")
 	server.assertStillServing()
 	server.disconnect()
 	hello := server.reconnect()
