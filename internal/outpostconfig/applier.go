@@ -187,6 +187,12 @@ func (applier *Applier) applyOnce(ctx context.Context, h harness.Harness, url st
 	if err := overlay(configDir, h, carried); err != nil {
 		return "", err
 	}
+	if h.ConfigDirLinkTilde != "" {
+		linkPath := outpostpath.FromTilde(applier.homeDirectory, h.ConfigDirLinkTilde)
+		if err := linkConfigDir(linkPath, configDir, h); err != nil {
+			return "", fmt.Errorf("link %s to the Config Dir: %w", h.ConfigDirLinkTilde, err)
+		}
+	}
 	if err := writeHash(configDir, carried.hash); err != nil {
 		return "", err
 	}
