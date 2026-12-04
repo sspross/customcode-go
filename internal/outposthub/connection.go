@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"sync"
 	"time"
@@ -29,12 +30,13 @@ type OutpostBuild struct {
 }
 
 type Connection struct {
-	machineID int
-	name      string
-	outpost   OutpostBuild
-	socket    *websocket.Conn
-	started   time.Time
-	end       context.CancelFunc
+	machineID   int
+	name        string
+	outpost     OutpostBuild
+	helloConfig wire.ConfigStates
+	socket      *websocket.Conn
+	started     time.Time
+	end         context.CancelFunc
 
 	outboxLock  sync.Mutex
 	outbox      []outboundFrame
@@ -52,6 +54,7 @@ func newConnection(machine Machine, hello wire.Hello, socket *websocket.Conn, st
 		machineID:   machine.ID,
 		name:        machine.Name,
 		outpost:     OutpostBuild{Version: hello.Version, OS: hello.OS, Arch: hello.Arch, SHA256: hello.SHA256},
+		helloConfig: hello.Config,
 		socket:      socket,
 		started:     started,
 		end:         end,
@@ -64,6 +67,10 @@ func (connection *Connection) MachineID() int { return connection.machineID }
 func (connection *Connection) MachineName() string { return connection.name }
 
 func (connection *Connection) Outpost() OutpostBuild { return connection.outpost }
+
+func (connection *Connection) ConfigReportedAtHello() wire.ConfigStates {
+	return maps.Clone(connection.helloConfig)
+}
 
 func (connection *Connection) RTTMilliseconds() (rttMilliseconds float64, measured bool) {
 	connection.pingLock.Lock()

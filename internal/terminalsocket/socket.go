@@ -107,10 +107,11 @@ func (s sockets) requestInMachineTurn(
 		runtime.RefuseSpawn(noVariablesRefusal)
 		return
 	}
-	pty := remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}
-	if shell(pty, target.remoteDir, spawnenv.Compose(projectVariables, reported.Applied(), token)) {
-		s.tokens.Register(int(terminalID), token)
+	pty := remotePTY{
+		connection: connection, terminalID: terminalID, bound: s.bound,
+		beforeTheOutpostHearsOfTheSpawn: func() { s.tokens.Register(int(terminalID), token) },
 	}
+	shell(pty, target.remoteDir, spawnenv.Compose(projectVariables, reported.Applied(), token))
 }
 
 func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) {
