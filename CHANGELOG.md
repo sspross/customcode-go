@@ -41,3 +41,8 @@ the latest release is supported.
 - `customcode reset-password` prints a setup link for a lost password. The old password
   and the open sessions keep working until the link is used; using it replaces username
   and password and ends every session.
+- `serve` answers over https when given a certificate file and a key file
+  (`--tls-cert` / `CUSTOMCODE_TLS_CERT`, `--tls-key` / `CUSTOMCODE_TLS_KEY`). A replaced
+  pair is picked up on the next connection without a restart; a pair that does not
+  load keeps the earlier one and is logged. Without the two settings the server
+  speaks plain http as before.
