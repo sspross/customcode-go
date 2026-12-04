@@ -137,7 +137,10 @@ func parseBody(body []byte) (Event, bool) {
 	var state State
 	kind := RootReport
 	for _, pair := range bytes.Split(body, []byte{':'}) {
-		key, value, _ := bytes.Cut(pair, []byte{'='})
+		key, value, hasValue := bytes.Cut(pair, []byte{'='})
+		if !hasValue {
+			continue
+		}
 		switch string(key) {
 		case "state":
 			state = State(value)
