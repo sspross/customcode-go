@@ -518,3 +518,25 @@ func TestAConnectHookThatPanicsDoesNotEndTheConnection(t *testing.T) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
 }
+
+func TestHelloCarriesTheConfigStatesReadAtEachDial(t *testing.T) {
+	hellos := make(chan wire.Hello, 1)
+	server := startStubServer(t, func(connection *stubConnection) {
+		hellos <- connection.Hello
+		connection.waitUntilClosed()
+	})
+	applied := "309373cf010653e4efbd1e694f251a74856238b9559adfa6a5637a6f5d95b32c"
+	failure := "the server refused the fetch: 404 Not Found"
+	runInBackground(t, newClient(t, []string{server.URL}, outpost.Options{
+		Config: func() wire.ConfigStates {
+			return wire.ConfigStates{"claude": {Hash: &applied}, "pi": {Error: &failure}}
+		},
+	}))
+
+	hello := receive(t, hellos, "the hello")
+
+	if len(hello.Config) != 2 || hello.Config["claude"].Hash == nil || *hello.Config["claude"].Hash != applied ||
+		hello.Config["pi"].Error == nil || *hello.Config["pi"].Error != failure || hello.Config["pi"].Hash != nil {
+		t.Fatalf("hello.config = %+v; want the given states", hello.Config)
+	}
+}
