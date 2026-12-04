@@ -1,0 +1,20 @@
+# The user-level Codex settings customcode lands in the Machine's CODEX_HOME:
+# a PLAIN FILE, shipped as written here, with no runtime key merge, so edit it
+# and that is what every Machine gets on the next reconcile. Seeded once and
+# yours from the moment it lands.
+#
+# It arrives holding no keys at all, which is a valid Codex config and leaves
+# every one of Codex's own defaults in place. Add what you want from the
+# reference (https://developers.openai.com/codex/config-reference); customcode
+# reads only one thing here, that the file parses as TOML, and refuses a save
+# that does not.
+#
+# Two keys are worth knowing about and are deliberately not set:
+# `model_instructions_file` REPLACES Codex's built-in instructions rather than
+# adding to them, and `AGENTS.override.md` beside this file replaces AGENTS.md
+# rather than adding to it. Either one takes the CUSTOMCODE.md pointer out of
+# the session, which is the user's call to make, not a seed's.
+#
+# Skills need no entry here: Codex discovers skills/ in this directory itself.
+# `auth.json`, `history.jsonl`, `version.json`, `sessions/` and `log/` are the
+# Machine's own; customcode never carries or overwrites them.

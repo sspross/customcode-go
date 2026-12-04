@@ -18,3 +18,12 @@ func Directory(homeDirectory string) string {
 func Binary(homeDirectory string) string {
 	return filepath.Join(Directory(homeDirectory), BinaryName)
 }
+
+const (
+	ReporterSubcommand  = "statusline"
+	ReporterHarnessFlag = "harness"
+)
+
+func ReporterCommand(harnessKey string) string {
+	return BinaryTilde + " " + ReporterSubcommand + " --" + ReporterHarnessFlag + " " + harnessKey
+}

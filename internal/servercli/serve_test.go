@@ -181,3 +181,30 @@ func TestServeRefusesADatabaseWrittenByANewerBinary(t *testing.T) {
 		t.Fatalf("exit code = %d, stderr = %q; want 1 and %q", exitCode, stderr, want)
 	}
 }
+
+func TestServeWritesTheShippedConfigDirFilesIntoTheStoreAndASecondStartKeepsThem(t *testing.T) {
+	t.Setenv("CUSTOMCODE_DATA_DIR", "")
+	dataDir := t.TempDir()
+
+	for range 2 {
+		if exitCode, _, stderr := serveUntilStopped(t, "--data-dir", dataDir); exitCode != 0 {
+			t.Fatalf("exit code = %d, stderr = %q; want 0", exitCode, stderr)
+		}
+	}
+
+	database, err := sql.Open("sqlite", filepath.Join(dataDir, "customcode.db"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer func() { _ = database.Close() }()
+	var files, seededHarnesses int
+	if err := database.QueryRow("SELECT count(*) FROM config_file").Scan(&files); err != nil {
+		t.Fatalf("count config files: %v", err)
+	}
+	if err := database.QueryRow("SELECT count(*) FROM seeded_harness").Scan(&seededHarnesses); err != nil {
+		t.Fatalf("count seeded Harnesses: %v", err)
+	}
+	if files != 17 || seededHarnesses != 5 {
+		t.Fatalf("%d config files and %d seeded Harnesses, want 17 and 5", files, seededHarnesses)
+	}
+}

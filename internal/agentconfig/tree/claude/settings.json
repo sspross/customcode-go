@@ -1,0 +1,8 @@
+{
+  "tui": "default",
+  "statusLine": {
+    "type": "command",
+    "command": "~/.customcode/outpost/outpost statusline --harness claude",
+    "refreshInterval": 10
+  }
+}

@@ -27,6 +27,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/tlsfiles",
 	modulePath + "/internal/tlsfiles/tlsfilestest",
 	modulePath + "/internal/configstore",
+	modulePath + "/internal/agentconfig",
 	modulePath + "/internal/configpayload",
 }
 
