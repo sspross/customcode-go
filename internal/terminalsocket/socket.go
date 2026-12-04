@@ -70,6 +70,12 @@ func (s sockets) connectionOf(target spawnTarget) (connection *outposthub.Connec
 }
 
 func (s sockets) request(shell requestShell, terminalID uint32, target spawnTarget) {
+	s.bound.machineTurn.Lock()
+	defer s.bound.machineTurn.Unlock()
+	s.requestInMachineTurn(shell, terminalID, target)
+}
+
+func (s sockets) requestInMachineTurn(shell requestShell, terminalID uint32, target spawnTarget) {
 	connection, connected := s.connectionOf(target)
 	if !connected {
 		return
