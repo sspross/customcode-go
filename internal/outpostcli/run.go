@@ -67,6 +67,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 		return nil, nil, err
 	}
 	terminals.Register(client)
+	registerUpgrades(client, logger)
 	tools := harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger})
 	tools.Register(client)
 	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)

@@ -12,5 +12,6 @@ func Commands() []cli.Command {
 		InstallCommand(outpostservice.ThisMachine),
 		UninstallCommand(outpostservice.ThisMachine),
 		statuslineCommandOfThisProcess(),
+		selfTestCommand(),
 	}
 }
