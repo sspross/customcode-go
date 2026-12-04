@@ -406,7 +406,7 @@ func TestARefusedFormKeepsTheLinkUsableAndSaysWhy(t *testing.T) {
 	}
 }
 
-func TestTheSetupPageIsNeverCachedAndSendsNoReferrer(t *testing.T) {
+func TestTheSetupPageIsNeverCachedAndNamesItsAddressToNoOtherHost(t *testing.T) {
 	server := newSetupServer(t)
 	recorder := httptest.NewRecorder()
 
@@ -415,8 +415,8 @@ func TestTheSetupPageIsNeverCachedAndSendsNoReferrer(t *testing.T) {
 	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
 		t.Errorf("Cache-Control = %q; want no-store", got)
 	}
-	if got := recorder.Header().Get("Referrer-Policy"); got != "no-referrer" {
-		t.Errorf("Referrer-Policy = %q; want no-referrer", got)
+	if got := recorder.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Errorf("Referrer-Policy = %q; want same-origin", got)
 	}
 }
 

@@ -87,8 +87,8 @@ func TestTheSetupPageLinksTheStylesheetOfTheSPA(t *testing.T) {
 	if !strings.Contains(strings.Join(strings.Fields(valid.Body.String()), " "), "<title> Set up customcode </title>") {
 		t.Errorf("the setup page has another title:\n%s", valid.Body.String())
 	}
-	if got := valid.Header().Get("Referrer-Policy"); got != "no-referrer" {
-		t.Errorf("Referrer-Policy = %q; want no-referrer", got)
+	if got := valid.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Errorf("Referrer-Policy = %q; want same-origin", got)
 	}
 }
 

@@ -36,7 +36,7 @@ func (h setupHandlers) render(writer http.ResponseWriter, status int, data setup
 	headers := writer.Header()
 	headers.Set("Content-Type", "text/html; charset=utf-8")
 	headers.Set("Cache-Control", "no-store")
-	headers.Set("Referrer-Policy", "no-referrer")
+	headers.Set("Referrer-Policy", "same-origin")
 	writer.WriteHeader(status)
 	_ = h.page.Execute(writer, data)
 }
