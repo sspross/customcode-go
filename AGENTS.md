@@ -1,0 +1,48 @@
+# customcode
+
+A self-hosted web workspace for coding agents on your own Machines, written in Go. Two binaries: the server (`cmd/customcode`) and the Outpost (`cmd/outpost`), which runs on each Machine, dials home over one outbound WebSocket and owns that Machine's PTYs. Shells never run on the server.
+
+## Read first
+
+- `docs/spec.md`: what is being built. Read the section your ticket names.
+- `docs/adr/`: decisions with a rejected alternative. Read the ones touching your area.
+- `docs/agents/issue-tracker.md`: before any `gh issue` call.
+- `docs/agents/triage-labels.md`: before labelling an issue.
+- `docs/agents/domain.md`: the domain vocabulary and how to treat an ADR conflict.
+- `docs/design/design-notes.md` and `docs/design/design-system.md`: before changing the UI. Visual guidance, not a contract: implement the intent and record a material departure in `design-notes.md`.
+
+## Guardrails
+
+Run before declaring work complete; all green:
+
+- `make test`: needs `make`, `go` and `git` on `PATH` and a git checkout.
+- `make lint`: golangci-lint, the comment ban, `go mod tidy -diff`, govulncheck.
+- `make format`: apply formatting.
+- `make docs`: regenerate the generated blocks in `docs/` after changing their source; a test fails when a page is stale.
+
+A red check is fixed at its cause: keep every test, keep every hook (`--no-verify` stays unused).
+
+## Architecture rules
+
+- All Go code lives under `cmd/` and `internal/`. `internal/repocheck` holds the tests over the repository itself that enforce the rules below.
+- **The Outpost links no server code.** Every new server-only package is added to `serverOnlyPackages` in `internal/repocheck/outpost_dependencies_test.go`. Packages both binaries link (`wire`, `harness`, `outbound`, `agentstate`, `osc7501`, `configpath`, `safename`) stay on the standard library.
+- **A new CLI command** is one new file in `internal/servercli` or `internal/outpostcli` plus one line in that package's `commands.go`. `cmd/*/main.go` and `internal/cli` stay unchanged.
+- **A new wire message** is three new files in `internal/wire`: `<type>.go`, `<type>_test.go` and `testdata/<type>.json`. Copy an existing message.
+- **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.
+- **Every outbound connection goes through `internal/outbound`**: `outbound.NewGate(...)`, then `gate.HTTPClient()` or `gate.DialContext(...)`. A new destination is one row in `outbound.Connections` plus `make docs`. A WebSocket dial always passes `gate.HTTPClient()`, because the library otherwise falls back to the default client unseen by the check.
+- **A generated docs page** is one new file in `internal/docgen` that registers itself; `main.go` stays unchanged. Prose outside a page's markers is hand-written.
+- **Harness facts are read from `internal/harness`**: a spawn variable, a Config Dir path or a login filename typed as a literal elsewhere fails a test.
+- A store-touching server command takes the data directory through `addDataDirFlag` (`--data-dir` / `CUSTOMCODE_DATA_DIR`, no default).
+
+## Conventions
+
+- **The repository is public from commit one.** Code, tests, docs, commit messages, issues and pull requests hold no private hostname, email address, secret or absolute home path. Hosts are `customcode.example.com` and `*.example`; fixture Machines are `server`, `laptop`, `vm`.
+- **Code carries no comments**, in Go, TypeScript and TSX, tests included. A reason goes into a name, a test that fails when the reason is violated, `GLOSSARY.md`, `docs/architecture/` or an ADR. Allowed in Go: `//go:<name> ...` directives and `//nolint:<linter> // <reason>` in exactly that form.
+- Tests live in the external `_test` package and compare against typed-out expected values.
+- Units go into names: `timeoutSeconds`, `maxSizeMB`.
+- Errors are wrapped with `%w`. Outside tests, commands and requests carry a context (`exec.CommandContext`).
+- Settings are flags and `CUSTOMCODE_*` environment variables.
+- Libraries are decided: `net/http` ServeMux, `github.com/coder/websocket`, `github.com/creack/pty`, `modernc.org/sqlite`. Another dependency needs a reason the standard library cannot meet.
+- The repository holds no Python. Browser end-to-end tests are `@playwright/test` in TypeScript.
+- New GitHub Actions are pinned by commit SHA.
+- Commits are small, in English, in plain technical wording.
