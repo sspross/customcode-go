@@ -77,6 +77,9 @@ func (process StatuslineProcess) reportOf(harnessKey string, payload []byte, hom
 		}
 		return statusline.ClaudeReport(payload, machine, weeklyScoped)
 	}
+	if harnessKey == harness.Antigravity.Key {
+		return statusline.AntigravityReport(payload, machine)
+	}
 	return nil
 }
 
