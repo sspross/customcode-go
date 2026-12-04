@@ -4,3 +4,4 @@ node_modules/
 internal/outpostdist/builds/
 THIRD_PARTY_NOTICES
 sbom.cdx.json
+web/e2e-results/

@@ -69,6 +69,17 @@ test.web: | web/node_modules
 test.race:
 	go test -race ./...
 
+.PHONY: test.e2e e2e.install
+
+PLAYWRIGHT_INSTALL_FLAGS ?=
+E2E_ARGS ?=
+
+test.e2e: build e2e.install
+	cd web && E2E_BIN_DIR=$(abspath $(BIN_DIR)) npm run test:e2e -- $(E2E_ARGS)
+
+e2e.install: | web/node_modules
+	cd web && npx playwright install $(PLAYWRIGHT_INSTALL_FLAGS) chromium
+
 lint: lint.go lint.web lint.shell schema.check
 
 lint.shell:
