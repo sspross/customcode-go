@@ -23,6 +23,8 @@ func (finding Finding) String() string {
 
 var allowedComment = regexp.MustCompile(`^//(go:[a-z]+\b.*|nolint:[a-z]+(,[a-z]+)* // \S.*)$`)
 
+var generatedCodeHeader = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
+
 var directoriesWithoutRepositorySource = map[string]bool{
 	".git":         true,
 	"node_modules": true,
@@ -40,6 +42,9 @@ func Check(file string, source []byte) ([]Finding, error) {
 	for _, group := range parsed.Comments {
 		for _, comment := range group.List {
 			if allowedComment.MatchString(comment.Text) {
+				continue
+			}
+			if fileSet.Position(comment.Pos()).Offset == 0 && generatedCodeHeader.MatchString(comment.Text) {
 				continue
 			}
 			firstLine, _, _ := strings.Cut(comment.Text, "\n")
