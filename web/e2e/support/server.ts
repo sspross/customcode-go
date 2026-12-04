@@ -19,6 +19,7 @@ export type ServerOptions = {
   binary?: string;
   port?: number;
   url?: string;
+  dropDirectory?: string;
 };
 
 export class ServerExited extends Error {
@@ -109,6 +110,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     String(options.port ?? 0),
   ];
   if (options.url) settings.push("--url", options.url);
+  if (options.dropDirectory) settings.push("--drop-dir", options.dropDirectory);
   const child = spawn(options.binary ?? BUILT_BINARY, ["serve", ...settings], {
     env: environmentWithoutServerSettings(),
     stdio: ["ignore", "pipe", "pipe"],

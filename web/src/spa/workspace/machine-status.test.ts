@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { OsUpdates, Outpost, Tools } from "@/api/types";
 import {
   AGENT_TOOL_FIELDS,
-  AUTO_UPDATES_FIX_COMMAND,
   configDirCheck,
   configDirLabel,
   connectionLabel,
@@ -14,10 +13,8 @@ import {
   machineAccentColor,
   machineFitness,
   noHarnessFound,
-  osUpdatesCheck,
-  osUpdatesWarning,
+  osUpdatesTip,
   outpostPlatform,
-  REBOOT_COMMAND,
   toolCheck,
   toolLabel,
 } from "@/workspace/machine-status";
@@ -531,151 +528,43 @@ describe("machineAccentColor", () => {
   });
 });
 
-const HOUR_SECONDS = 3600;
-const DAY_SECONDS = 24 * HOUR_SECONDS;
-function secondsAgo(seconds: number): number {
-  return Math.floor(Date.now() / 1000) - seconds;
-}
-
-const osUnknown: OsUpdates = { verdict: "unknown", reasons: [], report: null };
-const osOk: OsUpdates = {
-  verdict: "ok",
-  reasons: [],
-  report: {
-    reboot_required: false,
-    reboot_required_packages: [],
-    auto_updates_enabled: true,
-    last_auto_update_at: secondsAgo(3 * HOUR_SECONDS),
-  },
+const osPending: OsUpdates = {
+  pending_count: 12,
+  reboot_required: false,
+  reboot_required_packages: [],
 };
 const osRebootRequired: OsUpdates = {
-  verdict: "warning",
-  reasons: ["reboot_required"],
-  report: {
-    reboot_required: true,
-    reboot_required_packages: ["linux-image-6.8.0-45", "libc6"],
-    auto_updates_enabled: true,
-    last_auto_update_at: secondsAgo(3 * HOUR_SECONDS),
-  },
-};
-const osAutoUpdatesOff: OsUpdates = {
-  verdict: "warning",
-  reasons: ["auto_updates_off"],
-  report: {
-    reboot_required: false,
-    reboot_required_packages: [],
-    auto_updates_enabled: false,
-    last_auto_update_at: null,
-  },
+  pending_count: 0,
+  reboot_required: true,
+  reboot_required_packages: ["linux-image-6.8.0-45", "libc6"],
 };
 
-describe("osUpdatesCheck", () => {
+describe("osUpdatesTip", () => {
+  it("says how many updates are pending", () => {
+    expect(osUpdatesTip(osPending)).toBe("12 updates pending");
+    expect(osUpdatesTip({ ...osPending, pending_count: 1 })).toBe("1 update pending");
+  });
+
   it("names the packages that asked for the reboot", () => {
-    expect(osUpdatesCheck(osRebootRequired)).toEqual({
-      kind: "warning",
-      lines: ["Reboot required (linux-image-6.8.0-45, libc6)"],
-      commands: [REBOOT_COMMAND],
-    });
-  });
-
-  it("offers the fix command when automatic updates are off", () => {
-    expect(osUpdatesCheck(osAutoUpdatesOff)).toEqual({
-      kind: "warning",
-      lines: ["Automatic updates off"],
-      commands: [AUTO_UPDATES_FIX_COMMAND],
-    });
-  });
-
-  it("names every reason and offers the fix before the reboot", () => {
-    const both: OsUpdates = {
-      ...osAutoUpdatesOff,
-      reasons: ["reboot_required", "auto_updates_off"],
-      report: {
-        reboot_required: true,
-        reboot_required_packages: ["libc6"],
-        auto_updates_enabled: false,
-        last_auto_update_at: null,
-      },
-    };
-    expect(osUpdatesCheck(both)).toEqual({
-      kind: "warning",
-      lines: ["Reboot required (libc6)", "Automatic updates off"],
-      commands: [AUTO_UPDATES_FIX_COMMAND, REBOOT_COMMAND],
-    });
+    expect(osUpdatesTip(osRebootRequired)).toBe(
+      "Reboot needed (linux-image-6.8.0-45, libc6)",
+    );
   });
 
   it("drops the parentheses when no package asked for the reboot", () => {
-    const unnamed: OsUpdates = {
-      ...osRebootRequired,
-      report: {
-        reboot_required: true,
-        reboot_required_packages: [],
-        auto_updates_enabled: true,
-        last_auto_update_at: secondsAgo(3 * HOUR_SECONDS),
-      },
-    };
-    expect(osUpdatesCheck(unnamed)).toEqual({
-      kind: "warning",
-      lines: ["Reboot required"],
-      commands: [REBOOT_COMMAND],
-    });
+    expect(osUpdatesTip({ ...osRebootRequired, reboot_required_packages: [] })).toBe(
+      "Reboot needed",
+    );
   });
 
-  it("says how many days ago stale automatic updates last ran", () => {
-    const stale: OsUpdates = {
-      ...osOk,
-      verdict: "warning",
-      reasons: ["auto_updates_stale"],
-      report: {
-        reboot_required: false,
-        reboot_required_packages: [],
-        auto_updates_enabled: true,
-        last_auto_update_at: secondsAgo(5 * DAY_SECONDS + 3 * HOUR_SECONDS),
-      },
-    };
-    expect(osUpdatesCheck(stale)).toEqual({
-      kind: "warning",
-      lines: ["Automatic updates last ran 5 days ago"],
-      commands: [AUTO_UPDATES_FIX_COMMAND],
-    });
+  it("names pending updates before the reboot", () => {
+    expect(osUpdatesTip({ ...osRebootRequired, pending_count: 3 })).toBe(
+      "3 updates pending · Reboot needed (linux-image-6.8.0-45, libc6)",
+    );
   });
 
-  it("says automatic updates never ran when there is no stamp", () => {
-    const neverRan: OsUpdates = {
-      ...osOk,
-      verdict: "warning",
-      reasons: ["auto_updates_stale"],
-      report: {
-        reboot_required: false,
-        reboot_required_packages: [],
-        auto_updates_enabled: true,
-        last_auto_update_at: null,
-      },
-    };
-    expect(osUpdatesCheck(neverRan)).toEqual({
-      kind: "warning",
-      lines: ["Automatic updates never ran"],
-      commands: [AUTO_UPDATES_FIX_COMMAND],
-    });
-  });
-
-  it("is ok on the server's ok", () => {
-    expect(osUpdatesCheck(osOk)).toEqual({ kind: "ok" });
-  });
-
-  it("is unknown on the server's unknown and before the first poll", () => {
-    expect(osUpdatesCheck(osUnknown)).toEqual({ kind: "unknown" });
-    expect(osUpdatesCheck(undefined)).toEqual({ kind: "unknown" });
-  });
-});
-
-describe("osUpdatesWarning", () => {
-  it("marks a Machine only on the server's warning", () => {
-    expect(osUpdatesWarning(osRebootRequired)).toBe(true);
-    expect(osUpdatesWarning(osAutoUpdatesOff)).toBe(true);
-    expect(osUpdatesWarning(osOk)).toBe(false);
-    expect(osUpdatesWarning(osUnknown)).toBe(false);
-    expect(osUpdatesWarning(undefined)).toBe(false);
+  it("is absent for a Machine without an entry", () => {
+    expect(osUpdatesTip(undefined)).toBeNull();
   });
 });
 

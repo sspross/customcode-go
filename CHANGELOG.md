@@ -110,6 +110,17 @@ the latest release is supported.
   asks for both at once. Without `gh` on the Machine the github section shows one
   hint linking cli.github.com; nothing else warns about `gh`. On a Machine whose
   outdated Outpost does not answer, the section reads "upgrade the Outpost".
+- A tip on a Machine with pending updates or a needed reboot. On a Machine with
+  `apt-get` the Outpost counts the packages a simulated upgrade would install, without
+  root and without refreshing the package lists, and reads the reboot marker file. A
+  Machine with nothing to do, without `apt-get` or without a connection shows nothing.
+- Drop: a file dropped or pasted onto a Terminal (25 MB at most) is written on that
+  Terminal's Machine and its path is typed at the prompt, followed by a space and
+  never by Enter. The Outpost fetches the file once from its own server with its
+  credential; the file is readable by the Machine's user alone. The directory is
+  `/tmp/customcode-drops`, changed with `--drop-dir` / `CUSTOMCODE_DROP_DIR` (`~` is
+  the Machine's home directory). The server spools an upload under its data directory
+  until the Machine fetched it.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

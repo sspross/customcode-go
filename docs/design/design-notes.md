@@ -493,16 +493,14 @@ There is no ssh in the UI: no user/host/port fields, no command-line sync modal,
   plus name. Clicking opens the Machine's own full-width view: the setup checklist
   before enrollment, the dashboard after. The ⋯ menu carries New Project…, Setup & enroll… and
   Remove Machine… (the 409 while Projects still point at it shown verbatim).
-- **OS updates are one `os updates` row**, in the Inspector's machine section and
-  the dashboard's status section: the server's verdict worded (`ok`, `unknown`,
-  or the reasons in `attention` for a warning, e.g. "Reboot required
-  (linux-image-6.8.0-45, libc6)", "Automatic updates off"). Each warning adds its
-  copyable fix under the row, the same command row the install guide uses: automatic
-  updates off or stale get one command that installs, enables and runs them once;
-  a required reboot gets `sudo reboot`. The fix never reboots by itself, because it
-  is usually pasted into a Terminal on the same Machine. A warning also puts an
-  `attention` ⚠ beside the Machine in the sidebar row and the Inspector's machine header, which is folded by
-  default. Unknown shows no marker: absence of knowledge is not drift.
+- **OS updates are a tip, not a row.** A Machine with pending updates or a needed
+  reboot shows one `tip` line in the Inspector's machine section and the dashboard's
+  status section, in `attention`: the facts only, e.g. "12 updates pending · Reboot
+  needed (linux-image-6.8.0-45, libc6)". The same Machine gets an `attention` ⚠ beside
+  it in the sidebar row and the Inspector's machine header, with the tip as its title.
+  No command is offered: customcode holds no opinion on how a Machine is updated. A
+  Machine without apt, one with nothing to do and a disconnected one show nothing at
+  all; the line's title says the count comes from the Machine's last `apt update`.
 - **Add Machine is a checklist, not a wizard** (all steps visible, no forced sequence,
   because half the ritual runs in a shell on the new host): 1 · install the outpost →
   the copyable one-liner (token single-use, 15-minute expiry, "mint a new one"
