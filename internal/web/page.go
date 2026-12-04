@@ -24,7 +24,7 @@ func (b *Bundle) MustPage(blocks string) *template.Template {
 }
 
 func (b *Bundle) AppPage() http.Handler {
-	if !b.built {
+	if !b.IsBuilt() {
 		return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			headers := writer.Header()
 			headers.Set("Content-Type", "text/plain; charset=utf-8")

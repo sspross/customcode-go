@@ -212,8 +212,15 @@ func TestTheAppPageCarriesTheHeadTheMountNodeAndTheBundleTags(t *testing.T) {
 }
 
 func TestABinaryBuiltWithoutTheSPASaysSoOnTheAppPageAndServesNoStaticFile(t *testing.T) {
-	bundle := web.Unbuilt()
+	assertBehavesAsUnbuilt(t, web.Unbuilt())
+}
 
+func TestAMissingBundleBehavesAsAnUnbuiltOne(t *testing.T) {
+	assertBehavesAsUnbuilt(t, nil)
+}
+
+func assertBehavesAsUnbuilt(t *testing.T, bundle *web.Bundle) {
+	t.Helper()
 	if bundle.IsBuilt() {
 		t.Error("the unbuilt bundle reports itself as built")
 	}

@@ -159,21 +159,31 @@ func newStaticFile(name string, content []byte, hashed bool) staticFile {
 }
 
 func (b *Bundle) IsBuilt() bool {
-	return b.built
+	return b != nil && b.built
 }
 
 func (b *Bundle) Scripts() []string {
+	if b == nil {
+		return nil
+	}
 	return b.scripts
 }
 
 func (b *Bundle) Stylesheets() []string {
+	if b == nil {
+		return nil
+	}
 	return b.stylesheets
 }
 
 func (b *Bundle) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	name, underPrefix := strings.CutPrefix(request.URL.Path, StaticPrefix)
+	if b == nil || !underPrefix {
+		http.NotFound(writer, request)
+		return
+	}
 	file, found := b.files[name]
-	if !underPrefix || !found {
+	if !found {
 		http.NotFound(writer, request)
 		return
 	}
