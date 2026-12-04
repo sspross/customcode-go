@@ -84,30 +84,38 @@ func newUninstallFixture(t *testing.T, operatingSystem string) *uninstallFixture
 		".customcode/claude/skills/customcode-notebook/SKILL.md": "skill\n",
 		".customcode/claude/skills/tdd/scripts/run.sh":           "script\n",
 		".customcode/claude/.credentials.json":                   "claude login\n",
+		".customcode/claude/projects/-srv-app/a.jsonl":           "claude transcript\n",
+		".customcode/claude/notes.txt":                           "my own notes\n",
+		".customcode/claude/skills/mine/SKILL.md":                "a skill customcode never carried\n",
+		".customcode/claude/.customcode-manifest.json":           `{"paths":["CLAUDE.md","CUSTOMCODE.md","settings.json","skills/customcode-notebook/SKILL.md","skills/tdd/scripts/run.sh"]}`,
 
-		".customcode/pi/hash":             "abc\n",
-		".customcode/pi/AGENTS.md":        "mine\n",
-		".customcode/pi/APPEND_SYSTEM.md": "words\n",
-		".customcode/pi/auth.json":        "pi login\n",
-		".customcode/pi/trust.json":       "pi trust\n",
-		".customcode/pi/sessions/a.jsonl": "pi session\n",
+		".customcode/pi/hash":                      "abc\n",
+		".customcode/pi/AGENTS.md":                 "mine\n",
+		".customcode/pi/APPEND_SYSTEM.md":          "words\n",
+		".customcode/pi/auth.json":                 "pi login\n",
+		".customcode/pi/trust.json":                "pi trust\n",
+		".customcode/pi/sessions/a.jsonl":          "pi session\n",
+		".customcode/pi/.customcode-manifest.json": `{"paths":["AGENTS.md","APPEND_SYSTEM.md"]}`,
 
 		".customcode/opencode/hash":          "abc\n",
 		".customcode/opencode/opencode.json": "{}\n",
 		".customcode/opencode/CUSTOMCODE.md": "words\n",
 
-		".customcode/codex/hash":                "abc\n",
-		".customcode/codex/config.toml":         "",
-		".customcode/codex/skills/tdd/SKILL.md": "skill\n",
-		".customcode/codex/auth.json":           "codex login\n",
-		".customcode/codex/state_5.sqlite":      "codex state\n",
-		".customcode/codex/sessions/2026/a":     "codex session\n",
+		".customcode/codex/hash":                      "abc\n",
+		".customcode/codex/config.toml":               "",
+		".customcode/codex/skills/tdd/SKILL.md":       "skill\n",
+		".customcode/codex/auth.json":                 "codex login\n",
+		".customcode/codex/state_5.sqlite":            "codex state\n",
+		".customcode/codex/sessions/2026/a":           "codex session\n",
+		".customcode/codex/skills/.system/x/SKILL.md": "codex's own skill\n",
+		".customcode/codex/.customcode-manifest.json": `{"paths":["config.toml","skills/tdd/SKILL.md"]}`,
 
-		".customcode/antigravity/hash":                "abc\n",
-		".customcode/antigravity/settings.json":       carriedSettings,
-		".customcode/antigravity/rules/customcode.md": "words\n",
-		".customcode/antigravity/config.json":         "agy state\n",
-		".customcode/antigravity/projects/app/notes":  "agy project state\n",
+		".customcode/antigravity/hash":                      "abc\n",
+		".customcode/antigravity/settings.json":             carriedSettings,
+		".customcode/antigravity/rules/customcode.md":       "words\n",
+		".customcode/antigravity/config.json":               "agy state\n",
+		".customcode/antigravity/projects/app/notes":        "agy project state\n",
+		".customcode/antigravity/.customcode-manifest.json": `{"paths":["settings.json","rules/customcode.md"]}`,
 
 		".gemini/config.pre-customcode/AGENTS.md": "from before customcode\n",
 		".gemini/antigravity-cli/settings.json":   mergedSettings,
@@ -201,9 +209,16 @@ var filesLeftAfterUninstall = []string{
 	".customcode/antigravity/config.json",
 	".customcode/antigravity/projects/app/notes",
 	".customcode/claude/.credentials.json",
+	".customcode/claude/notes.txt",
+	".customcode/claude/projects/-srv-app/a.jsonl",
+	".customcode/claude/skills/mine/SKILL.md",
 	".customcode/codex/auth.json",
 	".customcode/codex/sessions/2026/a",
+	".customcode/codex/skills/.system/x/SKILL.md",
 	".customcode/codex/state_5.sqlite",
+	".customcode/opencode/CUSTOMCODE.md",
+	".customcode/opencode/hash",
+	".customcode/opencode/opencode.json",
 	".customcode/pi/auth.json",
 	".customcode/pi/sessions/a.jsonl",
 	".customcode/pi/trust.json",
@@ -233,7 +248,7 @@ func TestUninstallTakesNoArguments(t *testing.T) {
 	}
 }
 
-func TestUninstallOnLinuxLeavesOnlyLoginsMachineLocalStateTheRestoredDirectoryAndProjects(t *testing.T) {
+func TestUninstallOnLinuxDeletesOnlyThePathsOfEachManifestAndLeavesADirectoryWithoutOneUntouched(t *testing.T) {
 	fixture := newUninstallFixture(t, "linux")
 
 	if exitCode := fixture.uninstall(); exitCode != 0 {
@@ -242,12 +257,15 @@ func TestUninstallOnLinuxLeavesOnlyLoginsMachineLocalStateTheRestoredDirectoryAn
 	if got := fixture.remainingFiles(t); !reflect.DeepEqual(got, filesLeftAfterUninstall) {
 		t.Errorf("files left:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(filesLeftAfterUninstall, "\n  "))
 	}
-	fixture.assertGone(t, unitInHome, ".customcode/outpost", ".customcode/opencode", ".customcode/claude/skills", ".customcode/antigravity/rules", ".gemini/config.pre-customcode")
+	fixture.assertGone(t, unitInHome, ".customcode/outpost", ".customcode/claude/skills/tdd", ".customcode/claude/skills/customcode-notebook", ".customcode/codex/skills/tdd", ".customcode/antigravity/rules", ".gemini/config.pre-customcode")
 	info, err := os.Lstat(fixture.path(".gemini/config"))
 	if err != nil || !info.IsDir() {
 		t.Errorf(".gemini/config is not the directory that was renamed aside: %v, %v", info, err)
 	}
 	fixture.assertContent(t, ".customcode/claude/.credentials.json", "claude login\n")
+	fixture.assertContent(t, ".customcode/claude/projects/-srv-app/a.jsonl", "claude transcript\n")
+	fixture.assertContent(t, ".customcode/claude/notes.txt", "my own notes\n")
+	fixture.assertContent(t, ".customcode/opencode/hash", "abc\n")
 	fixture.assertContent(t, ".gemini/antigravity-cli/settings.json", mergedSettings)
 	if fixture.stderr.Len() != 0 {
 		t.Errorf("stderr %q", fixture.stderr.String())
@@ -261,18 +279,22 @@ func TestUninstallNamesWhatItRemovedAndWhatStayed(t *testing.T) {
 
 	want := strings.Join([]string{
 		"Removed ~/.customcode/outpost with the Outpost and its credential.",
-		"Removed what customcode wrote into the Claude Code Config Dir ~/.customcode/claude. Its login and the state Claude Code keeps on this Machine stayed:",
+		"Removed what customcode wrote into the Claude Code Config Dir ~/.customcode/claude. customcode did not write these, so they stayed:",
 		"  ~/.customcode/claude/.credentials.json",
-		"Removed what customcode wrote into the Pi Config Dir ~/.customcode/pi. Its login and the state Pi keeps on this Machine stayed:",
+		"  ~/.customcode/claude/notes.txt",
+		"  ~/.customcode/claude/projects",
+		"  ~/.customcode/claude/skills",
+		"Removed what customcode wrote into the Pi Config Dir ~/.customcode/pi. customcode did not write these, so they stayed:",
 		"  ~/.customcode/pi/auth.json",
 		"  ~/.customcode/pi/sessions",
 		"  ~/.customcode/pi/trust.json",
-		"Removed the opencode Config Dir ~/.customcode/opencode.",
-		"Removed what customcode wrote into the Codex Config Dir ~/.customcode/codex. Its login and the state Codex keeps on this Machine stayed:",
+		"Left the opencode Config Dir ~/.customcode/opencode untouched: it holds no .customcode-manifest.json, the list of what customcode wrote into it.",
+		"Removed what customcode wrote into the Codex Config Dir ~/.customcode/codex. customcode did not write these, so they stayed:",
 		"  ~/.customcode/codex/auth.json",
 		"  ~/.customcode/codex/sessions",
+		"  ~/.customcode/codex/skills",
 		"  ~/.customcode/codex/state_5.sqlite",
-		"Removed what customcode wrote into the Antigravity Config Dir ~/.customcode/antigravity. Its login and the state Antigravity keeps on this Machine stayed:",
+		"Removed what customcode wrote into the Antigravity Config Dir ~/.customcode/antigravity. customcode did not write these, so they stayed:",
 		"  ~/.customcode/antigravity/config.json",
 		"  ~/.customcode/antigravity/projects",
 		"Removed the link ~/.gemini/config.",
@@ -383,7 +405,7 @@ func TestUninstallTwiceChangesNothingTheSecondTime(t *testing.T) {
 		t.Errorf("files left:\n  %s", strings.Join(got, "\n  "))
 	}
 	fixture.assertContent(t, ".gemini/config/AGENTS.md", "from before customcode\n")
-	for _, unwanted := range []string{"Removed the link", "Put ", "Removed ~/.customcode/outpost", "Removed the opencode"} {
+	for _, unwanted := range []string{"Removed the link", "Put ", "Removed ~/.customcode/outpost", "Removed what customcode wrote"} {
 		if strings.Contains(fixture.stdout.String(), unwanted) {
 			t.Errorf("the second run claims %q:\n%s", unwanted, fixture.stdout.String())
 		}
@@ -462,13 +484,52 @@ func TestUninstallWithoutADirectoryAsideOnlyRemovesTheLink(t *testing.T) {
 	fixture.assertContent(t, ".gemini/antigravity-cli/settings.json", mergedSettings)
 }
 
-func TestUninstallDoesNotFollowALinkInsideAConfigDir(t *testing.T) {
+func TestUninstallRemovesAConfigDirThatHoldsNothingButWhatCustomcodeWrote(t *testing.T) {
 	fixture := newUninstallFixture(t, "linux")
-	fixture.link(t, ".customcode/claude/skills/shared", fixture.path("projects/app"))
+	fixture.plant(t, ".customcode/opencode/.customcode-manifest.json", `{"paths":["opencode.json","CUSTOMCODE.md"]}`)
 
 	fixture.uninstall()
 
-	fixture.assertGone(t, ".customcode/claude/skills")
+	fixture.assertGone(t, ".customcode/opencode")
+	fixture.assertOutputHas(t, "Removed the opencode Config Dir ~/.customcode/opencode.")
+}
+
+func TestUninstallLeavesADirectoryWhoseManifestCannotBeReadUntouched(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.plant(t, ".customcode/pi/.customcode-manifest.json", "AGENTS.md\n")
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+	fixture.assertContent(t, ".customcode/pi/AGENTS.md", "mine\n")
+	fixture.assertContent(t, ".customcode/pi/hash", "abc\n")
+	fixture.assertContent(t, ".customcode/pi/.customcode-manifest.json", "AGENTS.md\n")
+	fixture.assertOutputHas(t, "Left the Pi Config Dir ~/.customcode/pi untouched: it holds no .customcode-manifest.json, the list of what customcode wrote into it.")
+}
+
+func TestUninstallIgnoresManifestPathsThatLeaveTheConfigDirOrNameALoginOrADirectory(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.plant(t, ".customcode/pi/.customcode-manifest.json",
+		`{"paths":["../../projects/app/main.go","`+fixture.path(projectFileInHome)+`","auth.json","sessions/a.jsonl","sessions","AGENTS.md","gone.md"]}`)
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+	fixture.assertGone(t, ".customcode/pi/AGENTS.md")
+	fixture.assertContent(t, projectFileInHome, "package main\n")
+	fixture.assertContent(t, ".customcode/pi/auth.json", "pi login\n")
+	fixture.assertContent(t, ".customcode/pi/sessions/a.jsonl", "pi session\n")
+	fixture.assertContent(t, ".customcode/pi/APPEND_SYSTEM.md", "words\n")
+}
+
+func TestUninstallRemovesAnAppliedLinkWithoutFollowingIt(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.link(t, ".customcode/opencode/linked", fixture.path("projects/app"))
+	fixture.plant(t, ".customcode/opencode/.customcode-manifest.json", `{"paths":["linked/main.go","linked","opencode.json","CUSTOMCODE.md"]}`)
+
+	fixture.uninstall()
+
+	fixture.assertGone(t, ".customcode/opencode")
 	fixture.assertContent(t, projectFileInHome, "package main\n")
 }
 
@@ -477,7 +538,7 @@ func TestUninstallThatCannotRemoveAFileSaysSoExitsOneAndStillStopsTheService(t *
 		t.Skip("root removes files from a read-only directory")
 	}
 	fixture := newUninstallFixture(t, "linux")
-	lockedDirectory := fixture.path(".customcode/opencode")
+	lockedDirectory := fixture.path(".customcode/pi")
 	if err := os.Chmod(lockedDirectory, 0o500); err != nil {
 		t.Fatal(err)
 	}
@@ -485,12 +546,12 @@ func TestUninstallThatCannotRemoveAFileSaysSoExitsOneAndStillStopsTheService(t *
 
 	exitCode := fixture.uninstall()
 
-	if exitCode != 1 || !strings.Contains(fixture.stderr.String(), "not everything could be removed") || !strings.Contains(fixture.stderr.String(), "opencode") {
+	if exitCode != 1 || !strings.Contains(fixture.stderr.String(), "not everything could be removed") || !strings.Contains(fixture.stderr.String(), "AGENTS.md") {
 		t.Errorf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
 	}
-	fixture.assertGone(t, ".customcode/outpost", ".customcode/claude/hash")
-	if strings.Contains(fixture.stdout.String(), "opencode") {
-		t.Errorf("stdout claims the opencode Config Dir was removed:\n%s", fixture.stdout.String())
+	fixture.assertGone(t, ".customcode/outpost", ".customcode/claude/hash", ".customcode/claude/CLAUDE.md")
+	if strings.Contains(fixture.stdout.String(), "the Pi Config Dir") {
+		t.Errorf("stdout claims the Pi Config Dir was removed:\n%s", fixture.stdout.String())
 	}
 	if len(fixture.calls) == 0 || fixture.calls[len(fixture.calls)-1] != stopSystemdUnit {
 		t.Errorf("calls %v", fixture.calls)

@@ -15,10 +15,11 @@ import (
 )
 
 type ConfigDir struct {
-	Harness   harness.Harness
-	Existed   bool
-	Failed    bool
-	KeptTilde []string
+	Harness    harness.Harness
+	Existed    bool
+	Failed     bool
+	NoManifest bool
+	LeftTilde  []string
 }
 
 type Link struct {
@@ -67,39 +68,79 @@ func removeConfigDir(homeDirectory string, h harness.Harness) (ConfigDir, error)
 		return configDir, nil
 	}
 	configDir.Existed = true
-	kept, err := removeAllButMachineLocal(h, root, "")
-	for _, relative := range kept {
-		configDir.KeptTilde = append(configDir.KeptTilde, h.ConfigDirTargetTilde+"/"+relative)
+	manifestPath := filepath.Join(root, outpostpath.ManifestFilename)
+	applied, hasManifest := appliedPaths(manifestPath)
+	if !hasManifest {
+		configDir.NoManifest = true
+		return configDir, nil
 	}
+	var failures []error
+	for _, relative := range applied {
+		if configpath.PathError(relative) != "" || configpath.IsMachineLocalFor(h, relative) {
+			continue
+		}
+		failures = append(failures, removeAppliedFile(root, relative))
+	}
+	failures = append(failures,
+		removeIfThere(filepath.Join(root, configpath.ReservedRootName)),
+		removeIfThere(manifestPath),
+	)
+	if entries, err := os.ReadDir(root); err == nil {
+		for _, entry := range entries {
+			configDir.LeftTilde = append(configDir.LeftTilde, h.ConfigDirTargetTilde+"/"+entry.Name())
+		}
+		if len(entries) == 0 {
+			failures = append(failures, os.Remove(root))
+		}
+	}
+	err = errors.Join(failures...)
 	configDir.Failed = err != nil
 	return configDir, err
 }
 
-func removeAllButMachineLocal(h harness.Harness, root, relativeDirectory string) ([]string, error) {
-	directory := filepath.Join(root, filepath.FromSlash(relativeDirectory))
-	entries, err := os.ReadDir(directory)
+func appliedPaths(manifestPath string) ([]string, bool) {
+	content, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
-	var kept []string
-	var failures []error
-	for _, entry := range entries {
-		relative := path.Join(relativeDirectory, entry.Name())
-		switch {
-		case configpath.IsMachineLocalFor(h, relative):
-			kept = append(kept, relative)
-		case entry.IsDir():
-			keptBelow, err := removeAllButMachineLocal(h, root, relative)
-			kept = append(kept, keptBelow...)
-			failures = append(failures, err)
-		default:
-			failures = append(failures, os.Remove(filepath.Join(directory, entry.Name())))
+	var manifest struct {
+		Paths []string `json:"paths"`
+	}
+	if json.Unmarshal(content, &manifest) != nil {
+		return nil, false
+	}
+	return manifest.Paths, true
+}
+
+func removeIfThere(filePath string) error {
+	err := os.Remove(filePath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func removeAppliedFile(root, relative string) error {
+	filePath := filepath.Join(root, filepath.FromSlash(relative))
+	for parent := path.Dir(relative); parent != "."; parent = path.Dir(parent) {
+		info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(parent)))
+		if err != nil || !info.IsDir() {
+			return nil
 		}
 	}
-	if len(kept) == 0 && errors.Join(failures...) == nil {
-		failures = append(failures, os.Remove(directory))
+	info, err := os.Lstat(filePath)
+	if err != nil || info.IsDir() {
+		return nil
 	}
-	return kept, errors.Join(failures...)
+	if err := os.Remove(filePath); err != nil {
+		return err
+	}
+	for parent := path.Dir(relative); parent != "."; parent = path.Dir(parent) {
+		if os.Remove(filepath.Join(root, filepath.FromSlash(parent))) != nil {
+			break
+		}
+	}
+	return nil
 }
 
 func removeLink(homeDirectory string, h harness.Harness) (Link, error) {

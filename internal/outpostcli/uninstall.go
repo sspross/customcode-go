@@ -69,14 +69,17 @@ func reportRemoval(removal outpostservice.Removal, report outpostuninstall.Repor
 }
 
 func reportConfigDir(configDir outpostuninstall.ConfigDir, stdout io.Writer) {
-	target := configDir.Harness.ConfigDirTargetTilde
+	label, target := configDir.Harness.Label, configDir.Harness.ConfigDirTargetTilde
 	switch {
 	case !configDir.Existed, configDir.Failed:
-	case len(configDir.KeptTilde) == 0:
-		_, _ = fmt.Fprintf(stdout, "Removed the %s Config Dir %s.\n", configDir.Harness.Label, target)
+	case configDir.NoManifest:
+		_, _ = fmt.Fprintf(stdout, "Left the %s Config Dir %s untouched: it holds no %s, the list of what customcode wrote into it.\n",
+			label, target, outpostpath.ManifestFilename)
+	case len(configDir.LeftTilde) == 0:
+		_, _ = fmt.Fprintf(stdout, "Removed the %s Config Dir %s.\n", label, target)
 	default:
-		_, _ = fmt.Fprintf(stdout, "Removed what customcode wrote into the %s Config Dir %s. Its login and the state %s keeps on this Machine stayed:\n  %s\n",
-			configDir.Harness.Label, target, configDir.Harness.Label, strings.Join(configDir.KeptTilde, "\n  "))
+		_, _ = fmt.Fprintf(stdout, "Removed what customcode wrote into the %s Config Dir %s. customcode did not write these, so they stayed:\n  %s\n",
+			label, target, strings.Join(configDir.LeftTilde, "\n  "))
 	}
 }
 
