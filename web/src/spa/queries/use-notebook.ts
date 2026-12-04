@@ -44,7 +44,7 @@ export function useProjectNotebook(
 }
 
 export interface NotebookCreateInput {
-  type: "todo" | "note" | "prompt";
+  type: "todo" | "prompt";
   title: string;
   body?: string;
   scope: NotebookScope;
@@ -81,7 +81,7 @@ export function useCreateNotebookItem() {
 
 export interface NotebookUpdateInput {
   id: number;
-  type: "todo" | "note" | "prompt";
+  type: "todo" | "prompt";
   title: string;
   body?: string;
   scope: NotebookScope;

@@ -20,7 +20,7 @@ interface NotebookItemEditorProps {
   onClose: () => void;
 }
 
-const TYPES: NotebookType[] = ["todo", "note", "prompt"];
+const TYPES: NotebookType[] = ["todo", "prompt"];
 
 export function NotebookItemEditor({
   mode,

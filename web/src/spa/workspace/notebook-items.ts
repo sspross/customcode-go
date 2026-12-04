@@ -1,20 +1,20 @@
 import type { NotebookItem } from "@/api/types";
 
-export type NotebookType = "todo" | "note" | "prompt";
+export type NotebookType = "todo" | "prompt";
 
 export interface PartitionedItems {
   todos: NotebookItem[];
-  notes: NotebookItem[];
+  prompts: NotebookItem[];
 }
 
 export function partitionItems(items: NotebookItem[]): PartitionedItems {
   const todos: NotebookItem[] = [];
-  const notes: NotebookItem[] = [];
+  const prompts: NotebookItem[] = [];
   for (const item of items) {
     if (item.type === "todo") todos.push(item);
-    else notes.push(item);
+    else prompts.push(item);
   }
-  return { todos, notes };
+  return { todos, prompts };
 }
 
 export function copyTextFor(item: Pick<NotebookItem, "title" | "body">): string {
@@ -33,8 +33,6 @@ export function typeLabel(type: string): string {
   switch (type) {
     case "todo":
       return "todo";
-    case "note":
-      return "note";
     case "prompt":
       return "prompt";
     default:
