@@ -2,6 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base, expect } from "@playwright/test";
+import { type Machine, prepareMachine } from "./machine";
+import { Relay } from "./relay";
 import { type RunningServer, type ServerOptions, startServer } from "./server";
 
 type StartServer = (options?: Partial<ServerOptions>) => Promise<RunningServer>;
@@ -11,6 +13,8 @@ type Fixtures = {
   startedServers: RunningServer[];
   startServer: StartServer;
   server: RunningServer;
+  machine: Machine;
+  relay: Relay;
   requestsElsewhere: string[];
   uncaughtPageErrors: string[];
 };
@@ -40,6 +44,20 @@ export const test = base.extend<Fixtures>({
 
   server: async ({ startServer }, use) => {
     await use(await startServer());
+  },
+
+  machine: async ({ browserName: _ }, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "customcode-e2e-machine-"));
+    const machine = await prepareMachine(directory);
+    await use(machine);
+    await machine.stop();
+    await rm(directory, { recursive: true, force: true });
+  },
+
+  relay: async ({ browserName: _ }, use) => {
+    const relay = await Relay.listen();
+    await use(relay);
+    await relay.close();
   },
 
   requestsElsewhere: [
