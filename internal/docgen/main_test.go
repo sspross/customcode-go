@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -28,13 +29,12 @@ func TestEveryRegisteredPageIsUpToDate(t *testing.T) {
 	}
 }
 
-func TestTheHarnessPageIsRegistered(t *testing.T) {
-	for _, each := range pages {
-		if each.path == "docs/harnesses.md" {
-			return
+func TestThePagesThatShowTheHarnessTableAreRegistered(t *testing.T) {
+	for _, path := range []string{"docs/harnesses.md", "README.md"} {
+		if !slices.ContainsFunc(pages, func(each page) bool { return each.path == path }) {
+			t.Errorf("%s is not registered", path)
 		}
 	}
-	t.Fatal("docs/harnesses.md is not registered")
 }
 
 func TestTheOutboundPageHasItsHandWrittenSections(t *testing.T) {
