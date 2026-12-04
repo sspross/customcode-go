@@ -28,6 +28,10 @@ the latest release is supported.
   login. A release server carries the four Outpost builds of its own release. The
   install script downloads only from the URL it is given and puts the binary at
   `~/.customcode/outpost/outpost`.
+- The server carries customcode's own Config Dir files (the Notebook and Parcel skills
+  and one instructions file per Harness) and rewrites them in the store at every start.
+  Each Harness's editable files are seeded once per database; a seeded settings file
+  holds only the keys a customcode feature needs.
 - A container image of the server for amd64 and arm64 at
   `ghcr.io/sspross/customcode-go`, holding the release binary and running as a
   non-root user, with its data in the volume `/var/lib/customcode`. Tags: the exact

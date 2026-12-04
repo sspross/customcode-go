@@ -13,7 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/agentconfig"
 	"github.com/sspross/customcode-go/internal/cli"
+	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/store"
 )
@@ -74,6 +76,9 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 	_, _ = fmt.Fprintf(stdout, "database ready in %s at schema version %s\n", *dataDir, schemaVersion)
+	if err := agentconfig.WriteToStore(startContext, configstore.New(opened)); err != nil {
+		return serveFailed(stderr, err, failureExitCode)
+	}
 
 	listener, err := (&net.ListenConfig{}).Listen(startContext, "tcp", bindAddress)
 	if err != nil {
