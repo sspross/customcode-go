@@ -39,6 +39,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/agentstatus",
 	modulePath + "/internal/repowatch",
 	modulePath + "/internal/osupdatewarning",
+	modulePath + "/internal/editortunnel",
 	modulePath + "/internal/filedrop",
 	modulePath + "/internal/parcel",
 	modulePath + "/internal/rucksack",

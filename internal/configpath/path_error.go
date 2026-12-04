@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/sspross/customcode-go/internal/outpostpath"
 )
 
 const (
@@ -39,6 +41,9 @@ func PathError(path string) string {
 	}
 	if fold(segments[0]) == fold(ReservedRootName) {
 		return fmt.Sprintf("path '%s' at the root is reserved for the content hash", ReservedRootName)
+	}
+	if fold(segments[0]) == fold(outpostpath.ManifestFilename) {
+		return fmt.Sprintf("path '%s' at the root is reserved for the apply manifest", outpostpath.ManifestFilename)
 	}
 	return ""
 }

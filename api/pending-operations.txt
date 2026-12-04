@@ -10,6 +10,3 @@ POST /api/rucksack/env
 PUT /api/env/{env_id}
 DELETE /api/env/{env_id}
 PUT /api/env/{env_id}/projects
-POST /api/machines/{machine_id}/editor-tunnel/enable
-POST /api/machines/{machine_id}/editor-tunnel/restart
-POST /api/machines/{machine_id}/editor-tunnel/disable
