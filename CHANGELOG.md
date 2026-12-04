@@ -19,6 +19,10 @@ the latest release is supported.
 
 ### Fixed
 
+- The login hints for Codex and Antigravity say "if this Machine has no browser"
+  instead of stating it.
+- The Inspector no longer tells a signed-out `gh` to run `gh auth login`. The one `gh`
+  hint is the link to cli.github.com when `gh` is missing.
 - The Upgrade button retries an Outpost build that failed before. The Outpost refused
   a failed build for good; that now holds for the automatic offer only. An Outpost
   older than this release still refuses and reports the failure.

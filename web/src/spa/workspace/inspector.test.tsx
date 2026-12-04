@@ -241,6 +241,16 @@ describe("Inspector repo status", () => {
     expect(view.getByTestId("git-section").textContent).toContain("main");
   });
 
+  it("shows no hint and no command for a signed-out gh", () => {
+    const view = renderRepo(repoWithGithub("gh_unauthenticated"));
+
+    expect(view.queryByTestId("github-gh-signed-out")).toBeNull();
+    expect(view.queryByTestId("github-gh-hint")).toBeNull();
+    expect(view.container.textContent).not.toContain("gh auth login");
+    expect(view.container.querySelector(".text-attention")).toBeNull();
+    expect(view.getByTestId("git-section").textContent).toContain("main");
+  });
+
   it("keeps the gh hint away while gh is installed", () => {
     const view = renderRepo(repoWithGithub("ok"));
 

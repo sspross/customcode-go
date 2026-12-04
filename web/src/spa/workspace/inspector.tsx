@@ -689,13 +689,7 @@ function GithubTier({
         </span>
       );
     case "gh_unauthenticated":
-      return (
-        <Row label="github">
-          <span className="text-dim" data-testid="github-gh-signed-out">
-            run <code className="text-mid">gh auth login</code>
-          </span>
-        </Row>
-      );
+      return null;
     case "error":
       return (
         <Row label="github">

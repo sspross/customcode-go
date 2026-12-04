@@ -77,7 +77,7 @@ persisted per section.
   the rollup or the accent, because only the pull-request part of repo status needs it.
 - **git** and **github**: repo status. A Machine without `gh` gets one dim hint in the
   github section, "pull requests need gh" with a link to cli.github.com, and nothing
-  else warns about it; a signed-out `gh` reads dim `run gh auth login`. When an
+  else warns about it; a signed-out `gh` shows nothing there. When an
   outdated Outpost does not answer, both sections read dim `upgrade the Outpost`,
   never an error.
 - **editor tunnel**: its own section under `machine`, because a state, a name, an
