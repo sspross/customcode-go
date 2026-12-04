@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    {{/* viewport-fit=cover lets the standalone app extend under the notch/home */}}
+    {{/* bar; index.css exposes the resulting safe-area insets as CSS variables. */}}
+    {{/* interactive-widget=resizes-content asks the browser to shrink the layout */}}
+    {{/* viewport (not just pan it) when the on-screen keyboard opens, so 100dvh */}}
+    {{/* keeps the focused Terminal above the keyboard. iOS Safari ignores this — */}}
+    {{/* useVisualViewportHeight is the fallback that sizes the shell there. */}}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>
+      {{block "title" .}}customcode{{end}}
+    </title>
+
+    {{/* Installed-app (Safari "Add to Dock") support: standalone display drops the */}}
+    {{/* browser toolbar. theme-color is set to the resolved theme's background by */}}
+    {{/* the pre-paint script below (and kept in sync at runtime by use-theme.ts); */}}
+    {{/* the static value is the dark default for the pre-script frame. */}}
+    {{/* One theme-color per OS scheme, so iOS has the right status bar colour from the */}}
+    {{/* first frame; the script below overrides both when the user picked a theme. */}}
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceff3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d10" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    {{/* default, not black-translucent: iOS 26 lays a frosted band over a page drawn */}}
+    {{/* under a translucent status bar in the home-screen app, and no CSS removes it. */}}
+    {{/* iOS reads this only when the app is added to the home screen. */}}
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="customcode" />
+    <link rel="manifest" href="/static/manifest.webmanifest" />
+    {{/* No logo: identity is the name "customcode" plus its mark ◧. The */}}
+    {{/* favicon is a hand-written SVG rendering that character as text, legible in */}}
+    {{/* both light and dark tabs. */}}
+    <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg" />
+    {{/* iOS ignores SVG for homescreen icons, so ship a rasterized ◧ PNG (drawn, */}}
+    {{/* not a font glyph). iOS rounds the corners itself. */}}
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon-180.png" />
+
+    {{/* Resolve the theme before first paint so there is no flash: stamp the chosen */}}
+    {{/* (or OS-preferred) theme onto <html data-theme> up front. Mirrors theme.ts's */}}
+    {{/* normalizeMode + resolveTheme exactly — keep the three in lockstep. */}}
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("customcode.theme");
+          var mode =
+            raw === "light" || raw === "dark" || raw === "system" ? raw : "system";
+          var dark =
+            mode === "dark" ||
+            (mode === "system" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          if (mode !== "system") {
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < metas.length; i++)
+              metas[i].setAttribute("content", dark ? "#0b0d10" : "#eceff3");
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    {{/* The design is system-monospace throughout (design-notes.md) — no webfonts. */}}
+    {{block "head" .}}{{end}}
+  </head>
+  <body class="antialiased">
+    {{block "body" .}}{{end}}
+  </body>
+</html>

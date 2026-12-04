@@ -1,0 +1,5 @@
+export const MOBILE_MIN_WIDTH_PX = 900;
+
+export const MOBILE_MAX_WIDTH_PX = MOBILE_MIN_WIDTH_PX - 1;
+
+export const RUCKSACK_WIDE_MIN_PX = 1152;

@@ -1,0 +1,275 @@
+id: no-effect-access-ts
+language: typescript
+severity: error
+message: >-
+  Effects live in web/src/spa/hooks/. Reaching useEffect or
+  useLayoutEffect through a namespace or default import of react (a member,
+  a static bracket access, a destructuring, renamed or not) slips past
+  biome's noRestrictedImports, so it is failed here. Derive during render,
+  act in the event handler, or call a named hook from @/hooks.
+rule:
+  any:
+    - kind: member_expression
+      has:
+        field: property
+        regex: '^(useEffect|useLayoutEffect)$'
+    - kind: subscript_expression
+      has:
+        field: index
+        regex: '^["''`](useEffect|useLayoutEffect)["''`]$'
+    - kind: object_pattern
+      has:
+        any:
+          - kind: shorthand_property_identifier_pattern
+            regex: '^(useEffect|useLayoutEffect)$'
+          - kind: object_assignment_pattern
+            has:
+              field: left
+              regex: '^(useEffect|useLayoutEffect)$'
+          - kind: pair_pattern
+            has:
+              field: key
+              regex: '^\[?["''`]?(useEffect|useLayoutEffect)["''`]?\]?$'
+ignores:
+  - "web/src/spa/hooks/**"
+---
+id: no-effect-access-tsx
+language: tsx
+severity: error
+message: >-
+  Effects live in web/src/spa/hooks/. Reaching useEffect or
+  useLayoutEffect through a namespace or default import of react (a member,
+  a static bracket access, a destructuring, renamed or not) slips past
+  biome's noRestrictedImports, so it is failed here. Derive during render,
+  act in the event handler, or call a named hook from @/hooks.
+rule:
+  any:
+    - kind: member_expression
+      has:
+        field: property
+        regex: '^(useEffect|useLayoutEffect)$'
+    - kind: subscript_expression
+      has:
+        field: index
+        regex: '^["''`](useEffect|useLayoutEffect)["''`]$'
+    - kind: object_pattern
+      has:
+        any:
+          - kind: shorthand_property_identifier_pattern
+            regex: '^(useEffect|useLayoutEffect)$'
+          - kind: object_assignment_pattern
+            has:
+              field: left
+              regex: '^(useEffect|useLayoutEffect)$'
+          - kind: pair_pattern
+            has:
+              field: key
+              regex: '^\[?["''`]?(useEffect|useLayoutEffect)["''`]?\]?$'
+ignores:
+  - "web/src/spa/hooks/**"
+---
+id: no-timer-access-ts
+language: typescript
+severity: error
+message: >-
+  Timers live in web/src/spa/hooks/. Reaching setTimeout,
+  setInterval or requestAnimationFrame through window, globalThis or self (a
+  member, a static bracket access, a destructuring, renamed or not) slips
+  past biome's noRestrictedGlobals, so it is failed here. Call a named hook
+  from @/hooks.
+rule:
+  any:
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: property
+            regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+    - kind: subscript_expression
+      all:
+        - has:
+            field: object
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: index
+            regex: '^["''`](setTimeout|setInterval|requestAnimationFrame)["''`]$'
+    - kind: variable_declarator
+      all:
+        - has:
+            field: value
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: name
+            kind: object_pattern
+            has:
+              any:
+                - kind: shorthand_property_identifier_pattern
+                  regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: object_assignment_pattern
+                  has:
+                    field: left
+                    regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: pair_pattern
+                  has:
+                    field: key
+                    regex: '^\[?["''`]?(setTimeout|setInterval|requestAnimationFrame)["''`]?\]?$'
+    - kind: assignment_expression
+      all:
+        - has:
+            field: right
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: left
+            kind: object_pattern
+            has:
+              any:
+                - kind: shorthand_property_identifier_pattern
+                  regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: object_assignment_pattern
+                  has:
+                    field: left
+                    regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: pair_pattern
+                  has:
+                    field: key
+                    regex: '^\[?["''`]?(setTimeout|setInterval|requestAnimationFrame)["''`]?\]?$'
+ignores:
+  - "web/src/spa/hooks/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+---
+id: no-timer-access-tsx
+language: tsx
+severity: error
+message: >-
+  Timers live in web/src/spa/hooks/. Reaching setTimeout,
+  setInterval or requestAnimationFrame through window, globalThis or self (a
+  member, a static bracket access, a destructuring, renamed or not) slips
+  past biome's noRestrictedGlobals, so it is failed here. Call a named hook
+  from @/hooks.
+rule:
+  any:
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: property
+            regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+    - kind: subscript_expression
+      all:
+        - has:
+            field: object
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: index
+            regex: '^["''`](setTimeout|setInterval|requestAnimationFrame)["''`]$'
+    - kind: variable_declarator
+      all:
+        - has:
+            field: value
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: name
+            kind: object_pattern
+            has:
+              any:
+                - kind: shorthand_property_identifier_pattern
+                  regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: object_assignment_pattern
+                  has:
+                    field: left
+                    regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: pair_pattern
+                  has:
+                    field: key
+                    regex: '^\[?["''`]?(setTimeout|setInterval|requestAnimationFrame)["''`]?\]?$'
+    - kind: assignment_expression
+      all:
+        - has:
+            field: right
+            regex: '^\(*(window|globalThis|self)(!|\s+(as|satisfies)\s[^)]*)?\)*$'
+        - has:
+            field: left
+            kind: object_pattern
+            has:
+              any:
+                - kind: shorthand_property_identifier_pattern
+                  regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: object_assignment_pattern
+                  has:
+                    field: left
+                    regex: '^(setTimeout|setInterval|requestAnimationFrame)$'
+                - kind: pair_pattern
+                  has:
+                    field: key
+                    regex: '^\[?["''`]?(setTimeout|setInterval|requestAnimationFrame)["''`]?\]?$'
+ignores:
+  - "web/src/spa/hooks/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+---
+id: no-effect-ban-suppression-ts
+language: typescript
+severity: error
+message: >-
+  A biome-ignore is not a way around the effect ban. Outside
+  web/src/spa/hooks/ no comment may suppress noRestrictedImports,
+  nor the whole style group or every lint rule, which would suppress it too.
+  The same rule holds the import directions, so those cannot be suppressed
+  either. Derive during render, act in the event handler, or call a named
+  hook from @/hooks.
+rule:
+  kind: comment
+  regex: 'biome-ignore[a-z-]*\s[^:]*\blint(/style(/noRestrictedImports)?)?[\s:(]'
+ignores:
+  - "web/src/spa/hooks/**"
+---
+id: no-effect-ban-suppression-tsx
+language: tsx
+severity: error
+message: >-
+  A biome-ignore is not a way around the effect ban. Outside
+  web/src/spa/hooks/ no comment may suppress noRestrictedImports,
+  nor the whole style group or every lint rule, which would suppress it too.
+  The same rule holds the import directions, so those cannot be suppressed
+  either. Derive during render, act in the event handler, or call a named
+  hook from @/hooks.
+rule:
+  kind: comment
+  regex: 'biome-ignore[a-z-]*\s[^:]*\blint(/style(/noRestrictedImports)?)?[\s:(]'
+ignores:
+  - "web/src/spa/hooks/**"
+---
+id: no-timer-ban-suppression-ts
+language: typescript
+severity: error
+message: >-
+  A biome-ignore is not a way around the timer ban. Outside
+  web/src/spa/hooks/ and test files no comment may suppress
+  noRestrictedGlobals. Call a named hook from @/hooks.
+rule:
+  kind: comment
+  regex: 'biome-ignore[a-z-]*\s[^:]*\blint/style/noRestrictedGlobals[\s:(]'
+ignores:
+  - "web/src/spa/hooks/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+---
+id: no-timer-ban-suppression-tsx
+language: tsx
+severity: error
+message: >-
+  A biome-ignore is not a way around the timer ban. Outside
+  web/src/spa/hooks/ and test files no comment may suppress
+  noRestrictedGlobals. Call a named hook from @/hooks.
+rule:
+  kind: comment
+  regex: 'biome-ignore[a-z-]*\s[^:]*\blint/style/noRestrictedGlobals[\s:(]'
+ignores:
+  - "web/src/spa/hooks/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"

@@ -1,0 +1,15 @@
+id: no-comments-ts
+valid:
+  - "const size = 1;"
+  - |
+    // @vitest-environment jsdom
+    const size = 1;
+  - |
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ESC is the point
+    const escape = /\x1b/;
+invalid:
+  - "// a reason nothing checks"
+  - "const size = 1; /* explains the line */"
+  - |
+    // biome-ignore lint/suspicious/noControlCharactersInRegex
+    const escape = /\x1b/;

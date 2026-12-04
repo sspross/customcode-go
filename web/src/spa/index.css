@@ -1,0 +1,391 @@
+@import "tailwindcss";
+
+@source "../../../**/*.html";
+
+/* Tokens: docs/design/design-system.md. */
+@theme {
+  --font-sans:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  /* Must match MOBILE_MIN_WIDTH_PX in workspace/breakpoints.ts. */
+  --breakpoint-md: 900px;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0b0d10;
+  --panel: #0e1116;
+  --well: #0b0e12;
+  --pane: #0d1015;
+  --surface: #12161c;
+  --raised: #151a21;
+  --hover: #1a212b;
+  --selected: #141922;
+  --header-focus: #232d3b;
+
+  --border: #1b212a;
+  --edge: #232b35;
+  --edge-hover: #2e3a48;
+
+  --foreground: #c9d1d9;
+  --bright: #e6edf3;
+  --mid: #aeb9c6;
+  --muted: #9aa4b2;
+  --dim: #8d97a5;
+  --faint: #838d9b;
+  --header-idle: #8d97a5;
+
+  --attention: #e8a33d;
+  --working: #4c9eeb;
+  --absent: #5a6472;
+  --danger: #e5766a;
+  --ok: #57ab5a;
+  --danger-hover: #2a1518;
+
+  --primary: #274a73;
+  --primary-hover: #2e5788;
+  --primary-edge: #3d6fa3;
+  --primary-foreground: #dce8f5;
+
+  --selection: #2a4a6e;
+
+  --family-fable: #b18cff;
+  --family-mythos: #e27dd0;
+  --family-opus: #e8a33d;
+  --family-sonnet: #4c9eeb;
+  --family-haiku: #63cfa0;
+  --family-gpt: #e88d9a;
+  --family-gemini: #5cc8e0;
+  --family-unknown: #8d97a5;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #eceff3;
+  --panel: #f1f4f7;
+  --well: #e6eaef;
+  --pane: #f8fafc;
+  --surface: #ffffff;
+  --raised: #f4f6f9;
+  --hover: #e5eaf0;
+  --selected: #e8edf3;
+  --header-focus: #dde5ee;
+
+  --border: #d8dee6;
+  --edge: #c4ccd6;
+  --edge-hover: #aab4c1;
+
+  --foreground: #1c2530;
+  --bright: #0f141a;
+  --mid: #2c3742;
+  --muted: #4a5460;
+  --dim: #545d6a;
+  --faint: #5b6470;
+  --header-idle: #545d6a;
+
+  --attention: #9a6a00;
+  --working: #1a68c4;
+  --absent: #6b7280;
+  --danger: #c1362c;
+  --ok: #2e7d33;
+  --danger-hover: #fbeae8;
+
+  --primary: #2b6cb0;
+  --primary-hover: #245c98;
+  --primary-edge: #3f7cc0;
+  --primary-foreground: #ffffff;
+
+  --selection: #b6d4f5;
+
+  --family-fable: #6d3fd4;
+  --family-mythos: #b0348f;
+  --family-opus: #9a6a00;
+  --family-sonnet: #1a68c4;
+  --family-haiku: #0c7a52;
+  --family-gpt: #b23a4d;
+  --family-gemini: #0a7389;
+  --family-unknown: #545d6a;
+}
+
+/* `inline` makes each utility emit var(--role), so the [data-theme] blocks re-theme it. */
+@theme inline {
+  --color-background: var(--background);
+  --color-panel: var(--panel);
+  --color-well: var(--well);
+  --color-pane: var(--pane);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-header-focus: var(--header-focus);
+
+  --color-border: var(--border);
+  --color-edge: var(--edge);
+  --color-edge-hover: var(--edge-hover);
+
+  --color-foreground: var(--foreground);
+  --color-bright: var(--bright);
+  --color-mid: var(--mid);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-header-idle: var(--header-idle);
+
+  --color-attention: var(--attention);
+  --color-working: var(--working);
+  --color-absent: var(--absent);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-danger-hover: var(--danger-hover);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-edge: var(--primary-edge);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-selection: var(--selection);
+}
+
+@layer base {
+  /* env(safe-area-inset-*) resolves only with the viewport-fit=cover in internal/web/base.html. */
+  :root {
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-right: env(safe-area-inset-right, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-left: env(safe-area-inset-left, 0px);
+    /* 12px only where there is a top inset: min() clamps the scaled inset to 0 or 12px. */
+    --shell-top: calc(var(--safe-area-top) + min(12px, var(--safe-area-top) * 1000));
+  }
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html,
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-mono);
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* Hairline under Safari's tinted "Add to Dock" title bar. A pseudo-element, not
+     a border-top on body: a border would push body past the 100dvh shell and
+     summon a document scrollbar. pointer: fine keeps it off iOS standalone. */
+  @media (display-mode: standalone) and (pointer: fine) {
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: var(--border);
+      /* Below the focused pane's ring overlay (z-20, session-view.tsx). */
+      z-index: 15;
+      pointer-events: none;
+    }
+  }
+  /* iOS 26 blurs content under the status bar unless a solid, full-width fixed box
+     covers the top edge (WebKit's fixed color extension). WebKit hit-tests 4px below
+     the inset, so the box reaches 12px past it (--shell-top) and the shell pads by
+     the same amount. It keeps pointer events and has no backdrop-filter, because the
+     hit test skips either. Zero height wherever there is no top inset. */
+  @media (pointer: coarse) {
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: var(--shell-top);
+      background: var(--background);
+      z-index: 15;
+    }
+  }
+  ::selection {
+    background: var(--selection);
+    color: var(--bright);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--edge);
+    border-radius: 5px;
+    border: 2px solid var(--background);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--faint);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary-edge);
+    outline-offset: 2px;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  a,
+  summary,
+  label,
+  [role="button"],
+  [role="menuitem"] {
+    touch-action: manipulation;
+  }
+  /* 16px is iOS's no-zoom threshold for a focused field. */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  /* CodeMirror's contenteditable is not an input; same threshold. */
+  .cm-content,
+  .cm-gutters {
+    font-size: 16px;
+  }
+}
+
+/* Must match MOBILE_MIN_WIDTH_PX in workspace/breakpoints.ts. */
+@media (width < 900px) {
+  /* !important: the desktop width is a persisted inline style. */
+  aside[data-drawer] {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(85vw, 360px) !important;
+    padding-top: var(--shell-top);
+    transition: transform 0.2s ease;
+  }
+  aside[data-drawer="sidebar"] {
+    left: 0;
+    transform: translateX(-100%);
+  }
+  aside[data-drawer="inspector"],
+  aside[data-drawer="notebook"] {
+    right: 0;
+    transform: translateX(100%);
+  }
+  aside[data-drawer][data-open="true"] {
+    transform: translateX(0);
+  }
+  .panel-resize-handle {
+    display: none;
+  }
+}
+
+.notebook-markdown {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--mid);
+  word-break: break-word;
+}
+.notebook-markdown > :first-child {
+  margin-top: 0;
+}
+.notebook-markdown > :last-child {
+  margin-bottom: 0;
+}
+.notebook-markdown p,
+.notebook-markdown ul,
+.notebook-markdown ol,
+.notebook-markdown blockquote,
+.notebook-markdown pre,
+.notebook-markdown table {
+  margin: 0.5em 0;
+}
+.notebook-markdown h1,
+.notebook-markdown h2,
+.notebook-markdown h3,
+.notebook-markdown h4 {
+  margin: 0.8em 0 0.4em;
+  font-weight: 600;
+  color: var(--bright);
+  line-height: 1.3;
+}
+.notebook-markdown h1 {
+  font-size: 1.3em;
+}
+.notebook-markdown h2 {
+  font-size: 1.15em;
+}
+.notebook-markdown h3 {
+  font-size: 1.05em;
+}
+.notebook-markdown a {
+  color: var(--primary-edge);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.notebook-markdown a:hover {
+  color: var(--bright);
+}
+.notebook-markdown strong {
+  color: var(--bright);
+  font-weight: 600;
+}
+.notebook-markdown ul,
+.notebook-markdown ol {
+  padding-left: 1.4em;
+}
+.notebook-markdown li {
+  margin: 0.2em 0;
+}
+.notebook-markdown li::marker {
+  color: var(--faint);
+}
+.notebook-markdown code {
+  background: var(--well);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.92em;
+}
+.notebook-markdown pre {
+  background: var(--well);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 0.6em 0.75em;
+  overflow-x: auto;
+}
+.notebook-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+.notebook-markdown blockquote {
+  border-left: 2px solid var(--edge);
+  padding-left: 0.75em;
+  color: var(--dim);
+}
+.notebook-markdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.8em 0;
+}
+.notebook-markdown table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+.notebook-markdown th,
+.notebook-markdown td {
+  border: 1px solid var(--border);
+  padding: 0.3em 0.55em;
+  text-align: left;
+}
+.notebook-markdown th {
+  color: var(--bright);
+  font-weight: 600;
+}
+.notebook-markdown input[type="checkbox"] {
+  margin-right: 0.4em;
+  accent-color: var(--primary-edge);
+}
+.notebook-markdown ul:has(> li > input[type="checkbox"]) {
+  list-style: none;
+  padding-left: 0.2em;
+}
