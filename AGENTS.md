@@ -20,6 +20,7 @@ Run before declaring work complete; all green:
 - `make format`: apply formatting, Go and SPA.
 - `make web.install` runs `npm ci` in `web/`; a target that needs `web/node_modules` runs it once when the directory is missing. `make web.build` writes the bundle to `internal/web/dist`, `make web.dev` runs Vite.
 - `make docs`: regenerate the generated blocks in `docs/` after changing their source; a test fails when a page is stale.
+- `make schema`: regenerate `web/src/spa/api/schema.d.ts` and `internal/api/types.gen.go` from `api/openapi.json`. `make schema.check` (part of `make lint`) fails when either file differs from what the document generates.
 
 A change a user will notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, upgrade notes first. `make release-notes VERSION=<version>` prints a version's section; `docs/releasing.md` describes cutting a release.
 
@@ -33,6 +34,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 - **A new wire message** is three new files in `internal/wire`: `<type>.go`, `<type>_test.go` and `testdata/<type>.json`. Copy an existing message.
 - **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.
 - **Every outbound connection goes through `internal/outbound`**: `outbound.NewGate(...)`, then `gate.HTTPClient()` or `gate.DialContext(...)`. A new destination is one row in `outbound.Connections` plus `make docs`. A WebSocket dial always passes `gate.HTTPClient()`, because the library otherwise falls back to the default client unseen by the check.
+- **`api/openapi.json` is the API contract**, edited by hand; the SPA's types and the Go types in `internal/api` are generated from it and never edited. A new or changed endpoint is: the document, `make schema`, the route, and its line deleted from `api/pending-operations.txt` (the operations no route serves yet). A test fails a route under `/api/` the document lacks and an operation that is neither served nor pending. A route pattern is the document's method and path verbatim, parameter names included.
 - **A generated docs page** is one new file in `internal/docgen` that registers itself; `main.go` stays unchanged. Prose outside a page's markers is hand-written.
 - **The SPA lives in `web/`** (React, Vite; Node version in `web/.node-version`); its lint rules are `web/biome.json` and `ast-grep/rules/`, run from the repository root through `sgconfig.yml`. Effects and timers live only in `web/src/spa/hooks/`. A constant the SPA shares with the server is pinned by an SPA test that reads the Go source (`?raw` import), as `web/src/spa/workspace/file-drop.test.ts` does.
 - **Harness facts are read from `internal/harness`**: a spawn variable, a Config Dir path or a login filename typed as a literal elsewhere fails a test.
@@ -41,7 +43,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 ## Conventions
 
 - **The repository is public from commit one.** Code, tests, docs, commit messages, issues and pull requests hold no private hostname, email address, secret or absolute home path. Hosts are `customcode.example.com` and `*.example`; fixture Machines are `server`, `laptop`, `vm`.
-- **Code carries no comments**, in Go, TypeScript and TSX, tests included. A reason goes into a name, a test that fails when the reason is violated, `GLOSSARY.md`, `docs/architecture/` or an ADR. Allowed in Go: `//go:<name> ...` directives and `//nolint:<linter> // <reason>` in exactly that form.
+- **Code carries no comments**, in Go, TypeScript and TSX, tests included. A reason goes into a name, a test that fails when the reason is violated, `GLOSSARY.md`, `docs/architecture/` or an ADR. Allowed in Go: `//go:<name> ...` directives, `//nolint:<linter> // <reason>` in exactly that form, and the `// Code generated ... DO NOT EDIT.` header as the first line of a generated file.
 - Tests live in the external `_test` package and compare against typed-out expected values.
 - Units go into names: `timeoutSeconds`, `maxSizeMB`.
 - Errors are wrapped with `%w`. Outside tests, commands and requests carry a context (`exec.CommandContext`).
