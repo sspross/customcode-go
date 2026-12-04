@@ -38,6 +38,14 @@ unless the test lists it as something the page only shows: a link you click (a G
 repository, the releases page), the text of a command you copy, or a name inside an
 error message.
 
+## Editor Tunnel
+
+The Editor Tunnel is off until you enable it, per Machine. Enabling makes that
+Machine's Outpost download Microsoft's `code` CLI from the hosts in the table, unless
+`code` is already installed there, and asks you to log in with GitHub once. The page
+states this beside the enable control, so you read it before the download starts.
+Disabling removes the downloaded CLI, the service, the tunnel registration and the login.
+
 ## Not covered by the table
 
 - The Harness CLIs and Microsoft's `code` CLI are third-party programs. They open
