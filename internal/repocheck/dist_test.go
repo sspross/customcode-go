@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -35,13 +36,16 @@ var releaseBinaries = []releaseBinary{
 func makeDist(t *testing.T, version string) string {
 	t.Helper()
 	distDirectory := t.TempDir()
-	command := exec.Command("make", "-C", repositoryRoot(t), "dist", "DIST_DIR="+distDirectory, "VERSION="+version)
-	command.Env = environmentWithoutMakeVariables()
-	output, err := command.CombinedOutput()
-	if err != nil {
+	if output, err := makeDistInto(repositoryRoot(t), distDirectory, version); err != nil {
 		t.Fatalf("make dist: %v\n%s", err, output)
 	}
 	return distDirectory
+}
+
+func makeDistInto(root, distDirectory, version string) (output []byte, err error) {
+	command := exec.Command("make", "-C", root, "dist", "DIST_DIR="+distDirectory, "VERSION="+version)
+	command.Env = environmentWithoutMakeVariables()
+	return command.CombinedOutput()
 }
 
 func TestMakeDistWritesTheEightReleaseBinariesAndTheirChecksums(t *testing.T) {
@@ -186,8 +190,35 @@ func TestEveryServerReleaseBinaryEmbedsTheSPAAndNoOutpostDoes(t *testing.T) {
 }
 
 func TestEveryReleaseServerCarriesTheFourOutpostBuildsOfTheSameDist(t *testing.T) {
-	distDirectory := makeDist(t, "4.5.6-rc.2")
+	assertEveryServerCarriesTheOutpostBuildsBesideIt(t, makeDist(t, "4.5.6-rc.2"))
+}
 
+func TestTwoDistsOfOneCheckoutBuiltAtTheSameTimeEachCarryTheirOwnOutpostBuilds(t *testing.T) {
+	root := repositoryRoot(t)
+	type built struct {
+		distDirectory string
+		output        []byte
+		err           error
+	}
+	dists := []built{{distDirectory: t.TempDir()}, {distDirectory: t.TempDir()}}
+	var building sync.WaitGroup
+	for index, version := range []string{"4.5.6-rc.2", "4.5.7"} {
+		building.Go(func() {
+			dists[index].output, dists[index].err = makeDistInto(root, dists[index].distDirectory, version)
+		})
+	}
+	building.Wait()
+
+	for _, dist := range dists {
+		if dist.err != nil {
+			t.Fatalf("make dist: %v\n%s", dist.err, dist.output)
+		}
+		assertEveryServerCarriesTheOutpostBuildsBesideIt(t, dist.distDirectory)
+	}
+}
+
+func assertEveryServerCarriesTheOutpostBuildsBesideIt(t *testing.T, distDirectory string) {
+	t.Helper()
 	contents := map[string][]byte{}
 	for _, binary := range releaseBinaries {
 		content, err := os.ReadFile(filepath.Join(distDirectory, binary.name))
