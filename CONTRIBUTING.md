@@ -36,6 +36,7 @@ in `web/.node-version`.
 | `make lint` | runs the static checks for Go and the SPA |
 | `make format` | applies formatting |
 | `make docs` | regenerates the generated blocks in `docs/` |
+| `make schema` | regenerates the SPA and Go API types from `api/openapi.json` |
 | `make licenses` | checks the dependency licences |
 
 `make test` and `make lint` must pass before a change is merged; CI runs both, plus
