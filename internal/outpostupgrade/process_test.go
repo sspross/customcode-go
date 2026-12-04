@@ -3,12 +3,13 @@ package outpostupgrade_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -55,14 +56,16 @@ func startReleaseServer(t *testing.T, newBuildPath string, answersNewBuild bool)
 	}
 	release := &releaseServer{hellos: make(chan wire.Hello, 64), failures: make(chan wire.UpgradeFailed, 64)}
 	ctx, cancel := context.WithCancel(context.Background())
-	var handlers sync.WaitGroup
+	var handlers handlerCount
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+buildPath, func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write(newBuild)
 	})
 	mux.HandleFunc(wire.OutpostPath, func(writer http.ResponseWriter, request *http.Request) {
-		handlers.Add(1)
-		defer handlers.Done()
+		if !handlers.enter() {
+			return
+		}
+		defer handlers.leave()
 		conn, err := websocket.Accept(writer, request, nil)
 		if err != nil {
 			return
@@ -101,7 +104,7 @@ func startReleaseServer(t *testing.T, newBuildPath string, answersNewBuild bool)
 	t.Cleanup(func() {
 		cancel()
 		httpServer.CloseClientConnections()
-		handlers.Wait()
+		handlers.waitForAll()
 		httpServer.Close()
 	})
 	release.url = httpServer.URL
@@ -151,12 +154,24 @@ func runInstalledOutpost(t *testing.T, builtPath, serverURL string, windowSecond
 		"CUSTOMCODE_OUTPOST_CONFIG=" + configPath,
 		"CUSTOMCODE_OUTPOST_UPGRADE_WINDOW_SECONDS=" + windowSeconds,
 	}
-	if err := process.Start(); err != nil {
+	everyDescendantExited, heldByEveryDescendant, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = everyDescendantExited.Close() })
+	process.ExtraFiles = []*os.File{heldByEveryDescendant}
+	err = process.Start()
+	_ = heldByEveryDescendant.Close()
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		_ = process.Process.Signal(syscall.SIGTERM)
 		_ = process.Wait()
+		_ = everyDescendantExited.SetReadDeadline(time.Now().Add(processWaitSecond * time.Second))
+		if _, err := everyDescendantExited.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Errorf("processes the Outpost started still run in its home directory: %v", err)
+		}
 		if t.Failed() {
 			t.Logf("Outpost log:\n%s", stderr.String())
 		}

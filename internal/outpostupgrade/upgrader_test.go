@@ -47,20 +47,47 @@ type server struct {
 	answers     bool
 }
 
+type handlerCount struct {
+	lock    sync.Mutex
+	stopped bool
+	running sync.WaitGroup
+}
+
+func (count *handlerCount) enter() (admitted bool) {
+	count.lock.Lock()
+	defer count.lock.Unlock()
+	if count.stopped {
+		return false
+	}
+	count.running.Add(1)
+	return true
+}
+
+func (count *handlerCount) leave() { count.running.Done() }
+
+func (count *handlerCount) waitForAll() {
+	count.lock.Lock()
+	count.stopped = true
+	count.lock.Unlock()
+	count.running.Wait()
+}
+
 func startServer(t *testing.T) *server {
 	t.Helper()
 	stub := &server{t: t, connections: make(chan *websocket.Conn, 8), answers: true}
 	stub.served.Store("")
 	ctx, cancel := context.WithCancel(context.Background())
-	var handlers sync.WaitGroup
+	var handlers handlerCount
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+buildPath, func(writer http.ResponseWriter, _ *http.Request) {
 		stub.downloads.Add(1)
 		_, _ = writer.Write([]byte(stub.served.Load().(string)))
 	})
 	mux.HandleFunc(wire.OutpostPath, func(writer http.ResponseWriter, request *http.Request) {
-		handlers.Add(1)
-		defer handlers.Done()
+		if !handlers.enter() {
+			return
+		}
+		defer handlers.leave()
 		conn, err := websocket.Accept(writer, request, nil)
 		if err != nil {
 			return
@@ -79,14 +106,17 @@ func startServer(t *testing.T) *server {
 		if err := conn.Write(ctx, websocket.MessageText, helloOK); err != nil {
 			return
 		}
-		stub.connections <- conn
-		<-ctx.Done()
+		select {
+		case stub.connections <- conn:
+			<-ctx.Done()
+		case <-ctx.Done():
+		}
 	})
 	httpServer := httptest.NewServer(mux)
 	t.Cleanup(func() {
 		cancel()
 		httpServer.CloseClientConnections()
-		handlers.Wait()
+		handlers.waitForAll()
 		httpServer.Close()
 	})
 	stub.url = httpServer.URL
