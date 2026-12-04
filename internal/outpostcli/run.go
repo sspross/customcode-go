@@ -18,6 +18,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outpostdrop"
 	"github.com/sspross/customcode-go/internal/outpostpty"
 	"github.com/sspross/customcode-go/internal/outpostservice"
+	"github.com/sspross/customcode-go/internal/outposttunnel"
 	"github.com/sspross/customcode-go/internal/repostatus"
 )
 
@@ -82,6 +83,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	configDirs.Register(client, tools.Report)
 	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	osupdates.NewReporter(osupdates.ReporterOptions{Machine: osupdates.ThisMachine(), Logger: logger}).Register(client)
+	outposttunnel.New(outposttunnel.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	return client, terminals, nil
 }
 

@@ -154,6 +154,16 @@ the latest release is supported.
   which it lists in `.customcode-manifest.json` for `outpost uninstall`. A tar holding a
   link or a path outside the Config Dir is refused. An apply is tried three times; a
   failure is reported for that Harness alone and the other Harnesses still apply.
+- Editor Tunnel on the Machine: when you enable it, the Outpost logs Microsoft's
+  `code` CLI in with a GitHub device code, shown in the browser while the login waits,
+  and registers the tunnel as a service that outlives the Outpost. Restart installs
+  the service again; disable removes the service, the registration, the login and
+  what customcode stored for them, and so does `outpost uninstall`. The Outpost
+  reports the tunnel's state after every connect and every 60 seconds when it changed.
+  New outbound connection of the Outpost: on a Machine without a `code` CLI, enabling
+  downloads it once from `update.code.visualstudio.com`, which redirects to
+  `vscode.download.prss.microsoft.com`. The CLI's own connections to GitHub and to
+  Microsoft's tunnel relay are listed in `docs/what-leaves-your-machines.md`.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

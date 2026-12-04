@@ -209,9 +209,9 @@ function MachineSetup({ machine }: { machine: Machine | null }) {
           </>
         )}
         <p className="text-[11px] leading-relaxed text-dim">
-          Enabling installs Microsoft's VS Code CLI on the Machine and asks you to log
-          in with GitHub once, so ⌘O opens a Project here in your own editor. Skipping
-          costs nothing — nothing else on this checklist waits for it.
+          With the tunnel up, ⌘O opens a Project here in your own editor. It is off
+          until you enable it, and skipping costs nothing: nothing else on this
+          checklist waits for it.
         </p>
       </Step>
     </ViewShell>
@@ -474,7 +474,8 @@ function MachineDashboard({
         <span className="text-[11px] leading-relaxed text-dim">
           A VS Code Remote Tunnel run by this Machine's Outpost: with it up, ⌘O opens a
           Project here in your own desktop VS Code. Disabling removes everything the
-          enable created — the service, the tunnel registration and the login.
+          enable created: the service, the tunnel registration, the login and the
+          downloaded CLI.
         </span>
         {!live?.connected && (
           <span

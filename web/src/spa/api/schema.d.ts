@@ -1261,7 +1261,7 @@ export interface components {
          * Type
          * @enum {string}
          */
-        Type: "todo" | "note" | "prompt";
+        Type: "todo" | "prompt";
         /** NotebookItemIn */
         NotebookItemIn: {
             type: components["schemas"]["Type"];
