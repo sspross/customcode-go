@@ -19,6 +19,12 @@ the latest release is supported.
 
 ### Added
 
+- The user pages: `docs/install.md` (install script, plain binary, container, checking
+  a download, the setup link, uninstall), `docs/network.md` (the three ways to reach
+  the server, the URL, certificate files, changing the URL), `docs/machines.md`
+  (enrolling, what the Outpost does and writes, the service, removing) and
+  `docs/upgrading.md` (server and Outpost upgrades, the backup before a migration, no
+  rollback).
 - Release binaries of the server and the Outpost for Linux and macOS on amd64 and
   arm64, built reproducibly.
 - Per release: a `SHA256SUMS` file over the binaries, a GitHub build attestation for
