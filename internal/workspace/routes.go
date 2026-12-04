@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/sspross/customcode-go/internal/account"
-	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 )
 
@@ -15,15 +14,22 @@ const (
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		routes.Handle("GET "+MachinesPath, account.RequireSession(dependencies.Store, http.HandlerFunc(listMachines)))
-		routes.Handle("GET "+ProjectsPath, account.RequireSession(dependencies.Store, http.HandlerFunc(listProjects)))
+		spine := handlers{store: dependencies.Store}
+		for pattern, handler := range map[string]http.HandlerFunc{
+			"GET " + MachinesPath:                         spine.listMachines,
+			"POST " + MachinesPath:                        spine.createMachine,
+			"PATCH " + MachinesPath + "/{machine_id}":     spine.editMachine,
+			"DELETE " + MachinesPath + "/{machine_id}":    spine.deleteMachine,
+			"GET " + ProjectsPath:                         spine.listProjects,
+			"POST " + ProjectsPath:                        spine.createProject,
+			"PATCH " + ProjectsPath + "/{project_id}":     spine.editProject,
+			"DELETE " + ProjectsPath + "/{project_id}":    spine.deleteProject,
+			"POST " + ProjectsPath + "/{project_id}/open": spine.openProject,
+			"POST /api/sessions/{session_id}/terminals":   spine.createTerminal,
+			"DELETE /api/terminals/{terminal_id}":         spine.deleteTerminal,
+			"PUT /api/sessions/{session_id}/layout":       spine.saveLayout,
+		} {
+			routes.Handle(pattern, account.RequireSession(dependencies.Store, handler))
+		}
 	})
-}
-
-func listMachines(writer http.ResponseWriter, _ *http.Request) {
-	httpserver.WriteJSON(writer, http.StatusOK, []api.MachineOut{})
-}
-
-func listProjects(writer http.ResponseWriter, _ *http.Request) {
-	httpserver.WriteJSON(writer, http.StatusOK, []api.ProjectOut{})
 }

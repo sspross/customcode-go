@@ -44,3 +44,5 @@ the latest release is supported.
 - `customcode tailscale` prints the `tailscale serve` line it would run, asks, runs it
   and stores this node's https name as the URL. Declining changes nothing; `--yes`
   skips the question. The server uses the new URL after a restart.
+- Machines, Projects, their one Session and its Terminals are stored and served over
+  the API: create, list, edit and delete, opening a Project, and saving its layout.

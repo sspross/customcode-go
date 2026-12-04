@@ -37,6 +37,10 @@ func csrfTokenOf(ctx context.Context, opened *store.Store, sessionToken string) 
 	return hex.EncodeToString(mac.Sum(nil)), nil
 }
 
+func CSRFToken(ctx context.Context, opened *store.Store, sessionToken string) (string, error) {
+	return csrfTokenOf(ctx, opened, sessionToken)
+}
+
 func csrfTokenMatches(ctx context.Context, opened *store.Store, sessionToken, given string) (bool, error) {
 	expected, err := csrfTokenOf(ctx, opened, sessionToken)
 	if err != nil {
