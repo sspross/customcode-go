@@ -20,6 +20,8 @@ Run before declaring work complete; all green:
 - `make format`: apply formatting.
 - `make docs`: regenerate the generated blocks in `docs/` after changing their source; a test fails when a page is stale.
 
+A change a user will notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, upgrade notes first. `make release-notes VERSION=<version>` prints a version's section; `docs/releasing.md` describes cutting a release.
+
 A red check is fixed at its cause: keep every test, keep every hook (`--no-verify` stays unused).
 
 ## Architecture rules

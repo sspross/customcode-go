@@ -65,3 +65,15 @@ licenses:
 
 notices:
 	sh scripts/licenses.sh notices $(NOTICES_FILE)
+
+.PHONY: release-notes sbom
+
+CHANGELOG ?= CHANGELOG.md
+SBOM_FILE ?= sbom.cdx.json
+CYCLONEDX_GOMOD ?= go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+
+release-notes:
+	@go run ./internal/tools/releasenotes "$(VERSION)" "$(CHANGELOG)"
+
+sbom:
+	$(CYCLONEDX_GOMOD) mod -json -licenses -std -short-purls -noserial -notimestamp -output $(SBOM_FILE)

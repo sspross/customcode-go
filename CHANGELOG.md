@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to customcode are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Server and Outpost share
+one version number.
+
+Each section starts with its upgrade notes, when it has any. A new outbound connection
+of the server or the Outpost is named in the section of the release that adds it.
+
+## [Unreleased]
+
+### Added
+
+- Release binaries of the server and the Outpost for Linux and macOS on amd64 and
+  arm64, built reproducibly.
+- Per release: a `SHA256SUMS` file over the binaries, a GitHub build attestation for
+  each binary, a CycloneDX SBOM and a third-party notices file.

@@ -95,3 +95,63 @@ fails on any other licence and on a module whose licence it cannot identify.
 `make notices` writes `THIRD_PARTY_NOTICES`: each linked module with its version, its
 licence name and the licence text, sorted by module path. The file is generated for a
 release and is not checked in. `NOTICES_FILE=<path>` writes it elsewhere.
+
+## Cutting a release
+
+A release is a pushed tag `v<version>`. The tag starts `.github/workflows/release.yml`;
+nothing is published by hand.
+
+1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [<version>] - <YYYY-MM-DD>` and
+   put a new, empty `## [Unreleased]` above it. Upgrade notes come first in the
+   section. A pre-release (`0.2.0-rc.1`) has a section of its own.
+2. Check what the release text will be: `make release-notes VERSION=<version>`.
+3. Merge that to `main`, then tag the merged commit and push the tag:
+
+   ```
+   git tag v<version>
+   git push origin v<version>
+   ```
+
+The workflow then:
+
+1. reads the tag's `CHANGELOG.md` section and fails when there is none or it is empty;
+2. runs every job of `ci.yml` on the tagged commit;
+3. runs `make dist`, `make sbom` and `make notices`;
+4. attests the build provenance of the eight binaries named in `SHA256SUMS`;
+5. creates the GitHub release with `scripts/publish-release.sh`.
+
+Steps 3 to 5 run only when 1 and 2 passed, so a tag without a changelog section
+publishes nothing. A tag with a hyphen in it (`v0.2.0-rc.1`) becomes a pre-release,
+which GitHub never reports as the latest release.
+
+A release has eleven files: the eight binaries, `SHA256SUMS`, `sbom.cdx.json` and
+`THIRD_PARTY_NOTICES`. Its text is the changelog section, unchanged.
+
+A failed run is repeated with "Re-run jobs" once its cause is fixed on the tag's
+commit. A tag that needs another commit is deleted and pushed again only while no
+release exists for it; after that, the fix is a new version.
+
+To rehearse the workflow, commit a section for a throwaway version such as
+`0.0.0-dryrun.1` on a branch, tag that commit `v0.0.0-dryrun.1` and push the tag only.
+The hyphen makes it a pre-release. Delete the release and the tag afterwards.
+
+## Attestation
+
+Every release binary carries a GitHub build provenance attestation: a signed statement
+that the file with this SHA-256 digest was built by `release.yml` of this repository at
+the tagged commit. No GPG or cosign key exists. To check a downloaded binary:
+
+```
+gh attestation verify customcode-linux-amd64 --repo sspross/customcode-go
+```
+
+GitHub offers attestations for public repositories on every plan and for private
+repositories only on GitHub Enterprise Cloud.
+
+## SBOM
+
+`make sbom` writes `sbom.cdx.json` (`SBOM_FILE=<path>` writes it elsewhere): a
+CycloneDX document listing the Go modules the repository builds from, with versions,
+hashes and detected licences, and the Go standard library with the toolchain version.
+It carries no timestamp and no serial number, so two runs on one commit give the same
+file. The file is generated for a release and is not checked in.

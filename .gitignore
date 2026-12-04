@@ -2,3 +2,4 @@ bin/
 dist/
 node_modules/
 THIRD_PARTY_NOTICES
+sbom.cdx.json

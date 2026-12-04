@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    name: changelog section
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Read the tag's CHANGELOG.md section
+        run: make release-notes VERSION="${GITHUB_REF_NAME#v}"
+
+  checks:
+    name: checks
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci.yml
+
+  release:
+    name: release
+    needs: [notes, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the release binaries and SHA256SUMS
+        run: make dist VERSION="${GITHUB_REF_NAME#v}"
+      - run: cat dist/SHA256SUMS
+      - name: Write the SBOM
+        run: make sbom SBOM_FILE=dist/sbom.cdx.json
+      - name: Write the third-party notices
+        run: make notices NOTICES_FILE=dist/THIRD_PARTY_NOTICES
+      - name: Attest the build provenance of every binary
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/publish-release.sh "$GITHUB_REF_NAME"
