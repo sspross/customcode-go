@@ -34,6 +34,7 @@ export type OsUpdates = components["schemas"]["OsUpdatesOut"];
 export type Tools = components["schemas"]["ToolsOut"];
 
 export type StatusResult = components["schemas"]["StatusOut"];
+export type AgentState = components["schemas"]["AgentState"];
 
 export type Telemetry = components["schemas"]["TelemetryOut"];
 export type TerminalTelemetry = components["schemas"]["TerminalTelemetryOut"];

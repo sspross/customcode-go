@@ -24,6 +24,7 @@ import {
 } from "@/queries/use-projects";
 import { useRefreshRepoStatus } from "@/queries/use-repo-status";
 import { useStatus } from "@/queries/use-status";
+import { reportedAgentState } from "@/workspace/agent-state";
 import { MOBILE_MAX_WIDTH_PX } from "@/workspace/breakpoints";
 import { type Drawer, toggleDrawer } from "@/workspace/drawer";
 import { editorOpenForProject } from "@/workspace/editor-tunnel";
@@ -150,6 +151,15 @@ export function Workspace() {
   const { data: status } = useStatus(repoWatchProjectId);
   const projectHasLivePty = useCallback(
     (projectId: number) => status?.projects.includes(projectId) ?? false,
+    [status],
+  );
+  const projectAgentState = useCallback(
+    (projectId: number) => reportedAgentState(status?.project_agent_states, projectId),
+    [status],
+  );
+  const terminalAgentState = useCallback(
+    (terminalId: number) =>
+      reportedAgentState(status?.terminal_agent_states, terminalId),
     [status],
   );
   const machineConnected = useCallback(
@@ -480,6 +490,7 @@ export function Workspace() {
           rucksackActive={selection.kind === "rucksack"}
           globalNotebookActive={selection.kind === "global-notebook"}
           projectHasLivePty={projectHasLivePty}
+          projectAgentState={projectAgentState}
           machineConnected={machineConnected}
           machineOsUpdates={machineOsUpdates}
           drawerOpen={openDrawer === "sidebar"}
@@ -534,6 +545,7 @@ export function Workspace() {
             machinesLoaded={machines != null}
             hasMachine={(machines ?? []).length > 0}
             focusedTerminalId={focusedTerminalId}
+            terminalAgentState={terminalAgentState}
             onFocusTerminal={focusTerminal}
             onSplit={splitTerminal}
             onToggleMinified={minifyTerminal}

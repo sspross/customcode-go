@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from "react";
-import type { Machine, OsUpdates, Project } from "@/api/types";
+import type { AgentState, Machine, OsUpdates, Project } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { cn } from "@/lib/utils";
+import { agentStateLook } from "@/workspace/agent-state";
 import {
   MachineIcon,
   NotebookIcon,
@@ -29,6 +30,7 @@ interface SidebarProps {
   rucksackActive: boolean;
   globalNotebookActive: boolean;
   projectHasLivePty: (projectId: number) => boolean;
+  projectAgentState: (projectId: number) => AgentState | undefined;
   machineConnected: (machineId: number) => boolean;
   machineOsUpdates: (machineId: number) => OsUpdates | undefined;
   onSelectProject: (projectId: number) => void;
@@ -70,6 +72,7 @@ export function Sidebar({
   rucksackActive,
   globalNotebookActive,
   projectHasLivePty,
+  projectAgentState,
   machineConnected,
   machineOsUpdates,
   onSelectProject,
@@ -177,6 +180,7 @@ export function Sidebar({
       project={project}
       active={project.id === selectedProjectId}
       live={projectHasLivePty(project.id)}
+      agentState={projectAgentState(project.id)}
       onSelect={() => onSelectProject(project.id)}
       onOpenMenu={(x, y) => openProjectMenu(project, x, y)}
     />
@@ -438,17 +442,20 @@ function ProjectRow({
   project,
   active,
   live,
+  agentState,
   onSelect,
   onOpenMenu,
 }: {
   project: Project;
   active: boolean;
   live: boolean;
+  agentState: AgentState | undefined;
   onSelect: () => void;
   onOpenMenu: (x: number, y: number) => void;
 }) {
   const unlinked = project.machine_id == null;
   const color = project.color || undefined;
+  const presence = presenceLook(live, agentState);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click is a pointer-only shortcut; the "⋯" button inside is the keyboard/AT path to the same menu.
     <div
@@ -506,17 +513,25 @@ function ProjectRow({
         ⋯
       </button>
       <span
-        className={cn(
-          "flex-none text-[9px] leading-none",
-          live ? "text-ok" : "text-absent",
-        )}
-        title={live ? "A shell is running" : "No shell running"}
+        className={cn("flex-none text-[9px] leading-none", presence.tone)}
+        title={presence.title}
         data-testid="sidebar-presence"
+        data-agent-state={presence.agentState}
       >
-        {live ? "●" : "○"}
+        {presence.glyph}
       </span>
     </div>
   );
+}
+
+function presenceLook(
+  live: boolean,
+  agentState: AgentState | undefined,
+): { glyph: string; tone: string; title: string; agentState?: AgentState } {
+  if (!live) return { glyph: "○", tone: "text-absent", title: "No shell running" };
+  const look = agentStateLook(agentState);
+  if (!look) return { glyph: "●", tone: "text-ok", title: "A shell is running" };
+  return { ...look, agentState };
 }
 
 function RucksackRow({ active, onOpen }: { active: boolean; onOpen: () => void }) {
