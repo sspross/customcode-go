@@ -118,3 +118,67 @@ func TestRunSaysHelloWithTheConfiguredCredentialAndStopsOnSIGTERM(t *testing.T) 
 		t.Fatal("timed out waiting for run to stop")
 	}
 }
+
+func TestRunSpawnsAShellWhenTheServerAsksForATerminal(t *testing.T) {
+	results := make(chan wire.Message, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc(wire.OutpostPath, func(writer http.ResponseWriter, request *http.Request) {
+		conn, err := websocket.Accept(writer, request, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.CloseNow() }()
+		if _, _, err := conn.Read(request.Context()); err != nil {
+			return
+		}
+		helloOK, _ := wire.Encode(wire.HelloOK{MachineID: 1, Name: "vm", ServerVersion: "1.2.3"})
+		_ = conn.Write(request.Context(), websocket.MessageText, helloOK)
+		spawn, _ := wire.Encode(wire.Spawn{TerminalID: 7, Dir: t.TempDir(), Cols: 80, Rows: 24})
+		_ = conn.Write(request.Context(), websocket.MessageText, spawn)
+		for {
+			messageType, frame, err := conn.Read(request.Context())
+			if err != nil {
+				return
+			}
+			if messageType != websocket.MessageText {
+				continue
+			}
+			message, err := wire.Decode(frame)
+			if err != nil {
+				t.Errorf("decode %s: %v", frame, err)
+				return
+			}
+			select {
+			case results <- message:
+			default:
+			}
+		}
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	writeConfig(t, `{"endpoints":["`+server.URL+`"],"credential":"secret-credential"}`)
+	t.Setenv("SHELL", "/bin/sh")
+
+	exitCodes := make(chan int, 1)
+	go func() {
+		exitCode, _ := runOutpost("run")
+		exitCodes <- exitCode
+	}()
+
+	select {
+	case got := <-results:
+		if want := (wire.SpawnResult{TerminalID: 7, OK: true}); got != want {
+			t.Errorf("got %#v, want %#v", got, want)
+		}
+	case <-time.After(testWaitSeconds * time.Second):
+		t.Error("timed out waiting for the spawn_result")
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-exitCodes:
+	case <-time.After(testWaitSeconds * time.Second):
+		t.Fatal("timed out waiting for run to stop")
+	}
+}
