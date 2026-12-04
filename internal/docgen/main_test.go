@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,4 +35,28 @@ func TestTheHarnessPageIsRegistered(t *testing.T) {
 		}
 	}
 	t.Fatal("docs/harnesses.md is not registered")
+}
+
+func TestTheOutboundPageHasItsHandWrittenSections(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "docs", "what-leaves-your-machines.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(content)
+	for _, heading := range []string{
+		"## Outbound connections",
+		"## The browser",
+		"## Programs the Outpost runs",
+		"## Harness CLIs",
+		"## What a Machine sends to your own server",
+		"## What stays on the Machine",
+		"## Without internet",
+	} {
+		if !strings.Contains(page, "\n"+heading+"\n") {
+			t.Errorf("docs/what-leaves-your-machines.md has no section %q", heading)
+		}
+	}
+	if strings.Contains(page, "This page is a stub") {
+		t.Error("docs/what-leaves-your-machines.md still calls itself a stub")
+	}
 }
