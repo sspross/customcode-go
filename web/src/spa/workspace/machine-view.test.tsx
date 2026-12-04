@@ -2,7 +2,14 @@
 
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { EditorTunnel, Machine, MachineStatus, OsUpdates } from "@/api/types";
+import type {
+  EditorTunnel,
+  Machine,
+  MachineEnrollment,
+  MachineStatus,
+  OsUpdates,
+} from "@/api/types";
+import { NETWORK_DOCS_URL } from "@/lib/docs";
 import { tunnelReport } from "@/workspace/editor-tunnel-fixture";
 import { MachineView } from "@/workspace/machine-view";
 
@@ -13,6 +20,7 @@ const { enableMutate, restartMutate, disableMutate } = vi.hoisted(() => ({
 }));
 
 let machines: Machine[] = [];
+let mintedEnrollment: MachineEnrollment | null = null;
 let statusData: StatusStub | null = null;
 
 interface StatusStub {
@@ -31,7 +39,15 @@ vi.mock("@/queries/use-editor-tunnel", () => ({
 vi.mock("@/queries/use-machines", () => ({
   useMachines: () => ({ data: machines }),
   useCreateMachine: () => ({ mutate: vi.fn(), isPending: false }),
-  useMintEnrollToken: () => ({ mutate: vi.fn(), isPending: false }),
+  useMintEnrollToken: () => ({
+    mutate: (
+      _machineId: number,
+      options: { onSuccess: (enrollment: MachineEnrollment) => void },
+    ) => {
+      if (mintedEnrollment) options.onSuccess(mintedEnrollment);
+    },
+    isPending: false,
+  }),
 }));
 
 vi.mock("@/queries/use-projects", () => ({
@@ -98,6 +114,7 @@ afterEach(() => {
   restartMutate.mockReset();
   disableMutate.mockReset();
   machines = [];
+  mintedEnrollment = null;
   statusData = null;
 });
 
@@ -298,4 +315,52 @@ describe("the Machine dashboard's editor section", () => {
       "Machine is offline.",
     );
   });
+});
+
+describe("the install command of a minted enrollment", () => {
+  const COMMAND =
+    "curl -fsS http://localhost:8000/outpost/install.sh | sh -s -- --token one-time --url http://localhost:8000";
+
+  function enrollment(thisMachineOnly: boolean): MachineEnrollment {
+    return {
+      machine_id: MACHINE_ID,
+      name: "atlas",
+      enroll_token: "one-time",
+      install_command: COMMAND,
+      this_machine_only: thisMachineOnly,
+    };
+  }
+
+  const MINT_BUTTONS = [
+    { where: "the enroll checklist", enrolled: false, testId: "mint-token" },
+    { where: "the re-enroll row", enrolled: true, testId: "re-enroll" },
+  ];
+
+  for (const { where, enrolled, testId } of MINT_BUTTONS) {
+    it(`${where} notes that a localhost URL works on this machine only and links to the three ways`, () => {
+      machines = [machineRow({ enrolled })];
+      setStatus(false);
+      mintedEnrollment = enrollment(true);
+      const view = renderView();
+
+      fireEvent.click(view.getByTestId(testId));
+
+      expect(view.getByTestId("install-command").textContent).toBe(COMMAND);
+      const note = view.getByTestId("install-this-machine-only");
+      expect(note.textContent).toContain("this machine only");
+      expect(note.querySelector("a")?.getAttribute("href")).toBe(NETWORK_DOCS_URL);
+    });
+
+    it(`${where} shows no note for a URL other Machines reach`, () => {
+      machines = [machineRow({ enrolled })];
+      setStatus(false);
+      mintedEnrollment = enrollment(false);
+      const view = renderView();
+
+      fireEvent.click(view.getByTestId(testId));
+
+      expect(view.getByTestId("install-command").textContent).toBe(COMMAND);
+      expect(view.queryByTestId("install-this-machine-only")).toBeNull();
+    });
+  }
 });

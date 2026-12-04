@@ -4,6 +4,7 @@ import type { EditorTunnel, Machine, MachineEnrollment } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/command-row";
 import { Input } from "@/components/ui/input";
+import { NETWORK_DOCS_URL } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 import {
   useDisableEditorTunnel,
@@ -292,15 +293,7 @@ function InstallStep({
     <div className="flex flex-col gap-1.5">
       {enrollment ? (
         <>
-          <div className="flex items-start gap-1.5">
-            <pre
-              data-testid="install-command"
-              className="min-w-0 flex-1 overflow-auto rounded-md border border-border bg-well px-2.5 py-2 text-[11px] leading-relaxed whitespace-pre-wrap break-all text-mid"
-            >
-              {enrollment.install_command}
-            </pre>
-            <CopyButton text={enrollment.install_command} testId="copy-install" />
-          </div>
+          <InstallCommand enrollment={enrollment} />
           <span className="text-[11px] text-dim">
             Run on {machineName || "the host"}. The token inside is single-use and
             expires in 15 minutes —{" "}
@@ -317,6 +310,40 @@ function InstallStep({
       )}
       {error && <span className="text-[11px] text-danger">{error}</span>}
     </div>
+  );
+}
+
+function InstallCommand({ enrollment }: { enrollment: MachineEnrollment }) {
+  return (
+    <>
+      <div className="flex items-start gap-1.5">
+        <pre
+          data-testid="install-command"
+          className="min-w-0 flex-1 overflow-auto rounded-md border border-border bg-well px-2.5 py-2 text-[11px] leading-relaxed whitespace-pre-wrap break-all text-mid"
+        >
+          {enrollment.install_command}
+        </pre>
+        <CopyButton text={enrollment.install_command} testId="copy-install" />
+      </div>
+      {enrollment.this_machine_only && (
+        <span
+          className="text-[11px] leading-relaxed text-mid"
+          data-testid="install-this-machine-only"
+        >
+          The server's URL is localhost, so this command works on this machine only. For
+          a Machine elsewhere, give the server a URL it can reach:{" "}
+          <a
+            href={NETWORK_DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-mid underline decoration-edge underline-offset-2 hover:text-bright"
+          >
+            the three ways to reach the server
+          </a>
+          .
+        </span>
+      )}
+    </>
   );
 }
 
@@ -523,15 +550,7 @@ function ReEnrollRow({ machine }: { machine: Machine }) {
     <div className="flex flex-col gap-1.5">
       {enrollment ? (
         <>
-          <div className="flex items-start gap-1.5">
-            <pre
-              data-testid="install-command"
-              className="min-w-0 flex-1 overflow-auto rounded-md border border-border bg-well px-2.5 py-2 text-[11px] leading-relaxed whitespace-pre-wrap break-all text-mid"
-            >
-              {enrollment.install_command}
-            </pre>
-            <CopyButton text={enrollment.install_command} testId="copy-install" />
-          </div>
+          <InstallCommand enrollment={enrollment} />
           <span className="text-[11px] text-dim">
             Run on {machine.name || "the host"}. Single-use, 15-minute TTL — a re-enroll
             supersedes the old install.
