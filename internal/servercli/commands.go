@@ -6,6 +6,7 @@ func Commands() []cli.Command {
 	return []cli.Command{
 		serveCommand(),
 		setupLinkCommand(),
+		resetPasswordCommand(),
 		cli.VersionCommand(),
 	}
 }
