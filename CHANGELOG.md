@@ -60,6 +60,19 @@ the latest release is supported.
 - `customcode tailscale` prints the `tailscale serve` line it would run, asks, runs it
   and stores this node's https name as the URL. Declining changes nothing; `--yes`
   skips the question. The server uses the new URL after a restart.
+- A server install script for a Linux host with systemd, published with every release as
+  `install.sh`: `curl -fsSL https://github.com/sspross/customcode-go/releases/latest/download/install.sh | sh`.
+  It downloads the server binary and `SHA256SUMS` from the release, stops on a checksum
+  mismatch before any `sudo`, then names its three `sudo` actions and does them: the
+  binary at `/usr/local/bin/customcode`, the system user `customcode` with the data
+  directory `/var/lib/customcode`, and the systemd unit `customcode.service`. The server
+  listens on loopback. On a host with Tailscale it offers `customcode tailscale`; it
+  asks whether to enroll the host as the first Machine and runs the enroll command as
+  the invoking user; it ends with the SSH forward line while the URL is unset and the
+  setup link. Without a terminal it asks nothing and prints the commands. Running it
+  again upgrades in place and keeps data and settings; `sh -s -- --version <version>`
+  pins a release, and a pre-release is installed only that way. It connects to
+  `github.com` and `release-assets.githubusercontent.com` only.
 - Machines, Projects, their one Session and its Terminals are stored and served over
   the API: create, list, edit and delete, opening a Project, and saving its layout.
 - The server accepts a Machine's Outpost on `/ws/outpost/`, authenticated by the
