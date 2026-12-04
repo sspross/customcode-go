@@ -10,6 +10,7 @@ type Hello struct {
 	OS         string         `json:"os,omitempty"`
 	Arch       string         `json:"arch,omitempty"`
 	SHA256     string         `json:"sha256,omitempty"`
+	Config     ConfigStates   `json:"config,omitempty"`
 }
 
 type HelloTerminals []HelloTerminal

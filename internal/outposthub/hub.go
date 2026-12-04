@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -110,6 +112,16 @@ func (hub *Hub) Connection(machineID int) (*Connection, bool) {
 	defer hub.lock.RUnlock()
 	connection, connected := hub.connections[machineID]
 	return connection, connected
+}
+
+func (hub *Hub) Connections() []*Connection {
+	hub.lock.RLock()
+	defer hub.lock.RUnlock()
+	connections := make([]*Connection, 0, len(hub.connections))
+	for _, machineID := range slices.Sorted(maps.Keys(hub.connections)) {
+		connections = append(connections, hub.connections[machineID])
+	}
+	return connections
 }
 
 func (hub *Hub) adopt(connection *Connection) (superseded *Connection) {

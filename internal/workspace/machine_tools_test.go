@@ -98,8 +98,38 @@ func TestAMachineWithNoCLIAtAllListsEveryOneAsNull(t *testing.T) {
 
 	spine.waitUntil("the report is listed", func() bool { return spine.listedTools(machine.ID) != nil })
 	encoded, _ := json.Marshal(spine.listedTools(machine.ID))
-	if want := `{"agents":{"agy":null,"claude":null,"codex":null,"opencode":null,"pi":null},"gh":null,"config":{}}`; string(encoded) != want {
+	unknown := `{"verdict":"unknown","hash":null,"error":null}`
+	want := `{"agents":{"agy":null,"claude":null,"codex":null,"opencode":null,"pi":null},"gh":null,"config":{` +
+		`"antigravity":` + unknown + `,"claude":` + unknown + `,"codex":` + unknown + `,"opencode":` + unknown + `,"pi":` + unknown + `}}`
+	if string(encoded) != want {
 		t.Fatalf("tools = %s; want %s", encoded, want)
+	}
+}
+
+func TestTheServersVerdictOnEachConfigDirReachesTheMachineListAndTheStatusPoll(t *testing.T) {
+	spine := loggedInWithHub(t)
+	machine := fakeoutpost.Enroll(t, spine.server, spine.cookies, "laptop")
+	outpost := fakeoutpost.Connect(t, spine.endpoint, machine)
+
+	outpost.Send(wire.Tools{Config: wire.ConfigStates{
+		"claude":   {Hash: new("309373cf")},
+		"pi":       {Hash: new("309373cf"), Error: new("disk full")},
+		"opencode": {},
+	}})
+
+	spine.waitUntil("the report is listed", func() bool { return spine.listedTools(machine.ID) != nil })
+	want := map[string]api.ConfigStateOut{
+		"claude":      {Verdict: "current", Hash: new("309373cf")},
+		"pi":          {Verdict: "failed", Hash: new("309373cf"), Error: new("disk full")},
+		"opencode":    {Verdict: "pending"},
+		"codex":       {Verdict: "unknown"},
+		"antigravity": {Verdict: "unknown"},
+	}
+	for source, tools := range map[string]*api.ToolsOut{"machine list": spine.listedTools(machine.ID), "status poll": spine.polledTools("1")} {
+		if tools == nil || !reflect.DeepEqual(tools.Config, want) {
+			encoded, _ := json.Marshal(tools)
+			t.Fatalf("%s tools = %s; want the verdicts current, failed, pending and two unknown", source, encoded)
+		}
 	}
 }
 
