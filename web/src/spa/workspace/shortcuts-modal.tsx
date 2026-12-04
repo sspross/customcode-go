@@ -1,3 +1,4 @@
+import { RELEASES_URL } from "@/lib/releases";
 import { Modal } from "@/workspace/modal";
 
 export interface ShortcutReferenceRow {
@@ -44,13 +45,18 @@ export function ShortcutsModal({
         {CTRL_GOES_TO_THE_SHELL_NOTE}
       </p>
       {version && (
-        <p
-          className="text-[11px] text-mid"
-          title="customcode version (this checkout's commit)"
-          data-testid="shortcuts-version"
-        >
+        <p className="text-[11px] text-mid" data-testid="shortcuts-version">
           <span className="text-primary-edge">◧</span> customcode{" "}
-          <span className="text-faint">{version}</span>
+          <a
+            href={RELEASES_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="customcode version · open the releases page"
+            data-testid="shortcuts-version-link"
+            className="text-faint underline decoration-border underline-offset-2 hover:text-bright"
+          >
+            {version}
+          </a>
         </p>
       )}
     </Modal>

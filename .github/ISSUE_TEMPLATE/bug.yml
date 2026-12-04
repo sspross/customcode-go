@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Leave out private hostnames, email addresses and secrets.
+        A security problem is not reported here: use "Report a security vulnerability" on the previous page.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `customcode version`. If the Outpost's version differs, add the output of `outpost version` on the Machine.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install-form
+    attributes:
+      label: Install form
+      description: How the server was installed.
+      options:
+        - Install script
+        - Plain binary
+        - Container image
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Of the server and, when a Machine is involved, of that Machine. Name and version, with the architecture.
+      placeholder: "Server: Debian 13, amd64. Machine: macOS 26, arm64."
+    validations:
+      required: true
+  - type: input
+    id: harness
+    attributes:
+      label: Harness and its version
+      description: The coding agent CLI involved and its version, or "none".
+      placeholder: Claude Code 2.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server or Outpost output around the failure, with private values removed.
+      render: text
