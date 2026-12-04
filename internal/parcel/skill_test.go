@@ -133,3 +133,16 @@ func TestTheStatusVariantOfTheSkillCommandShowsEachDocumentedAnswer(t *testing.T
 		t.Errorf("an upload over the limit printed %q; want %q", overTheLimit, want)
 	}
 }
+
+func TestTheSkillPromisesNoRenderedFormOfAParcel(t *testing.T) {
+	text, err := fs.ReadFile(agentconfig.Tree(), skillPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, promise := range []string{"pdf", "print", "preview", "render"} {
+		if strings.Contains(strings.ToLower(string(text)), promise) {
+			t.Errorf("%s mentions %q; a Parcel reaches the user as the file that was mailed, a Markdown file as its .md source", skillPath, promise)
+		}
+	}
+}
