@@ -33,7 +33,7 @@ var Connections = []Connection{
 		Feature: "Editor Tunnel",
 		Program: Outpost,
 		Hosts:   []string{"update.code.visualstudio.com", "vscode.download.prss.microsoft.com"},
-		When:    "only when you enable the Editor Tunnel on that Machine",
+		When:    "when you enable the Editor Tunnel on a Machine that has no `code` CLI: one download of Microsoft's `code` CLI",
 	},
 	{
 		Feature: "Install and upgrade",

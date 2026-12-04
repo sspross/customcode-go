@@ -16,7 +16,7 @@ The table is generated from `internal/outbound`. Do not edit it by hand; run `ma
 | --- | --- | --- | --- |
 | Skill import | server | `codeload.github.com` | when you import or update a skill source |
 | Model-scoped weekly limit | Outpost | `api.anthropic.com` | while Claude Code runs on a Machine that holds a Claude Code login |
-| Editor Tunnel | Outpost | `update.code.visualstudio.com`, `vscode.download.prss.microsoft.com` | only when you enable the Editor Tunnel on that Machine |
+| Editor Tunnel | Outpost | `update.code.visualstudio.com`, `vscode.download.prss.microsoft.com` | when you enable the Editor Tunnel on a Machine that has no `code` CLI: one download of Microsoft's `code` CLI |
 | Install and upgrade | install script | `github.com`, `release-assets.githubusercontent.com` | when you run the install command |
 | Outpost to your own server | Outpost | your own server, at the URL the Outpost was enrolled with | always, while the Outpost runs |
 <!-- outbound-list:end -->
@@ -48,8 +48,16 @@ Disabling removes the downloaded CLI, the service, the tunnel registration and t
 
 ## Not covered by the table
 
-- The Harness CLIs and Microsoft's `code` CLI are third-party programs. They open
-  their own connections, and the gate does not see them.
+- The Harness CLIs are third-party programs. They open their own connections, and the
+  gate does not see them.
+- Microsoft's `code` CLI is a third-party program too. On a Machine where you enabled
+  the Editor Tunnel, the Outpost runs it for the login and to register the tunnel as
+  a service of its own. From then on the CLI keeps its own connections: to GitHub for
+  the device login and to Microsoft's tunnel relay, which carries your editor's
+  traffic to the Machine. Disabling the tunnel, removing the Machine with its
+  Outpost, or `outpost uninstall` removes the service, the registration, the login
+  and the downloaded CLI. On every Machine that has a `code` CLI the Outpost also
+  runs `code tunnel status` once a minute to read the tunnel's state.
 
 This page is a stub. What a Machine sends to your own server and the Harness CLI
 paragraph are written with the features they describe.
