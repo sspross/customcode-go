@@ -3,6 +3,8 @@ import { vi } from "vitest";
 const CONNECTING = 0;
 const OPEN = 1;
 const CLOSED = 3;
+const NORMAL_CLOSURE_CODE = 1000;
+const ABNORMAL_CLOSURE_CODE = 1006;
 
 export class FakeWebSocket {
   static readonly CONNECTING = CONNECTING;
@@ -15,7 +17,7 @@ export class FakeWebSocket {
   readonly sent: (string | Uint8Array)[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
   closeCalls = 0;
 
   constructor(url: string, onCreated: (socket: FakeWebSocket) => void) {
@@ -31,7 +33,7 @@ export class FakeWebSocket {
     this.closeCalls += 1;
     if (this.readyState === CLOSED) return;
     this.readyState = CLOSED;
-    this.onclose?.();
+    this.onclose?.({ code: NORMAL_CLOSURE_CODE });
   }
 
   serverAccepts(): void {
@@ -52,9 +54,13 @@ export class FakeWebSocket {
   }
 
   serverDrops(): void {
+    this.serverClosesWith(ABNORMAL_CLOSURE_CODE);
+  }
+
+  serverClosesWith(closeCode: number): void {
     if (this.readyState === CLOSED) return;
     this.readyState = CLOSED;
-    this.onclose?.();
+    this.onclose?.({ code: closeCode });
   }
 
   sentText(): string[] {
