@@ -50,6 +50,7 @@ type terminal struct {
 	exitCode    *int
 	reports     osc7501.Parser
 	agentState  agentstate.Terminal
+	reporter    *reporterWatch
 }
 
 func windowSize(cols, rows int) *pty.Winsize {
@@ -139,14 +140,19 @@ func (terminal *terminal) sendOutput(output []byte) {
 		return
 	}
 	terminal.forward(output)
+	reported := false
 	for _, event := range terminal.reports.Feed(output) {
 		if event.Kind == osc7501.Query {
 			terminal.input.add([]byte(osc7501.Reply))
 			continue
 		}
+		reported = true
 		if shown, changed := terminal.agentState.Apply(event); changed {
 			terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
 		}
+	}
+	if reported {
+		terminal.followReporter()
 	}
 }
 
@@ -183,9 +189,8 @@ func (terminal *terminal) reportExit(exitCode *int) {
 	if terminal.endedSilently() {
 		return
 	}
-	if shown, changed := terminal.agentState.ReporterEnded(); changed {
-		terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
-	}
+	terminal.stopFollowingReporter()
+	terminal.clearAgentState()
 	terminal.exitCode = exitCode
 	terminal.exited.Store(true)
 	if terminal.liveSession == nil {
@@ -238,6 +243,7 @@ func (terminal *terminal) endSilently(ctx context.Context, session *outpost.Sess
 	terminal.cancel()
 	terminal.sendLock.Lock()
 	terminal.silenced = true
+	terminal.stopFollowingReporter()
 	if shown, changed := terminal.agentState.ReporterEnded(); changed {
 		terminal.reportAgentState(ctx, session, shown)
 	}
