@@ -11,7 +11,7 @@ import {
 function item(partial: Partial<NotebookItem>): NotebookItem {
   return {
     id: 1,
-    type: "note",
+    type: "prompt",
     title: "t",
     body: "",
     done: false,
@@ -23,16 +23,16 @@ function item(partial: Partial<NotebookItem>): NotebookItem {
 }
 
 describe("partitionItems", () => {
-  it("splits todos from notes and prompts", () => {
+  it("splits todos from prompts", () => {
     const items = [
       item({ id: 1, type: "todo" }),
-      item({ id: 2, type: "note" }),
+      item({ id: 2, type: "prompt" }),
       item({ id: 3, type: "prompt" }),
       item({ id: 4, type: "todo" }),
     ];
-    const { todos, notes } = partitionItems(items);
+    const { todos, prompts } = partitionItems(items);
     expect(todos.map((i) => i.id)).toEqual([1, 4]);
-    expect(notes.map((i) => i.id)).toEqual([2, 3]);
+    expect(prompts.map((i) => i.id)).toEqual([2, 3]);
   });
 
   it("preserves the server's newest-first order within each group", () => {
@@ -45,7 +45,7 @@ describe("partitionItems", () => {
   });
 
   it("returns empty groups for an empty list", () => {
-    expect(partitionItems([])).toEqual({ todos: [], notes: [] });
+    expect(partitionItems([])).toEqual({ todos: [], prompts: [] });
   });
 });
 
@@ -65,9 +65,8 @@ describe("copyTextFor", () => {
 });
 
 describe("typeLabel", () => {
-  it("labels the three known types", () => {
+  it("labels the two known types", () => {
     expect(typeLabel("todo")).toBe("todo");
-    expect(typeLabel("note")).toBe("note");
     expect(typeLabel("prompt")).toBe("prompt");
   });
 
@@ -89,11 +88,9 @@ describe("insertsOnCardClick", () => {
     expect(insertsOnCardClick("prompt", "", true)).toBe(false);
   });
 
-  it("never inserts a todo or note on card click, host or not", () => {
+  it("never inserts a todo on card click, host or not", () => {
     expect(insertsOnCardClick("todo", "body", true)).toBe(false);
-    expect(insertsOnCardClick("note", "body", true)).toBe(false);
     expect(insertsOnCardClick("todo", "body", false)).toBe(false);
-    expect(insertsOnCardClick("note", "body", false)).toBe(false);
   });
 });
 
@@ -102,8 +99,7 @@ describe("typeTone", () => {
     expect(typeTone("prompt")).toBe("text-primary-edge");
   });
 
-  it("gives todos and notes their own quiet tones", () => {
+  it("gives todos their own quiet tone", () => {
     expect(typeTone("todo")).toBe("text-ok");
-    expect(typeTone("note")).toBe("text-dim");
   });
 });

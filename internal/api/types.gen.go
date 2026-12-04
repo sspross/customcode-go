@@ -494,6 +494,5 @@ type Type string
 
 const (
 	TypeTodo   Type = "todo"
-	TypeNote   Type = "note"
 	TypePrompt Type = "prompt"
 )
