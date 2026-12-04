@@ -54,9 +54,6 @@ type change struct {
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
 		live := liveOf(dependencies.Hub)
-		dependencies.Hub.OnConnect(func(_ context.Context, connection *outposthub.Connection, _ wire.Hello) {
-			live.expectFirstReportOver(connection)
-		})
 		outposthub.Handle(dependencies.Hub, func(ctx context.Context, connection *outposthub.Connection, status wire.EditorTunnelStatus) error {
 			return live.take(ctx, dependencies.Store, connection, status)
 		})
@@ -123,7 +120,7 @@ func (live *liveTunnels) change(ctx context.Context, opened *store.Store, machin
 	if err := transaction.Commit(); err != nil {
 		return fmt.Errorf("commit the editor tunnel change: %w", err)
 	}
-	live.theUserDecided(machineID)
+	live.theUserDecidedOver(connection)
 	if message.Action == wire.EditorTunnelEnable {
 		live.forgetReportOf(machineID)
 	}
@@ -197,6 +194,8 @@ func (live *liveTunnels) tearDownBeforeRemoval(ctx context.Context, removal work
 	if removal.Connection != nil && ownsTunnelState {
 		_ = removal.Connection.Send(wire.EditorTunnel{Action: wire.EditorTunnelDisable})
 	}
-	live.theUserDecided(removal.MachineID)
+	if removal.Connection != nil {
+		live.theUserDecidedOver(removal.Connection)
+	}
 	live.forgetReportOf(removal.MachineID)
 }

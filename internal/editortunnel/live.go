@@ -10,10 +10,10 @@ import (
 )
 
 type liveTunnels struct {
-	hub                 *outposthub.Hub
-	lock                sync.Mutex
-	lastReport          map[int]api.EditorTunnelReportOut
-	awaitingFirstReport map[int]*outposthub.Connection
+	hub         *outposthub.Hub
+	lock        sync.Mutex
+	lastReport  map[int]api.EditorTunnelReportOut
+	settledOver map[int]*outposthub.Connection
 }
 
 var (
@@ -27,15 +27,9 @@ func liveOf(hub *outposthub.Hub) *liveTunnels {
 	if live, known := liveByHub[hub]; known {
 		return live
 	}
-	live := &liveTunnels{hub: hub, lastReport: map[int]api.EditorTunnelReportOut{}, awaitingFirstReport: map[int]*outposthub.Connection{}}
+	live := &liveTunnels{hub: hub, lastReport: map[int]api.EditorTunnelReportOut{}, settledOver: map[int]*outposthub.Connection{}}
 	liveByHub[hub] = live
 	return live
-}
-
-func (live *liveTunnels) expectFirstReportOver(connection *outposthub.Connection) {
-	live.lock.Lock()
-	defer live.lock.Unlock()
-	live.awaitingFirstReport[connection.MachineID()] = connection
 }
 
 func (live *liveTunnels) keep(connection *outposthub.Connection, status wire.EditorTunnelStatus, reportedAt time.Time) (isFirstOfItsConnection bool) {
@@ -49,10 +43,10 @@ func (live *liveTunnels) keep(connection *outposthub.Connection, status wire.Edi
 		Error:           status.Error,
 		ReportedAt:      reportedAt,
 	}
-	if live.awaitingFirstReport[machineID] != connection {
+	if live.settledOver[machineID] == connection {
 		return false
 	}
-	delete(live.awaitingFirstReport, machineID)
+	live.settledOver[machineID] = connection
 	return true
 }
 
@@ -71,10 +65,10 @@ func (live *liveTunnels) reportsATunnel(machineID int) bool {
 	return report != nil && report.State != wire.EditorTunnelOff
 }
 
-func (live *liveTunnels) theUserDecided(machineID int) {
+func (live *liveTunnels) theUserDecidedOver(connection *outposthub.Connection) {
 	live.lock.Lock()
 	defer live.lock.Unlock()
-	delete(live.awaitingFirstReport, machineID)
+	live.settledOver[connection.MachineID()] = connection
 }
 
 func (live *liveTunnels) forgetReportOf(machineID int) {

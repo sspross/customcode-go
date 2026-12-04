@@ -1,6 +1,7 @@
 package editortunnel_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/sspross/customcode-go/internal/apitest"
 	_ "github.com/sspross/customcode-go/internal/editortunnel"
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
+	"github.com/sspross/customcode-go/internal/outposthub"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	_ "github.com/sspross/customcode-go/internal/statuspoll"
 	"github.com/sspross/customcode-go/internal/wire"
@@ -352,6 +354,28 @@ func TestAChangeAskedForBeforeTheFirstReportIsNotOverruledByIt(t *testing.T) {
 	laptop, outpost := stack.connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
+
+	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelOff})
+
+	outpost.ExpectNothing()
+}
+
+func TestAChangeAskedForWhileTheConnectHooksStillRunIsNotOverruledByTheFirstReport(t *testing.T) {
+	hub := outposthub.New()
+	connectHooksMayGoOn := make(chan struct{})
+	testEnded := t.Context().Done()
+	hub.OnConnect(func(context.Context, *outposthub.Connection, wire.Hello) {
+		select {
+		case <-connectHooksMayGoOn:
+		case <-testEnded:
+		}
+	})
+	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
+	stack := stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
+	laptop, outpost := stack.connected("laptop")
+	stack.accepted(enablePath, laptop.ID)
+	expectNext(t, outpost, enableLaptop)
+	close(connectHooksMayGoOn)
 
 	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelOff})
 
