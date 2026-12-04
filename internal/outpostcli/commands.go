@@ -10,5 +10,6 @@ func Commands() []cli.Command {
 		cli.VersionCommand(),
 		runCommand(),
 		InstallCommand(outpostservice.ThisMachine),
+		UninstallCommand(outpostservice.ThisMachine),
 	}
 }
