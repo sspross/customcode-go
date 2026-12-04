@@ -52,6 +52,8 @@ function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
       layout={current}
       openFailed={false}
       sessionLoaded={true}
+      machinesLoaded={true}
+      hasMachine={true}
       focusedTerminalId={7}
       onFocusTerminal={() => {}}
       onSplit={spies.onSplit}
@@ -68,6 +70,7 @@ function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
       onOpenTerminal={() => {}}
       onResize={() => {}}
       onCommitLayout={() => {}}
+      onAddMachine={() => {}}
       onNewProject={() => {}}
       onLinkMachine={() => {}}
     />
@@ -225,6 +228,8 @@ it("drops a pending single restore when its Terminal leaves the layout", () => {
       layout={layout}
       openFailed={false}
       sessionLoaded={true}
+      machinesLoaded={true}
+      hasMachine={true}
       focusedTerminalId={8}
       onFocusTerminal={() => {}}
       onSplit={() => {}}
@@ -235,6 +240,7 @@ it("drops a pending single restore when its Terminal leaves the layout", () => {
       onOpenTerminal={() => {}}
       onResize={() => {}}
       onCommitLayout={() => {}}
+      onAddMachine={() => {}}
       onNewProject={() => {}}
       onLinkMachine={() => {}}
     />
@@ -255,4 +261,101 @@ it("pins every pane header to one dock row's height, so the dock is laid out by 
   for (const header of headers) {
     expect(header.className.split(" ")).toContain(`h-[${DOCK_ROW_HEIGHT_PX}px]`);
   }
+});
+
+function renderEmptyState({
+  project,
+  machinesLoaded = true,
+  hasMachine,
+  onAddMachine = () => {},
+  onNewProject = () => {},
+  onOpenTerminal = () => {},
+}: {
+  project: Project | null;
+  machinesLoaded?: boolean;
+  hasMachine: boolean;
+  onAddMachine?: () => void;
+  onNewProject?: () => void;
+  onOpenTerminal?: () => void;
+}): HTMLElement {
+  return render(
+    <SessionView
+      project={project}
+      layout={null}
+      openFailed={false}
+      sessionLoaded={true}
+      machinesLoaded={machinesLoaded}
+      hasMachine={hasMachine}
+      focusedTerminalId={null}
+      onFocusTerminal={() => {}}
+      onSplit={() => {}}
+      onToggleMinified={() => {}}
+      onMinimizeOthers={() => {}}
+      onClose={() => {}}
+      onDropFiles={() => {}}
+      onOpenTerminal={onOpenTerminal}
+      onResize={() => {}}
+      onCommitLayout={() => {}}
+      onAddMachine={onAddMachine}
+      onNewProject={onNewProject}
+      onLinkMachine={() => {}}
+    />,
+  ).container;
+}
+
+function buttonLabels(container: HTMLElement): (string | null)[] {
+  return Array.from(container.querySelectorAll("button")).map(
+    (button) => button.textContent,
+  );
+}
+
+describe("SessionView empty states", () => {
+  it("names only Enroll a Machine while there is no Machine", () => {
+    const onAddMachine = vi.fn();
+    const container = renderEmptyState({
+      project: null,
+      hasMachine: false,
+      onAddMachine,
+    });
+
+    expect(buttonLabels(container)).toEqual(["Enroll a Machine"]);
+    fireEvent.click(within(container).getByRole("button"));
+    expect(onAddMachine).toHaveBeenCalledTimes(1);
+  });
+
+  it("names only Add a Project once a Machine exists without a Project", () => {
+    const onNewProject = vi.fn();
+    const container = renderEmptyState({
+      project: null,
+      hasMachine: true,
+      onNewProject,
+    });
+
+    expect(buttonLabels(container)).toEqual(["Add a Project"]);
+    fireEvent.click(within(container).getByRole("button"));
+    expect(onNewProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("names only Open a Terminal for a Project with no Terminal", () => {
+    const onOpenTerminal = vi.fn();
+    const container = renderEmptyState({
+      project: PROJECT,
+      hasMachine: true,
+      onOpenTerminal,
+    });
+
+    expect(buttonLabels(container)).toEqual(["Open a Terminal"]);
+    fireEvent.click(within(container).getByRole("button"));
+    expect(onOpenTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  it("names no next action before the Machines are known", () => {
+    const container = renderEmptyState({
+      project: null,
+      machinesLoaded: false,
+      hasMachine: false,
+    });
+
+    expect(buttonLabels(container)).toEqual([]);
+  });
 });

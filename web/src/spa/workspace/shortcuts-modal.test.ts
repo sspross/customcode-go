@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { RELEASES_URL } from "@/lib/releases";
 import {
   CTRL_GOES_TO_THE_SHELL_NOTE,
   SHORTCUT_REFERENCE,
@@ -47,10 +48,25 @@ describe("ShortcutsModal", () => {
     expect(text.endsWith("◧ customcode abc1234")).toBe(true);
   });
 
-  it("styles the mark and the version like the old identity", () => {
-    const markup = render("abc1234");
-    expect(markup).toContain('<span class="text-primary-edge">◧</span>');
-    expect(markup).toContain('<span class="text-faint">abc1234</span>');
+  it("styles the mark like the old identity", () => {
+    expect(render("1.4.0")).toContain('<span class="text-primary-edge">◧</span>');
+  });
+
+  it("links the version to the releases page", () => {
+    const link = /<a [^>]*data-testid="shortcuts-version-link"[^>]*>([^<]*)<\/a>/.exec(
+      render("1.4.0"),
+    );
+    expect(link?.[1]).toBe("1.4.0");
+    expect(link?.[0]).toContain(
+      'href="https://github.com/sspross/customcode-go/releases"',
+    );
+    expect(link?.[0]).toContain('rel="noreferrer"');
+    expect(link?.[0]).toContain('target="_blank"');
+    expect(RELEASES_URL).toBe("https://github.com/sspross/customcode-go/releases");
+  });
+
+  it("no longer describes the version as a checkout", () => {
+    expect(render("1.4.0")).not.toContain("checkout");
   });
 
   it("shows no version foot without a version", () => {

@@ -12,6 +12,7 @@ import {
   RucksackIcon,
 } from "@/workspace/icons";
 import { OsUpdatesMarker } from "@/workspace/machine-rows";
+import { ADD_A_PROJECT, ENROLL_A_MACHINE } from "@/workspace/next-action";
 import { PanelResizeHandle } from "@/workspace/panel-resize";
 import { groupProjectsByMachine, type SidebarView } from "@/workspace/sidebar-view";
 import { SidebarViewSwitch } from "@/workspace/sidebar-view-switch";
@@ -208,6 +209,7 @@ export function Sidebar({
             projects={projects}
             isLoading={isLoading}
             onAddMachine={onAddMachine}
+            onNewProject={() => onNewProject()}
             projectRow={projectRow}
             machineRow={machineRow}
           />
@@ -270,6 +272,7 @@ interface ListsProps {
   projects: Project[];
   isLoading: boolean;
   onAddMachine: () => void;
+  onNewProject: () => void;
   projectRow: (project: Project) => ReactNode;
   machineRow: (machine: Machine) => ReactNode;
 }
@@ -282,7 +285,7 @@ function SplitLists({
   projectRow,
   machineRow,
   onNewProject,
-}: ListsProps & { onNewProject: () => void }) {
+}: ListsProps) {
   return (
     <>
       <SectionHeader
@@ -291,9 +294,12 @@ function SplitLists({
       />
       <RowList>
         {projects.map(projectRow)}
-        {!isLoading && projects.length === 0 && (
-          <EmptyList label="New Project" onClick={onNewProject} />
-        )}
+        <NoProjectsYet
+          machines={machines}
+          projects={projects}
+          isLoading={isLoading}
+          onNewProject={onNewProject}
+        />
       </RowList>
 
       <MachinesHeader onAddMachine={onAddMachine} />
@@ -316,6 +322,7 @@ function ByMachineLists({
   onAddMachine,
   projectRow,
   machineRow,
+  onNewProject,
 }: ListsProps) {
   const { groups, noMachine } = groupProjectsByMachine(machines, projects);
   return (
@@ -336,6 +343,12 @@ function ByMachineLists({
           machines={machines}
           isLoading={isLoading}
           onAddMachine={onAddMachine}
+        />
+        <NoProjectsYet
+          machines={machines}
+          projects={projects}
+          isLoading={isLoading}
+          onNewProject={onNewProject}
         />
       </RowList>
       {noMachine.length > 0 && (
@@ -403,7 +416,22 @@ function NoMachinesYet({
   onAddMachine: () => void;
 }) {
   if (isLoading || machines.length > 0) return null;
-  return <EmptyList label="Add Machine" onClick={onAddMachine} />;
+  return <EmptyList label={ENROLL_A_MACHINE} onClick={onAddMachine} />;
+}
+
+function NoProjectsYet({
+  machines,
+  projects,
+  isLoading,
+  onNewProject,
+}: {
+  machines: Machine[];
+  projects: Project[];
+  isLoading: boolean;
+  onNewProject: () => void;
+}) {
+  if (isLoading || machines.length === 0 || projects.length > 0) return null;
+  return <EmptyList label={ADD_A_PROJECT} onClick={onNewProject} />;
 }
 
 function ProjectRow({
@@ -695,7 +723,12 @@ function ColorPicker({
 function EmptyList({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <div className="flex flex-col px-3 py-4">
-      <Button variant="primary" onClick={onClick} className="self-start">
+      <Button
+        variant="primary"
+        onClick={onClick}
+        className="self-start"
+        data-testid="empty-state-action"
+      >
         {label}
       </Button>
     </div>

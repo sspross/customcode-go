@@ -40,7 +40,7 @@ header.
   as a header, so its setup and menu stay reachable. Projects whose Machine is gone
   sit in a last group, "No Machine". One "Machines" header carries + Add Machine;
   New Project lives in each Machine's ⋯ menu as "New Project…", with that Machine
-  preselected. No Machines at all shows the Add Machine button, plus the "No
+  preselected. No Machines at all shows the Enroll a Machine button, plus the "No
   Machine" group if any Project needs it. Groups do not collapse (see Panel
   collapse-to-rail).
 
@@ -300,11 +300,19 @@ view, a singleton sidebar entry beside the Rucksack.
 ## Empty / zero-Terminal Session
 
 A Session starts with no Terminals and closing the last pane is allowed, a
-zero-Terminal Session is a legal, stable state showing an **Open Terminal**
+zero-Terminal Session is a legal, stable state showing an **Open a Terminal**
 call-to-action. There is no "keep at least one Terminal" guard. **Empty states are
 just the button**: no explainer copy above a call-to-action whose label already says
 everything; help text appears only where it earns its place (e.g. a failure's real
 stderr).
+
+**One next action at a time.** A fresh install is led by its empty states, not by a
+wizard, and each state names exactly one action: with no Machine the Sidebar and the
+main area both show **Enroll a Machine** and nothing about Projects; with a Machine
+and no Project they show **Add a Project**; a Project with no Terminal shows **Open a
+Terminal**. The Sidebar's header + buttons stay, as the way to add a second one. Until
+the Machine list has loaded the main area shows no button, so the first paint never
+names the wrong step.
 
 ## File drops
 
@@ -338,7 +346,8 @@ sanitized lowercase basename), so screenshot names come out prompt-safe.
   unreachable — shell may still be running"), clearing on reconnect. A banner, never a
   dead card: nothing died, and the honest claim is "can't see it", not "gone".
 - **Reconnecting**: transient pane overlay after a network blip; auto-resync.
-- **No Projects yet**: "New Project" call-to-action, button only.
+- **No Projects yet**: "Add a Project" call-to-action, button only; "Enroll a
+  Machine" instead while there is no Machine.
 
 ## Mobile
 
@@ -405,9 +414,10 @@ unchanged: everything lives under the shared `md` boundary (`<900px`,
 ## Version & the mark
 
 customcode's identity is the name plus the mark **◧** (U+25E7), there is no logo. The
-version is the running checkout's short git hash (`-dirty` when the tree is dirty),
-shown at the foot of the shortcuts modal as `◧ customcode <version>`, **the only
-version string in the product**. It left the status bar to make room for the sidebar
+version is the running release number, shown at the foot of the shortcuts modal as
+`◧ customcode <version>`, **the only version string in the product**. The number is a
+link to the releases page, opened in a new tab: the server never checks for updates,
+so the link is how a user finds out whether a newer release exists. It left the status bar to make room for the sidebar
 view switch: it is read when checking a deploy, not glanced at. Every per-Machine row shows a *state* instead (`outpost`: script-hash
 comparison; `config dir`: content-hash attestation), because parallel version strings
 asked the user to compare them, and most deploys turned rows orange over
