@@ -91,6 +91,11 @@ FROZEN_OUTPOST_TAG ?=
 test.frozen-upgrade:
 	FROZEN_OUTPOST_TAG=$(FROZEN_OUTPOST_TAG) sh scripts/test-frozen-upgrade.sh
 
+.PHONY: test.offline
+
+test.offline:
+	OFFLINE_CORE_REQUIRED=1 go test -count=1 -v -run '^TestWithTheNetworkCutForRealTheCoreWorksAndThreeFeaturesDegrade$$' ./internal/repocheck/
+
 PLAYWRIGHT_INSTALL_FLAGS ?=
 E2E_ARGS ?=
 
