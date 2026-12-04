@@ -428,3 +428,50 @@ func TestNewRefusesAnEndpointThatIsNotHTTP(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestConnectHooksRunOncePerAcceptedHelloBeforeAnyHandler(t *testing.T) {
+	server := startStubServer(t, func(connection *stubConnection) {
+		connection.send(wire.Kill{TerminalID: 1})
+		connection.closeWith(1000, "")
+	})
+	events := make(chan string, 8)
+	sleeps := newRecordedSleeps()
+	client := newClient(t, []string{server.URL}, outpost.Options{Sleep: sleeps.sleep})
+	client.OnConnect(func(_ context.Context, session *outpost.Session) {
+		if err := session.Send(context.Background(), wire.Pong{TS: []byte("1")}); err != nil {
+			t.Errorf("send from the connect hook: %v", err)
+		}
+		events <- "first hook"
+	})
+	client.OnConnect(func(context.Context, *outpost.Session) { events <- "second hook" })
+	client.Handle("kill", func(context.Context, *outpost.Session, wire.Message) error {
+		events <- "kill"
+		return nil
+	})
+	runInBackground(t, client)
+
+	for _, want := range []string{"first hook", "second hook", "kill", "first hook", "second hook", "kill"} {
+		if got := receive(t, events, want); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+		if want == "kill" {
+			sleeps.next(t)
+		}
+	}
+}
+
+func TestAConnectHookThatPanicsDoesNotEndTheConnection(t *testing.T) {
+	pongs := make(chan string, 1)
+	server := startStubServer(t, func(connection *stubConnection) {
+		connection.sendText(`{"type":"ping","ts":5}`)
+		pongs <- connection.readText()
+		connection.waitUntilClosed()
+	})
+	client := newClient(t, []string{server.URL}, outpost.Options{})
+	client.OnConnect(func(context.Context, *outpost.Session) { panic("hook crashed") })
+	runInBackground(t, client)
+
+	if got, want := receive(t, pongs, "the pong"), `{"type":"pong","ts":5}`; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
