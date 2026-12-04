@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/sspross/customcode-go/internal/cli"
+	"github.com/sspross/customcode-go/internal/harnessprobe"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpty"
 )
@@ -60,6 +61,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 		return nil, nil, err
 	}
 	terminals.Register(client)
+	harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger}).Register(client)
 	return client, terminals, nil
 }
 

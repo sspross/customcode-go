@@ -13,6 +13,7 @@ import {
   machineAccent,
   machineAccentColor,
   machineFitness,
+  noHarnessFound,
   osUpdatesCheck,
   osUpdatesWarning,
   outpostState,
@@ -677,5 +678,29 @@ describe("osUpdatesWarning", () => {
     expect(osUpdatesWarning(osOk)).toBe(false);
     expect(osUpdatesWarning(osUnknown)).toBe(false);
     expect(osUpdatesWarning(undefined)).toBe(false);
+  });
+});
+
+describe("whether a Machine has no Harness", () => {
+  const none: Tools = {
+    ...fit,
+    agents: { claude: null, pi: null, opencode: null, codex: null, agy: null },
+  };
+
+  it("holds when the Outpost probed every Harness CLI and found none, gh or not", () => {
+    expect(noHarnessFound(none)).toBe(true);
+    expect(noHarnessFound({ ...none, gh: null })).toBe(true);
+  });
+
+  it("does not hold when one Harness CLI is installed", () => {
+    expect(
+      noHarnessFound({ ...none, agents: { ...none.agents, codex: "0.55.0" } }),
+    ).toBe(false);
+  });
+
+  it("does not hold before a report, or for a report that leaves a Harness unprobed", () => {
+    expect(noHarnessFound(null)).toBe(false);
+    expect(noHarnessFound(unprobed)).toBe(false);
+    expect(noHarnessFound({ ...none, agents: { claude: null } })).toBe(false);
   });
 });

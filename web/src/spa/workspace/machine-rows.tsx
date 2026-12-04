@@ -1,6 +1,7 @@
 import type { EditorTunnel, Machine, OsUpdates, Tools } from "@/api/types";
 import { CommandRow } from "@/components/ui/command-row";
 import { IconButton } from "@/components/ui/icon-button";
+import { HARNESSES_DOCS_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
 import { HARNESS_SECTIONS, type HarnessSection } from "@/workspace/config-section";
 import {
@@ -14,6 +15,7 @@ import {
   configDirLabel,
   connectionLabel,
   type MachineLive,
+  noHarnessFound,
   osUpdatesCheck,
   osUpdatesWarning,
   outpostState,
@@ -168,6 +170,27 @@ export function ToolRow({
         )}
       </span>
     </Row>
+  );
+}
+
+export function NoHarnessNote({ tools }: { tools: Tools | null }) {
+  if (!noHarnessFound(tools)) return null;
+  return (
+    <span
+      className="text-[11px] leading-relaxed text-attention"
+      data-testid="machine-no-harness"
+    >
+      no Harness found: a Terminal opens as a plain shell. See{" "}
+      <a
+        href={HARNESSES_DOCS_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-edge underline-offset-2 hover:text-bright"
+      >
+        the per-Harness table
+      </a>{" "}
+      for what to install.
+    </span>
   );
 }
 
