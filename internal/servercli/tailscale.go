@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
@@ -22,9 +22,10 @@ const (
 	tailscaleCommandName  = "tailscale"
 	tailscaleProgramName  = "tailscale"
 	tailscaleRunningState = "Running"
-	yesFlagName           = "yes"
 	loopbackProxyTarget   = "http://127.0.0.1:"
 )
+
+var yesSetting = setting.Setting{Flag: "yes", Switch: true, Help: "run the shown line without asking"}
 
 var errTailscaleNotFound = errors.New(tailscaleProgramName + " was not found on PATH")
 
@@ -39,8 +40,9 @@ type tailscaleStatus struct {
 
 func tailscaleCommand() cli.Command {
 	return cli.Command{
-		Name:    tailscaleCommandName,
-		Summary: "show the tailscale serve line, run it when confirmed and set the URL to this node's https name",
+		Name:     tailscaleCommandName,
+		Summary:  "show the tailscale serve line, run it when confirmed and set the URL to this node's https name",
+		Settings: []setting.Setting{dataDirSetting, portSetting, yesSetting},
 		Run: func(args []string, stdout, stderr io.Writer) int {
 			return Tailscale(context.Background(), args, os.Stdin, stdout, stderr, ProgramOnPath)
 		},
@@ -61,22 +63,19 @@ func Tailscale(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		_, _ = fmt.Fprintf(stderr, "customcode %s: %s\n", tailscaleCommandName, firstLine(err.Error()))
 		return exitCode
 	}
-	flags := flag.NewFlagSet("customcode "+tailscaleCommandName, flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	dataDir := addDataDirFlag(flags)
-	port := addPortFlag(flags)
-	confirmed := flags.Bool(yesFlagName, false, "run the shown line without asking")
+	flags := tailscaleCommand().Flags(programName, stderr)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}
-	if *dataDir == "" {
+	dataDir, port := flags.String(dataDirSetting), flags.String(portSetting)
+	if dataDir == "" {
 		return failed(errNoDataDir, usageExitCode)
 	}
-	serverPort, err := parsePort(*port)
+	serverPort, err := parsePort(port)
 	if err != nil || serverPort == 0 {
-		return failed(fmt.Errorf("port %q: want the port the server listens on, from 1 to %d", *port, maxPort), usageExitCode)
+		return failed(fmt.Errorf("port %q: want the port the server listens on, from 1 to %d", port, maxPort), usageExitCode)
 	}
-	opened, err := store.Open(ctx, *dataDir)
+	opened, err := store.Open(ctx, dataDir)
 	if err != nil {
 		return failed(err, failureExitCode)
 	}
@@ -87,7 +86,7 @@ func Tailscale(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	}
 	serveLine := []string{tailscaleProgramName, "serve", "--bg", loopbackProxyTarget + strconv.Itoa(serverPort)}
 	_, _ = fmt.Fprintf(stdout, "This runs:\n  %s\nand sets the URL to %s\n", strings.Join(serveLine, " "), nodeURL)
-	if !*confirmed && !answeredYes(stdin, stdout) {
+	if !flags.Bool(yesSetting) && !answeredYes(stdin, stdout) {
 		_, _ = fmt.Fprintln(stdout, "Nothing changed.")
 		return 0
 	}

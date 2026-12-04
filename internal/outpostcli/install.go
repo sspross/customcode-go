@@ -2,7 +2,6 @@ package outpostcli
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -13,31 +12,49 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpath"
 	"github.com/sspross/customcode-go/internal/outpostservice"
+	"github.com/sspross/customcode-go/internal/setting"
 )
 
 const (
+	programName        = "outpost"
 	installCommandName = "install"
 	installUsage       = "Usage: outpost install --token <token> --url <url>"
 	usageExitCode      = 2
 	logPathTilde       = outpostpath.DirectoryTilde + "/outpost.log"
 )
 
-func InstallCommand(thisMachine func() (outpostservice.Host, error)) cli.Command {
-	return cli.Command{
-		Name:    installCommandName,
-		Summary: "enroll this Machine with an enroll token and install the Outpost as a service",
-		Run: func(args []string, stdout, stderr io.Writer) int {
-			return install(thisMachine, args, stdout, stderr)
-		},
+var (
+	enrollTokenSetting = setting.Setting{
+		Flag:     "token",
+		Required: true,
+		Help:     "one-time enroll token, as the enroll dialog and customcode enroll-command print it",
 	}
+	enrollURLSetting = setting.Setting{
+		Flag:     "url",
+		Required: true,
+		Help:     "URL of the server this Machine enrolls with",
+	}
+)
+
+func InstallCommand(thisMachine func() (outpostservice.Host, error)) cli.Command {
+	command := cli.Command{
+		Name:     installCommandName,
+		Summary:  "enroll this Machine with an enroll token and install the Outpost as a service",
+		Settings: []setting.Setting{enrollTokenSetting, enrollURLSetting},
+	}
+	command.Run = func(args []string, stdout, stderr io.Writer) int {
+		return install(thisMachine, command.Flags(programName, io.Discard), args, stdout, stderr)
+	}
+	return command
 }
 
-func install(thisMachine func() (outpostservice.Host, error), args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet(installCommandName, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	token := flags.String("token", "", "")
-	serverURL := flags.String("url", "", "")
-	if err := flags.Parse(args); err != nil || *token == "" || *serverURL == "" || flags.NArg() != 0 {
+func install(thisMachine func() (outpostservice.Host, error), flags *setting.Flags, args []string, stdout, stderr io.Writer) int {
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		_, _ = fmt.Fprintln(stderr, installUsage)
+		return usageExitCode
+	}
+	token, serverURL := flags.String(enrollTokenSetting), flags.String(enrollURLSetting)
+	if token == "" || serverURL == "" {
 		_, _ = fmt.Fprintln(stderr, installUsage)
 		return usageExitCode
 	}
@@ -59,7 +76,7 @@ func install(thisMachine func() (outpostservice.Host, error), args []string, std
 	defer stopListening()
 
 	hostname, _ := os.Hostname()
-	enrollment, err := outpost.Enroll(ctx, *serverURL, *token, hostname)
+	enrollment, err := outpost.Enroll(ctx, serverURL, token, hostname)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)
 		return failureExitCode

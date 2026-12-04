@@ -13,10 +13,15 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpath"
 	"github.com/sspross/customcode-go/internal/outpostupgrade"
+	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/version"
 )
 
-const upgradeWindowEnvVar = "CUSTOMCODE_OUTPOST_UPGRADE_WINDOW_SECONDS"
+var upgradeWindowSetting = setting.Setting{
+	EnvVar:  "CUSTOMCODE_OUTPOST_UPGRADE_WINDOW_SECONDS",
+	Default: strconv.Itoa(outpostupgrade.DefaultConnectWindowSeconds),
+	Help:    "seconds an upgraded Outpost has to reach the server before the previous build runs again",
+}
 
 func registerUpgrades(client *outpost.Client, logger *slog.Logger) {
 	binaryPath, err := os.Executable()
@@ -24,7 +29,7 @@ func registerUpgrades(client *outpost.Client, logger *slog.Logger) {
 		logger.Warn("the running binary is unknown, so this Outpost cannot upgrade itself", "error", err)
 		return
 	}
-	windowSeconds, _ := strconv.Atoi(os.Getenv(upgradeWindowEnvVar))
+	windowSeconds, _ := strconv.Atoi(os.Getenv(upgradeWindowSetting.EnvVar))
 	outpostupgrade.New(outpostupgrade.Options{
 		BinaryPath:    binaryPath,
 		RunningSHA256: runningBinarySHA256(logger),

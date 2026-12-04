@@ -2,53 +2,59 @@ package servercli
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"net"
-	"os"
 	"strconv"
 
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
 const (
-	listenFlagName            = "listen"
-	listenEnvironmentVariable = "CUSTOMCODE_LISTEN"
-	defaultListenAddress      = "127.0.0.1"
-	portFlagName              = "port"
-	portEnvironmentVariable   = "CUSTOMCODE_PORT"
-	defaultPort               = 8000
-	maxPort                   = 65535
-	urlFlagName               = "url"
-	urlEnvironmentVariable    = "CUSTOMCODE_URL"
-	unsetURLHost              = "localhost"
+	defaultPort  = 8000
+	maxPort      = 65535
+	unsetURLHost = "localhost"
+)
 
-	outpostURLFlagName            = "outpost-url"
-	outpostURLEnvironmentVariable = "CUSTOMCODE_OUTPOST_URL"
+var (
+	listenSetting = setting.Setting{
+		Flag:    "listen",
+		EnvVar:  "CUSTOMCODE_LISTEN",
+		Default: "127.0.0.1",
+		Help:    "address to bind; anything other than loopback opens the server to the network",
+	}
+	portSetting = setting.Setting{
+		Flag:    "port",
+		EnvVar:  "CUSTOMCODE_PORT",
+		Default: strconv.Itoa(defaultPort),
+		Help:    "port to bind",
+	}
+	urlSetting = setting.Setting{
+		Flag:   "url",
+		EnvVar: "CUSTOMCODE_URL",
+		Help: "URL the browser and the Outposts reach the server at; " +
+			"unset means the stored one, else http://" + unsetURLHost + ":<port>",
+	}
+	outpostURLSetting = setting.Setting{
+		Flag:   "outpost-url",
+		EnvVar: "CUSTOMCODE_OUTPOST_URL",
+		Help:   "advanced: separate URL the Outposts dial instead of the URL; unset means the URL",
+	}
 )
 
 type networkSettings struct {
-	listenAddress *string
-	port          *string
-	url           *string
-	outpostURL    *string
+	listenAddress string
+	port          string
+	outpostURL    string
 }
 
-func addNetworkFlags(flags *flag.FlagSet) networkSettings {
+func networkSettingsOf(flags *setting.Flags) networkSettings {
 	return networkSettings{
-		listenAddress: flags.String(listenFlagName, environmentOr(listenEnvironmentVariable, defaultListenAddress),
-			"address to bind; anything other than loopback opens the server to the network ("+listenEnvironmentVariable+")"),
-		port: addPortFlag(flags),
-		url:  addURLFlag(flags),
-		outpostURL: flags.String(outpostURLFlagName, os.Getenv(outpostURLEnvironmentVariable),
-			"advanced: separate URL the Outposts dial instead of the URL; unset means the URL ("+outpostURLEnvironmentVariable+")"),
+		listenAddress: flags.String(listenSetting),
+		port:          flags.String(portSetting),
+		outpostURL:    flags.String(outpostURLSetting),
 	}
-}
-
-func addPortFlag(flags *flag.FlagSet) *string {
-	return flags.String(portFlagName, environmentOr(portEnvironmentVariable, strconv.Itoa(defaultPort)),
-		"port to bind ("+portEnvironmentVariable+")")
 }
 
 func parsePort(given string) (int, error) {
@@ -59,32 +65,19 @@ func parsePort(given string) (int, error) {
 	return port, nil
 }
 
-func addURLFlag(flags *flag.FlagSet) *string {
-	return flags.String(urlFlagName, os.Getenv(urlEnvironmentVariable),
-		"URL the browser and the Outposts reach the server at; "+
-			"unset means the stored one, else http://"+unsetURLHost+":<port> ("+urlEnvironmentVariable+")")
-}
-
-func environmentOr(variable, fallback string) string {
-	if value := os.Getenv(variable); value != "" {
-		return value
-	}
-	return fallback
-}
-
 func (s networkSettings) bindAddress() (string, error) {
-	port, err := parsePort(*s.port)
+	port, err := parsePort(s.port)
 	if err != nil {
 		return "", err
 	}
-	return net.JoinHostPort(*s.listenAddress, strconv.Itoa(port)), nil
+	return net.JoinHostPort(s.listenAddress, strconv.Itoa(port)), nil
 }
 
 func (s networkSettings) separateOutpostURL() (string, error) {
-	if *s.outpostURL == "" {
+	if s.outpostURL == "" {
 		return "", nil
 	}
-	canonical, err := httpserver.CanonicalURL(*s.outpostURL)
+	canonical, err := httpserver.CanonicalURL(s.outpostURL)
 	if err != nil {
 		return "", fmt.Errorf("separate Outpost endpoint: %w", err)
 	}

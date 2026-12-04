@@ -13,14 +13,15 @@ var errNoAccountYet = errors.New("no account exists yet, run customcode " + setu
 
 func resetPasswordCommand() cli.Command {
 	return cli.Command{
-		Name:    resetPasswordCommandName,
-		Summary: "print a setup link that replaces username and password when used",
-		Run:     runResetPassword,
+		Name:     resetPasswordCommandName,
+		Summary:  "print a setup link that replaces username and password when used",
+		Settings: setupLinkSettings,
+		Run:      runResetPassword,
 	}
 }
 
 func runResetPassword(args []string, stdout, stderr io.Writer) int {
-	return printNewSetupLink(resetPasswordCommandName, refusedWhileNoAccountExists, args, stdout, stderr)
+	return printNewSetupLink(resetPasswordCommand(), refusedWhileNoAccountExists, args, stdout, stderr)
 }
 
 func refusedWhileNoAccountExists(accountExists bool) error {

@@ -9,9 +9,10 @@ import (
 
 	"github.com/sspross/customcode-go/internal/harness"
 	"github.com/sspross/customcode-go/internal/outpostpath"
+	"github.com/sspross/customcode-go/internal/setting"
 )
 
-const statuslineRefreshUsageFlag = "refresh-usage"
+var usageRefreshSetting = setting.Setting{Flag: "refresh-usage", Switch: true, Internal: true}
 
 func startDetachedClaudeUsageRefresh() error {
 	executable, err := os.Executable()
@@ -19,7 +20,7 @@ func startDetachedClaudeUsageRefresh() error {
 		return fmt.Errorf("statusline usage refresh: %w", err)
 	}
 	refresh := exec.CommandContext(context.Background(), executable,
-		outpostpath.ReporterSubcommand, "--"+outpostpath.ReporterHarnessFlag, harness.ClaudeCode.Key, "--"+statuslineRefreshUsageFlag)
+		outpostpath.ReporterSubcommand, "--"+outpostpath.ReporterHarnessFlag, harness.ClaudeCode.Key, usageRefreshSetting.Label())
 	refresh.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := refresh.Start(); err != nil {
 		return fmt.Errorf("statusline usage refresh: %w", err)

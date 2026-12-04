@@ -11,7 +11,7 @@ import (
 
 const (
 	ConfigPathEnvVar       = "CUSTOMCODE_OUTPOST_CONFIG"
-	defaultConfigPathTilde = "~/.customcode/outpost/config.json"
+	DefaultConfigPathTilde = "~/.customcode/outpost/config.json"
 	othersPermissionBits   = 0o077
 )
 
@@ -30,7 +30,7 @@ type Config struct {
 func ConfigPath(getenv func(string) string, homeDirectory string) (string, error) {
 	path := getenv(ConfigPathEnvVar)
 	if path == "" {
-		path = defaultConfigPathTilde
+		path = DefaultConfigPathTilde
 	}
 	if path != "~" && !strings.HasPrefix(path, "~/") {
 		return path, nil

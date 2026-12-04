@@ -3,14 +3,21 @@ package cli
 import (
 	"fmt"
 	"io"
+
+	"github.com/sspross/customcode-go/internal/setting"
 )
 
 const usageExitCode = 2
 
 type Command struct {
-	Name    string
-	Summary string
-	Run     func(args []string, stdout, stderr io.Writer) int
+	Name     string
+	Summary  string
+	Settings []setting.Setting
+	Run      func(args []string, stdout, stderr io.Writer) int
+}
+
+func (command Command) Flags(program string, output io.Writer) *setting.Flags {
+	return setting.NewFlags(program+" "+command.Name, output, command.Settings)
 }
 
 func Run(program string, commands []Command, args []string, stdout, stderr io.Writer) int {

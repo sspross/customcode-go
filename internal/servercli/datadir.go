@@ -2,18 +2,15 @@ package servercli
 
 import (
 	"errors"
-	"flag"
-	"os"
+
+	"github.com/sspross/customcode-go/internal/setting"
 )
 
-const (
-	dataDirFlagName            = "data-dir"
-	dataDirEnvironmentVariable = "CUSTOMCODE_DATA_DIR"
-)
-
-var errNoDataDir = errors.New("no data directory given: pass --" + dataDirFlagName + " or set " + dataDirEnvironmentVariable)
-
-func addDataDirFlag(flags *flag.FlagSet) *string {
-	return flags.String(dataDirFlagName, os.Getenv(dataDirEnvironmentVariable),
-		"directory that holds the database and every other file the server writes ("+dataDirEnvironmentVariable+")")
+var dataDirSetting = setting.Setting{
+	Flag:     "data-dir",
+	EnvVar:   "CUSTOMCODE_DATA_DIR",
+	Required: true,
+	Help:     "directory that holds the database and every other file the server writes",
 }
+
+var errNoDataDir = errors.New("no data directory given: pass --" + dataDirSetting.Flag + " or set " + dataDirSetting.EnvVar)
