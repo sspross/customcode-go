@@ -1,0 +1,1 @@
+{"type":"hello","credential":"credential-of-laptop","hostname":"laptop","terminals":[{"terminal_id":7,"alive":true},{"terminal_id":8,"alive":false,"exit_code":130},{"terminal_id":9,"alive":false}]}

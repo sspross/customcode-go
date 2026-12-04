@@ -1,4 +1,4 @@
-.PHONY: build test
+.PHONY: build test docs
 .PHONY: test.race lint lint.golangci lint.comments lint.tidy lint.vulnerabilities format
 
 MODULE := github.com/sspross/customcode-go
@@ -34,3 +34,6 @@ lint.vulnerabilities:
 
 format:
 	$(GOLANGCI_LINT) fmt
+
+docs:
+	go run ./internal/docgen

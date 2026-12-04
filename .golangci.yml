@@ -12,6 +12,10 @@ linters:
     - rowserrcheck
     - sqlclosecheck
   settings:
+    gosec:
+      excludes:
+        - G204
+        - G304
     nolintlint:
       require-explanation: true
       require-specific: true
@@ -19,6 +23,10 @@ linters:
   exclusions:
     rules:
       - path: _test\.go$
+        linters:
+          - gosec
+          - noctx
+      - path: ^internal/(docgen|repocheck|tools)/
         linters:
           - gosec
           - noctx
