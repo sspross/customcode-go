@@ -1,0 +1,77 @@
+package servercli
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"strconv"
+
+	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/store"
+)
+
+const (
+	listenFlagName            = "listen"
+	listenEnvironmentVariable = "CUSTOMCODE_LISTEN"
+	defaultListenAddress      = "127.0.0.1"
+	portFlagName              = "port"
+	portEnvironmentVariable   = "CUSTOMCODE_PORT"
+	defaultPort               = 8000
+	maxPort                   = 65535
+	urlFlagName               = "url"
+	urlEnvironmentVariable    = "CUSTOMCODE_URL"
+	unsetURLHost              = "localhost"
+)
+
+type networkSettings struct {
+	listenAddress *string
+	port          *string
+	url           *string
+}
+
+func addNetworkFlags(flags *flag.FlagSet) networkSettings {
+	return networkSettings{
+		listenAddress: flags.String(listenFlagName, environmentOr(listenEnvironmentVariable, defaultListenAddress),
+			"address to bind; anything other than loopback opens the server to the network ("+listenEnvironmentVariable+")"),
+		port: flags.String(portFlagName, environmentOr(portEnvironmentVariable, strconv.Itoa(defaultPort)),
+			"port to bind ("+portEnvironmentVariable+")"),
+		url: addURLFlag(flags),
+	}
+}
+
+func addURLFlag(flags *flag.FlagSet) *string {
+	return flags.String(urlFlagName, os.Getenv(urlEnvironmentVariable),
+		"URL the browser and the Outposts reach the server at; "+
+			"unset means the stored one, else http://"+unsetURLHost+":<port> ("+urlEnvironmentVariable+")")
+}
+
+func environmentOr(variable, fallback string) string {
+	if value := os.Getenv(variable); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func (s networkSettings) bindAddress() (string, error) {
+	port, err := strconv.Atoi(*s.port)
+	if err != nil || port < 0 || port > maxPort {
+		return "", fmt.Errorf("port %q: want a number from 0 to %d", *s.port, maxPort)
+	}
+	return net.JoinHostPort(*s.listenAddress, strconv.Itoa(port)), nil
+}
+
+func resolveURL(ctx context.Context, opened *store.Store, given string, boundPort int) (string, error) {
+	if given != "" {
+		return httpserver.CanonicalURL(given)
+	}
+	stored, found, err := opened.Setting(ctx, store.SettingURL)
+	if err != nil {
+		return "", err
+	}
+	if found && stored != "" {
+		return httpserver.CanonicalURL(stored)
+	}
+	return httpserver.CanonicalURL("http://" + net.JoinHostPort(unsetURLHost, strconv.Itoa(boundPort)))
+}

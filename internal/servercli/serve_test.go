@@ -25,11 +25,23 @@ func runServer(t *testing.T, args ...string) (int, string, string) {
 	return exitCode, stdout.String(), stderr.String()
 }
 
+func serveUntilStopped(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	t.Setenv("CUSTOMCODE_LISTEN", "")
+	t.Setenv("CUSTOMCODE_PORT", "0")
+	t.Setenv("CUSTOMCODE_URL", "")
+	alreadyStopped, stop := context.WithCancel(context.Background())
+	stop()
+	var stdout, stderr bytes.Buffer
+	exitCode := servercli.Serve(alreadyStopped, args, &stdout, &stderr)
+	return exitCode, stdout.String(), stderr.String()
+}
+
 func TestServeCreatesTheDatabaseInTheDataDirectoryGivenByTheFlag(t *testing.T) {
 	t.Setenv("CUSTOMCODE_DATA_DIR", "")
 	dataDir := filepath.Join(t.TempDir(), "data")
 
-	exitCode, _, stderr := runServer(t, "serve", "--data-dir", dataDir)
+	exitCode, _, stderr := serveUntilStopped(t, "--data-dir", dataDir)
 
 	if exitCode != 0 {
 		t.Fatalf("exit code = %d, stderr = %q; want 0", exitCode, stderr)
@@ -44,14 +56,14 @@ func TestServeTakesTheDataDirectoryFromTheEnvironmentAndTheFlagWins(t *testing.T
 	fromFlag := filepath.Join(t.TempDir(), "from-flag")
 	t.Setenv("CUSTOMCODE_DATA_DIR", fromEnvironment)
 
-	if exitCode, _, stderr := runServer(t, "serve"); exitCode != 0 {
+	if exitCode, _, stderr := serveUntilStopped(t); exitCode != 0 {
 		t.Fatalf("exit code = %d, stderr = %q; want 0", exitCode, stderr)
 	}
 	if _, err := os.Stat(filepath.Join(fromEnvironment, "customcode.db")); err != nil {
 		t.Fatalf("database file from the environment setting: %v", err)
 	}
 
-	if exitCode, _, stderr := runServer(t, "serve", "--data-dir", fromFlag); exitCode != 0 {
+	if exitCode, _, stderr := serveUntilStopped(t, "--data-dir", fromFlag); exitCode != 0 {
 		t.Fatalf("exit code = %d, stderr = %q; want 0", exitCode, stderr)
 	}
 	if _, err := os.Stat(filepath.Join(fromFlag, "customcode.db")); err != nil {
@@ -62,7 +74,7 @@ func TestServeTakesTheDataDirectoryFromTheEnvironmentAndTheFlagWins(t *testing.T
 func TestServeWithoutADataDirectoryIsAUsageError(t *testing.T) {
 	t.Setenv("CUSTOMCODE_DATA_DIR", "")
 
-	exitCode, _, stderr := runServer(t, "serve")
+	exitCode, _, stderr := serveUntilStopped(t)
 
 	want := "customcode serve: no data directory given: pass --data-dir or set CUSTOMCODE_DATA_DIR\n"
 	if exitCode != 2 || stderr != want {
@@ -86,7 +98,7 @@ func TestServeWritesNothingOutsideTheDataDirectory(t *testing.T) {
 	t.Chdir(readOnlyHome)
 
 	for range 2 {
-		if exitCode, _, stderr := runServer(t, "serve", "--data-dir", dataDir); exitCode != 0 {
+		if exitCode, _, stderr := serveUntilStopped(t, "--data-dir", dataDir); exitCode != 0 {
 			t.Fatalf("exit code = %d, stderr = %q; want 0", exitCode, stderr)
 		}
 	}
@@ -119,7 +131,7 @@ func TestServeStopsWithTheErrorWhenAMigrationFailsAndLeavesTheFileUntouched(t *t
 		t.Fatalf("read: %v", err)
 	}
 
-	exitCode, _, stderr := runServer(t, "serve", "--data-dir", dataDir)
+	exitCode, _, stderr := serveUntilStopped(t, "--data-dir", dataDir)
 
 	wantPrefix := "customcode serve: migration 202612041214_stage_2_tables failed, the database is unchanged: "
 	if exitCode != 1 || !strings.HasPrefix(stderr, wantPrefix) || !strings.Contains(stderr, "table setting already exists") {
@@ -160,7 +172,7 @@ func TestServeRefusesADatabaseWrittenByANewerBinary(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	exitCode, _, stderr := runServer(t, "serve", "--data-dir", dataDir)
+	exitCode, _, stderr := serveUntilStopped(t, "--data-dir", dataDir)
 
 	want := "customcode serve: the database is newer than this binary: it holds the migration " +
 		"209901010000_from_the_future, which this binary does not know; it was last written by version 99.0.0; " +
