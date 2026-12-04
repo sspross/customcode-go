@@ -17,7 +17,7 @@ func init() {
 		spine := handlers{store: dependencies.Store, url: dependencies.URL, hub: dependencies.Hub, terminals: dependencies.Terminals,
 			outpostEndpoints: dependencies.OutpostEndpoints()}
 		if dependencies.Hub != nil {
-			toolsReportsOf(dependencies.Hub)
+			machineReportsOf(dependencies.Hub)
 		}
 		for pattern, handler := range map[string]http.HandlerFunc{
 			"GET " + MachinesPath:                                 spine.listMachines,

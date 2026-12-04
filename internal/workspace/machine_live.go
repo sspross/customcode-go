@@ -24,7 +24,7 @@ func (h handlers) liveState(machineID int) liveMachineState {
 	if !connected {
 		return liveMachineState{}
 	}
-	live := liveMachineState{connected: true, tools: toolsReportsOf(h.hub).reportedOver(connection)}
+	live := liveMachineState{connected: true, tools: machineReportsOf(h.hub).reportedOver(connection)}
 	if measured, hasRTT := connection.RTTMilliseconds(); hasRTT {
 		live.rttMilliseconds = &measured
 	}
