@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -181,11 +182,15 @@ type frozenStack struct {
 	machine  fakeoutpost.Machine
 }
 
+func TestMain(m *testing.M) {
+	if os.Getenv(fixtureOutpostEnvVar) == "" {
+		version.Version = releaseOfTheFrozenAnswers
+	}
+	os.Exit(m.Run())
+}
+
 func newFrozenStack(t *testing.T) frozenStack {
 	t.Helper()
-	before := version.Version
-	version.Version = releaseOfTheFrozenAnswers
-	t.Cleanup(func() { version.Version = before })
 	server := apitest.NewServer(t)
 	return frozenStack{
 		endpoint: fakeoutpost.Listen(t, server),
