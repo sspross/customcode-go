@@ -1,0 +1,46 @@
+package repocheck_test
+
+import (
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const modulePath = "github.com/sspross/customcode-go"
+
+var serverOnlyPackages = []string{
+	modulePath + "/cmd/customcode",
+	modulePath + "/internal/servercli",
+	modulePath + "/internal/store",
+	modulePath + "/internal/account",
+	modulePath + "/internal/httpserver",
+	modulePath + "/internal/api",
+	modulePath + "/internal/web",
+	modulePath + "/internal/outpostdist",
+}
+
+func dependenciesOf(t *testing.T, packagePattern string) []string {
+	t.Helper()
+	command := exec.Command("go", "list", "-deps", packagePattern)
+	command.Dir = repositoryRoot(t)
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("go list -deps %s: %v", packagePattern, err)
+	}
+	return strings.Fields(string(output))
+}
+
+func TestOutpostBinaryDependsOnNoServerOnlyPackage(t *testing.T) {
+	for _, dependency := range dependenciesOf(t, "./cmd/outpost") {
+		if slices.Contains(serverOnlyPackages, dependency) {
+			t.Errorf("cmd/outpost depends on the server-only package %s", dependency)
+		}
+	}
+}
+
+func TestServerBinaryDependsOnItsOwnCommandTable(t *testing.T) {
+	if !slices.Contains(dependenciesOf(t, "./cmd/customcode"), modulePath+"/internal/servercli") {
+		t.Fatal("cmd/customcode no longer depends on internal/servercli; the server-only list has gone stale")
+	}
+}
