@@ -25,6 +25,7 @@ import {
   ConfigDirRows,
   ConnectionRow,
   EditorTunnelRows,
+  NoHarnessNote,
   OsUpdatesRow,
   OutpostRow,
   ToolRow,
@@ -455,6 +456,7 @@ function MachineDashboard({
           onUpgrade={() => onUpgradeMachine(machine)}
         />
         <OsUpdatesRow osUpdates={status?.os_updates[String(machine.id)]} />
+        <NoHarnessNote tools={live?.tools ?? null} />
         {AGENT_TOOL_FIELDS.map((agent) => (
           <ToolRow
             key={agent}

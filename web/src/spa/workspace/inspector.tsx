@@ -45,6 +45,7 @@ import {
   ConfigDirRows,
   ConnectionRow,
   EditorTunnelRows,
+  NoHarnessNote,
   OsUpdatesMarker,
   OsUpdatesRow,
   OutpostRow,
@@ -263,6 +264,7 @@ export function Inspector({
               />
               <OsUpdatesRow osUpdates={osUpdates} />
               <ConfigDirRows tools={machineLive?.tools ?? null} />
+              <NoHarnessNote tools={machineLive?.tools ?? null} />
               {AGENT_TOOL_FIELDS.map((agent) => (
                 <ToolRow
                   key={agent}
