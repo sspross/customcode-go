@@ -366,3 +366,59 @@ func TestADisconnectedMachineCountsNoRunningTerminal(t *testing.T) {
 		t.Fatalf("running terminals of a disconnected machine = %d; want 0", got)
 	}
 }
+
+func (s stack) failed(target wire.Upgrade) wire.UpgradeFailed {
+	return wire.UpgradeFailed{Version: target.Version, SHA256: target.SHA256, Error: "the new build failed its self-test"}
+}
+
+func TestATargetTheOutpostReportedAsFailedIsNotSentAgainOnItsOwn(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	target := stack.upgradeTo("linux-arm64")
+	first := stack.connectReporting(place.machine, outpostOf(olderRelease))
+	expectMessage(t, first, target)
+	first.Send(stack.failed(target))
+	first.Disconnect()
+	stack.waitUntilDisconnected(place.machine)
+
+	outpost := stack.connectRunning(place, olderRelease)
+	outpost.Send(wire.Exit{TerminalID: uint32(place.terminalID)})
+
+	outpost.ExpectNothing()
+}
+
+func TestTheButtonStillSendsATargetReportedAsFailed(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	target := stack.upgradeTo("linux-arm64")
+	outpost := stack.connectRunning(place, olderRelease)
+	outpost.Send(stack.failed(target))
+
+	stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
+
+	expectMessage(t, outpost, target)
+}
+
+func TestAFailedTargetOfAnotherHashDoesNotHoldBackTheBuildServedNow(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	outpost := stack.connectRunning(place, olderRelease)
+	outpost.Send(wire.UpgradeFailed{Version: "1.3.10", SHA256: hashOfTheOldBuild, Error: "the new build failed its self-test"})
+
+	outpost.Send(wire.Exit{TerminalID: uint32(place.terminalID)})
+
+	expectMessage(t, outpost, stack.upgradeTo("linux-arm64"))
+}
+
+func TestAFailureOneMachineReportedDoesNotHoldBackAnother(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	target := stack.upgradeTo("linux-arm64")
+	first := stack.connectReporting(place.machine, outpostOf(olderRelease))
+	expectMessage(t, first, target)
+	first.Send(stack.failed(target))
+	first.Send(wire.Pong{})
+	other := fakeoutpost.Enroll(t, stack.server, stack.cookies, "vm")
+
+	expectMessage(t, stack.connectReporting(other, outpostOf(olderRelease)), target)
+}

@@ -1,6 +1,8 @@
 package upgradepolicy
 
 import (
+	"context"
+	"log/slog"
 	"sync"
 
 	"github.com/sspross/customcode-go/internal/outpostdist"
@@ -17,6 +19,7 @@ type upgrades struct {
 
 	lock      sync.Mutex
 	offeredTo map[int]*outposthub.Connection
+	failed    map[int]string
 }
 
 func targetFor(build outposthub.OutpostBuild) (target wire.Upgrade, served bool) {
@@ -36,10 +39,10 @@ func (u *upgrades) runningTerminals(machineID int) int {
 	return terminalsocket.RunningTerminals(u.hub, u.terminals, machineID)
 }
 
-func (u *upgrades) claimTheOffer(connection *outposthub.Connection) (claimed bool) {
+func (u *upgrades) claimTheOffer(connection *outposthub.Connection, target wire.Upgrade) (claimed bool) {
 	u.lock.Lock()
 	defer u.lock.Unlock()
-	if u.offeredTo[connection.MachineID()] == connection {
+	if u.offeredTo[connection.MachineID()] == connection || u.failed[connection.MachineID()] == target.SHA256 {
 		return false
 	}
 	u.offeredTo[connection.MachineID()] = connection
@@ -59,7 +62,7 @@ func (u *upgrades) upgradeWhenIdle(connection *outposthub.Connection) {
 	if !served || !isOlderThanTheServer(connection.Outpost()) || u.runningTerminals(connection.MachineID()) > 0 {
 		return
 	}
-	if u.claimTheOffer(connection) {
+	if u.claimTheOffer(connection, target) {
 		_ = connection.Send(target)
 	}
 }
@@ -72,4 +75,13 @@ func (u *upgrades) upgradeMachineWhenIdle(machineID int) {
 
 func (u *upgrades) watchTerminals() {
 	terminalsocket.OnTerminalReleased(u.hub, u.upgradeMachineWhenIdle)
+}
+
+func (u *upgrades) rememberFailure(ctx context.Context, connection *outposthub.Connection, report wire.UpgradeFailed) error {
+	slog.WarnContext(ctx, "outpost did not move to the offered build",
+		"machine_id", connection.MachineID(), "version", report.Version, "sha256", report.SHA256, "error", report.Error)
+	u.lock.Lock()
+	defer u.lock.Unlock()
+	u.failed[connection.MachineID()] = report.SHA256
+	return nil
 }

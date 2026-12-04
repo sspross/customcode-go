@@ -32,7 +32,7 @@ type face struct {
 
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
-		policy := &upgrades{hub: dependencies.Hub, terminals: dependencies.Terminals, offeredTo: map[int]*outposthub.Connection{}}
+		policy := &upgrades{hub: dependencies.Hub, terminals: dependencies.Terminals, offeredTo: map[int]*outposthub.Connection{}, failed: map[int]string{}}
 		served := face{store: dependencies.Store, upgrades: policy}
 		routes.Handle("GET "+upgradePattern, account.RequireSession(dependencies.Store, http.HandlerFunc(served.preview)))
 		routes.Handle("POST "+upgradePattern, account.RequireSession(dependencies.Store, http.HandlerFunc(served.upgradeNow)))
@@ -40,6 +40,7 @@ func init() {
 			policy.upgradeWhenIdle(connection)
 		})
 		dependencies.Hub.OnDisconnect(policy.forget)
+		outposthub.Handle(dependencies.Hub, policy.rememberFailure)
 		policy.watchTerminals()
 	})
 }
