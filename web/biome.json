@@ -4,7 +4,13 @@
     "enabled": false
   },
   "files": {
-    "includes": ["src/**/*.ts", "src/**/*.tsx", "vite.config.mjs"],
+    "includes": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
+      "vite.config.mjs"
+    ],
     "ignoreUnknown": true
   },
   "formatter": {
