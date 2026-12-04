@@ -1879,9 +1879,8 @@
             ],
             "title": "Rtt Ms"
           },
-          "outpost_hash": {
-            "title": "Outpost Hash",
-            "type": "string"
+          "outpost": {
+            "$ref": "#/components/schemas/OutpostOut"
           },
           "tools": {
             "anyOf": [
@@ -1918,12 +1917,56 @@
           "enrolled",
           "connected",
           "rtt_ms",
-          "outpost_hash",
+          "outpost",
           "tools",
           "last_seen_at",
           "projects_count"
         ],
         "title": "MachineOut",
+        "type": "object"
+      },
+      "OutpostOut": {
+        "description": "What a Machine's Outpost last reported about its own build, and the server's verdict on it.",
+        "properties": {
+          "state": {
+            "enum": [
+              "current",
+              "outdated",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "os": {
+            "title": "Os",
+            "type": "string"
+          },
+          "arch": {
+            "title": "Arch",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "offered_hash": {
+            "title": "Offered Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "version",
+          "os",
+          "arch",
+          "hash",
+          "offered_hash"
+        ],
+        "title": "OutpostOut",
         "type": "object"
       },
       "ToolsOut": {
@@ -2502,9 +2545,8 @@
             ],
             "title": "Rtt Ms"
           },
-          "outpost_hash": {
-            "title": "Outpost Hash",
-            "type": "string"
+          "outpost": {
+            "$ref": "#/components/schemas/OutpostOut"
           },
           "tools": {
             "anyOf": [
@@ -2520,7 +2562,7 @@
         "required": [
           "connected",
           "rtt_ms",
-          "outpost_hash",
+          "outpost",
           "tools"
         ],
         "title": "MachineStatusOut",
@@ -3101,10 +3143,6 @@
             "title": "Version",
             "type": "string"
           },
-          "outpost_hash": {
-            "title": "Outpost Hash",
-            "type": "string"
-          },
           "machines": {
             "additionalProperties": {
               "$ref": "#/components/schemas/MachineStatusOut"
@@ -3154,7 +3192,6 @@
           "project_agent_states",
           "terminal_agent_states",
           "version",
-          "outpost_hash",
           "machines",
           "drops",
           "repos",

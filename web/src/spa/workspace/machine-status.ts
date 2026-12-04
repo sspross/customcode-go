@@ -1,4 +1,4 @@
-import type { Machine, MachineStatus, OsUpdates, Tools } from "@/api/types";
+import type { Machine, MachineStatus, OsUpdates, Outpost, Tools } from "@/api/types";
 import {
   HARNESS_CLI,
   HARNESS_SECTIONS,
@@ -8,12 +8,12 @@ import {
 export interface MachineLive {
   connected: boolean;
   rtt_ms: number | null;
-  outpost_hash: string;
+  outpost: Outpost;
   tools: Tools | null;
 }
 
 export function liveMachine(
-  machine: Pick<Machine, "connected" | "rtt_ms" | "outpost_hash" | "tools"> | null,
+  machine: Pick<Machine, "connected" | "rtt_ms" | "outpost" | "tools"> | null,
   statusEntry: MachineStatus | null | undefined,
 ): MachineLive | null {
   if (statusEntry) return statusEntry;
@@ -21,7 +21,7 @@ export function liveMachine(
     return {
       connected: machine.connected,
       rtt_ms: machine.rtt_ms,
-      outpost_hash: machine.outpost_hash,
+      outpost: machine.outpost,
       tools: machine.tools,
     };
   }
@@ -40,14 +40,8 @@ export function connectionLabel(live: MachineLive | null, enrolled: boolean): st
   return rtt ? `connected · ${rtt}` : "connected";
 }
 
-export type OutpostState = "current" | "stale" | "unknown";
-
-export function outpostState(
-  outpostHash: string,
-  serverOutpostHash: string | null,
-): OutpostState {
-  if (!outpostHash || !serverOutpostHash) return "unknown";
-  return outpostHash === serverOutpostHash ? "current" : "stale";
+export function outpostPlatform(outpost: Outpost): string | null {
+  return outpost.os && outpost.arch ? `${outpost.os}/${outpost.arch}` : null;
 }
 
 export type ToolCheck =
@@ -152,23 +146,16 @@ function unfitForWork(tools: Tools | null): boolean {
   return missingTool || failedConfigDir;
 }
 
-export function machineAccent(
-  live: MachineLive | null,
-  serverOutpostHash: string | null,
-): MachineAccent | null {
+export function machineAccent(live: MachineLive | null): MachineAccent | null {
   if (!live) return null;
   if (!live.connected) return "danger";
   if (unfitForWork(live.tools)) return "danger";
-  if (outpostState(live.outpost_hash, serverOutpostHash) === "stale")
-    return "attention";
+  if (live.outpost.state === "outdated") return "attention";
   return null;
 }
 
-export function machineAccentColor(
-  live: MachineLive | null,
-  serverOutpostHash: string | null,
-): string | null {
-  const accent = machineAccent(live, serverOutpostHash);
+export function machineAccentColor(live: MachineLive | null): string | null {
+  const accent = machineAccent(live);
   return accent && MACHINE_ACCENT_COLOR[accent];
 }
 

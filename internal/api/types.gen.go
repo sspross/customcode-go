@@ -172,17 +172,17 @@ type MachineOut struct {
 	Enrolled      bool       `json:"enrolled"`
 	Connected     bool       `json:"connected"`
 	RttMs         *float64   `json:"rtt_ms"`
-	OutpostHash   string     `json:"outpost_hash"`
+	Outpost       OutpostOut `json:"outpost"`
 	Tools         *ToolsOut  `json:"tools"`
 	LastSeenAt    *time.Time `json:"last_seen_at"`
 	ProjectsCount int        `json:"projects_count"`
 }
 
 type MachineStatusOut struct {
-	Connected   bool      `json:"connected"`
-	RttMs       *float64  `json:"rtt_ms"`
-	OutpostHash string    `json:"outpost_hash"`
-	Tools       *ToolsOut `json:"tools"`
+	Connected bool       `json:"connected"`
+	RttMs     *float64   `json:"rtt_ms"`
+	Outpost   OutpostOut `json:"outpost"`
+	Tools     *ToolsOut  `json:"tools"`
 }
 
 type MeOut struct {
@@ -243,6 +243,15 @@ type OsUpdatesReportOut struct {
 	RebootRequiredPackages []string `json:"reboot_required_packages"`
 	AutoUpdatesEnabled     *bool    `json:"auto_updates_enabled"`
 	LastAutoUpdateAt       *int     `json:"last_auto_update_at"`
+}
+
+type OutpostOut struct {
+	State       string `json:"state"`
+	Version     string `json:"version"`
+	Os          string `json:"os"`
+	Arch        string `json:"arch"`
+	Hash        string `json:"hash"`
+	OfferedHash string `json:"offered_hash"`
 }
 
 type PaneNode struct {
@@ -437,7 +446,6 @@ type StatusOut struct {
 	ProjectAgentStates  map[string]AgentState           `json:"project_agent_states"`
 	TerminalAgentStates map[string]AgentState           `json:"terminal_agent_states"`
 	Version             string                          `json:"version"`
-	OutpostHash         string                          `json:"outpost_hash"`
 	Machines            map[string]MachineStatusOut     `json:"machines"`
 	Drops               map[string]DropStatusOut        `json:"drops"`
 	Repos               map[string]RepoStatusOut        `json:"repos"`

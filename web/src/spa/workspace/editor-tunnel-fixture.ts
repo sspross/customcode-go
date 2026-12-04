@@ -32,7 +32,14 @@ export function tunnelPoll({
       [String(FIXTURE_MACHINE_ID)]: {
         connected,
         rtt_ms: 4,
-        outpost_hash: "hash",
+        outpost: {
+          state: "current",
+          version: "1.4.0",
+          os: "linux",
+          arch: "arm64",
+          hash: "hash",
+          offered_hash: "hash",
+        },
         tools: null,
       },
     },

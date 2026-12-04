@@ -27,6 +27,7 @@ import {
   EditorTunnelRows,
   NoHarnessNote,
   OsUpdatesRow,
+  OutpostHashRows,
   OutpostRow,
   ToolRow,
 } from "@/workspace/machine-rows";
@@ -431,7 +432,6 @@ function MachineDashboard({
   const { data: status } = useStatus();
 
   const live = liveMachine(machine, status?.machines[String(machine.id)]);
-  const serverOutpostHash = status?.outpost_hash ?? null;
 
   const [installGuide, setInstallGuide] = useState<InstallTool | null>(null);
 
@@ -450,11 +450,8 @@ function MachineDashboard({
 
       <Section title="status">
         <ConnectionRow machine={machine} live={live} />
-        <OutpostRow
-          live={live}
-          serverOutpostHash={serverOutpostHash}
-          onUpgrade={() => onUpgradeMachine(machine)}
-        />
+        <OutpostRow live={live} onUpgrade={() => onUpgradeMachine(machine)} />
+        <OutpostHashRows live={live} />
         <OsUpdatesRow osUpdates={status?.os_updates[String(machine.id)]} />
         <NoHarnessNote tools={live?.tools ?? null} />
         {AGENT_TOOL_FIELDS.map((agent) => (

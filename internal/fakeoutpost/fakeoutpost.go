@@ -14,6 +14,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/sspross/customcode-go/internal/apitest"
+	"github.com/sspross/customcode-go/internal/version"
 	"github.com/sspross/customcode-go/internal/wire"
 	"github.com/sspross/customcode-go/internal/workspace"
 )
@@ -112,7 +113,14 @@ func Dial(t *testing.T, endpoint string) *Outpost {
 func Connect(t *testing.T, endpoint string, machine Machine, terminals ...wire.HelloTerminal) *Outpost {
 	t.Helper()
 	outpost := Dial(t, endpoint)
-	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: machine.Name, Terminals: terminals})
+	outpost.Send(wire.Hello{
+		Credential: machine.Credential,
+		Hostname:   machine.Name,
+		Terminals:  terminals,
+		Version:    version.Version,
+		OS:         "linux",
+		Arch:       "amd64",
+	})
 	first := outpost.Next()
 	if _, isHelloOK := first.(wire.HelloOK); !isHelloOK {
 		t.Fatalf("first frame after hello = %#v; want hello_ok", first)

@@ -48,6 +48,7 @@ import {
   NoHarnessNote,
   OsUpdatesMarker,
   OsUpdatesRow,
+  OutpostHashRows,
   OutpostRow,
   ToolRow,
   TunnelStateLabel,
@@ -93,7 +94,6 @@ interface InspectorProps {
   hasTerminals: boolean;
   telemetry: Telemetry | null;
   telemetryAgent: ReportingAgent | null;
-  serverOutpostHash: string | null;
   onShowSpawnInfo: () => void;
   onUpgradeMachine: () => void;
   tunnel: EditorTunnel | undefined;
@@ -123,7 +123,6 @@ export function Inspector({
   hasTerminals,
   telemetry,
   telemetryAgent,
-  serverOutpostHash,
   onShowSpawnInfo,
   onUpgradeMachine,
   tunnel,
@@ -148,7 +147,7 @@ export function Inspector({
     ? machineFitness(machineLive.tools, machineLive.connected)
     : null;
 
-  const machineHealthAccent = machineAccentColor(machineLive, serverOutpostHash);
+  const machineHealthAccent = machineAccentColor(machineLive);
 
   const modelAccent = telemetry?.model ? modelFamilyColor(telemetry.model) : null;
 
@@ -257,11 +256,8 @@ export function Inspector({
           ) : (
             <>
               <ConnectionRow machine={machine} live={machineLive} />
-              <OutpostRow
-                live={machineLive}
-                serverOutpostHash={serverOutpostHash}
-                onUpgrade={onUpgradeMachine}
-              />
+              <OutpostRow live={machineLive} onUpgrade={onUpgradeMachine} />
+              <OutpostHashRows live={machineLive} />
               <OsUpdatesRow osUpdates={osUpdates} />
               <ConfigDirRows tools={machineLive?.tools ?? null} />
               <NoHarnessNote tools={machineLive?.tools ?? null} />

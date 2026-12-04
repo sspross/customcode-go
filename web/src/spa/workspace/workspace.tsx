@@ -623,7 +623,6 @@ export function Workspace() {
             hasTerminals={terminals.length > 0}
             telemetry={focusedReport?.telemetry ?? null}
             telemetryAgent={focusedReport?.agent ?? null}
-            serverOutpostHash={status?.outpost_hash ?? null}
             onShowSpawnInfo={() => setModal({ kind: "spawn-info" })}
             onUpgradeMachine={() => {
               if (selectedMachine) {

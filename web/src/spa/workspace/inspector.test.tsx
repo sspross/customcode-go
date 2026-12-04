@@ -78,7 +78,6 @@ function renderInspector(terminal: TerminalTelemetry) {
       hasTerminals={true}
       telemetry={reported?.telemetry ?? null}
       telemetryAgent={reported?.agent ?? null}
-      serverOutpostHash={null}
       onShowSpawnInfo={noop}
       onUpgradeMachine={noop}
       tunnel={undefined}

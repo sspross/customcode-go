@@ -716,13 +716,33 @@ export interface components {
             connected: boolean;
             /** Rtt Ms */
             rtt_ms: number | null;
-            /** Outpost Hash */
-            outpost_hash: string;
+            outpost: components["schemas"]["OutpostOut"];
             tools: components["schemas"]["ToolsOut"] | null;
             /** Last Seen At */
             last_seen_at: string | null;
             /** Projects Count */
             projects_count: number;
+        };
+        /**
+         * OutpostOut
+         * @description What a Machine's Outpost last reported about its own build, and the server's verdict on it.
+         */
+        OutpostOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "outdated" | "unknown";
+            /** Version */
+            version: string;
+            /** Os */
+            os: string;
+            /** Arch */
+            arch: string;
+            /** Hash */
+            hash: string;
+            /** Offered Hash */
+            offered_hash: string;
         };
         /** ToolsOut */
         ToolsOut: {
@@ -931,8 +951,7 @@ export interface components {
             connected: boolean;
             /** Rtt Ms */
             rtt_ms: number | null;
-            /** Outpost Hash */
-            outpost_hash: string;
+            outpost: components["schemas"]["OutpostOut"];
             tools: components["schemas"]["ToolsOut"] | null;
         };
         /** OsUpdatesOut */
@@ -1108,8 +1127,6 @@ export interface components {
             };
             /** Version */
             version: string;
-            /** Outpost Hash */
-            outpost_hash: string;
             /** Machines */
             machines: {
                 [key: string]: components["schemas"]["MachineStatusOut"];

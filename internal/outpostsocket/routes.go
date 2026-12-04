@@ -31,8 +31,9 @@ func machineOfCredential(opened *store.Store) outposthub.Authenticate {
 		var machine outposthub.Machine
 		var storedHash string
 		err := opened.DB().QueryRowContext(ctx,
-			"UPDATE machine SET last_seen_at = ? WHERE credential_hash = ? RETURNING id, name, credential_hash",
-			store.Timestamp(time.Now()), presentedHash).Scan(&machine.ID, &machine.Name, &storedHash)
+			`UPDATE machine SET last_seen_at = ?, outpost_version = ?, outpost_os = ?, outpost_arch = ?, outpost_hash = ?
+			WHERE credential_hash = ? RETURNING id, name, credential_hash`,
+			store.Timestamp(time.Now()), hello.Version, hello.OS, hello.Arch, hello.SHA256, presentedHash).Scan(&machine.ID, &machine.Name, &storedHash)
 		if errors.Is(err, sql.ErrNoRows) {
 			return outposthub.Machine{}, false, nil
 		}
