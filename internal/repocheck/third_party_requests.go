@@ -23,6 +23,7 @@ var URLsTheBrowserNeverLoads = []URLOutsideARequestPosition{
 	{URL: "http://", ShownAs: "scheme put in front of an address typed in Markdown, which becomes a link"},
 	{URL: "https://", ShownAs: "scheme put in front of an address typed in the Config Dir editor, which becomes a link"},
 	{URL: "https://github.com/sspross/customcode-go/releases", ShownAs: "link on the version, in the shortcuts overlay"},
+	{URL: "https://github.com/sspross/customcode-go/blob/main/docs/network.md", ShownAs: "link to the network docs page, in the enroll dialog when the server's URL is localhost"},
 	{URL: "https://github.com/${", MatchesByStart: true, ShownAs: "link to a repository, its pull requests and issues, and to a skill source"},
 	{URL: "https://cli.github.com", ShownAs: "link to the install page of gh"},
 	{URL: "https://cli.github.com/", MatchesByStart: true, ShownAs: "link to the install page of gh"},
