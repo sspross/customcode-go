@@ -566,6 +566,38 @@
       }
     },
     "/api/machines/{machine_id}/upgrade": {
+      "get": {
+        "operationId": "core_outpost_http_upgrade_preview",
+        "summary": "Upgrade Preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutpostUpgradeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
       "post": {
         "operationId": "core_outpost_http_trigger_upgrade",
         "summary": "Trigger Upgrade",
@@ -1923,6 +1955,20 @@
           "projects_count"
         ],
         "title": "MachineOut",
+        "type": "object"
+      },
+      "OutpostUpgradeOut": {
+        "description": "What pressing Upgrade on a Machine would end: the shells the server counts as running there.",
+        "properties": {
+          "running_terminals": {
+            "title": "Running Terminals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "running_terminals"
+        ],
+        "title": "OutpostUpgradeOut",
         "type": "object"
       },
       "OutpostOut": {

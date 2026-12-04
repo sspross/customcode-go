@@ -13,6 +13,8 @@ type bindings struct {
 	lock      sync.Mutex
 	machineOf map[uint32]int
 	spawnedOn map[uint32]*outposthub.Connection
+
+	releaseHooks []func(machineID int)
 }
 
 var (
@@ -76,9 +78,23 @@ func (bound *bindings) wasSpawnedOn(terminalID uint32, connection *outposthub.Co
 
 func (bound *bindings) release(terminalID uint32) {
 	bound.lock.Lock()
-	defer bound.lock.Unlock()
+	machineID, wasBound := bound.machineOf[terminalID]
 	delete(bound.machineOf, terminalID)
 	delete(bound.spawnedOn, terminalID)
+	hooks := slices.Clone(bound.releaseHooks)
+	bound.lock.Unlock()
+	if !wasBound {
+		return
+	}
+	for _, hook := range hooks {
+		hook(machineID)
+	}
+}
+
+func (bound *bindings) onRelease(hook func(machineID int)) {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	bound.releaseHooks = append(bound.releaseHooks, hook)
 }
 
 func (bound *bindings) isBoundTo(terminalID uint32, machineID int) bool {

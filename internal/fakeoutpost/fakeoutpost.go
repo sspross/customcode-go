@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	quietMilliseconds    = 300
 	waitSeconds          = 5
 	maxInboundFrameBytes = 1 << 20
 	inboxFrames          = 1024
@@ -210,6 +211,15 @@ func (outpost *Outpost) Next() wire.Message {
 		outpost.t.Fatal("timed out waiting for a control message from the server")
 	}
 	return nil
+}
+
+func (outpost *Outpost) ExpectNothing() {
+	outpost.t.Helper()
+	select {
+	case message := <-outpost.messages:
+		outpost.t.Fatalf("the server sent %#v; want no control message", message)
+	case <-time.After(quietMilliseconds * time.Millisecond):
+	}
 }
 
 func (outpost *Outpost) NextFrame() Frame {

@@ -114,6 +114,13 @@ the latest release is supported.
   `/tmp/customcode-drops`, changed with `--drop-dir` / `CUSTOMCODE_DROP_DIR` (`~` is
   the Machine's home directory). The server spools an upload under its data directory
   until the Machine fetched it.
+- The server upgrades an older Outpost by itself while no Terminal runs on its
+  Machine: when the Outpost connects and when the last running Terminal there
+  closes. With Terminals running, the Upgrade button on the Machine row does it, and
+  its confirmation names how many of them the server counts as running. An Outpost
+  newer than the server is never moved down on its own, and a build an Outpost
+  reported as failed is not sent to it again until the button is pressed or the
+  server offers another build.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
