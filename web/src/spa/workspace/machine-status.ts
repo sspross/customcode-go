@@ -172,65 +172,22 @@ export function machineAccentColor(
   return accent && MACHINE_ACCENT_COLOR[accent];
 }
 
-export type OsUpdatesCheck =
-  | { kind: "ok" }
-  | { kind: "warning"; lines: string[]; commands: string[] }
-  | { kind: "unknown" };
+export const OS_UPDATES_TIP_SOURCE =
+  "Counted from this Machine's last apt update. customcode does not refresh the package lists.";
 
-export const AUTO_UPDATES_FIX_COMMAND =
-  "sudo bash -euxc 'export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a; " +
-  "apt-get -o DPkg::Lock::Timeout=600 update; " +
-  "apt-get -o DPkg::Lock::Timeout=600 install -y unattended-upgrades needrestart; " +
-  'printf "APT::Periodic::Update-Package-Lists \\"1\\";\\nAPT::Periodic::Unattended-Upgrade \\"1\\";\\n" > /etc/apt/apt.conf.d/20auto-upgrades; ' +
-  "systemctl enable --now apt-daily.timer apt-daily-upgrade.timer; " +
-  "systemctl start --no-block apt-daily.service apt-daily-upgrade.service'";
-
-export const REBOOT_COMMAND = "sudo reboot";
-
-type OsUpdatesReason = OsUpdates["reasons"][number];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function autoUpdatesStaleLine(lastAutoUpdateAt: number | null | undefined): string {
-  if (lastAutoUpdateAt == null) return "Automatic updates never ran";
-  const days = Math.floor((Date.now() - lastAutoUpdateAt * 1000) / DAY_MS);
-  return `Automatic updates last ran ${days} days ago`;
-}
-
-function osUpdatesReasonLine(reason: OsUpdatesReason, osUpdates: OsUpdates): string {
-  switch (reason) {
-    case "reboot_required": {
-      const packages = osUpdates.report?.reboot_required_packages ?? [];
-      return packages.length > 0
-        ? `Reboot required (${packages.join(", ")})`
-        : "Reboot required";
-    }
-    case "auto_updates_off":
-      return "Automatic updates off";
-    case "auto_updates_stale":
-      return autoUpdatesStaleLine(osUpdates.report?.last_auto_update_at);
+export function osUpdatesTip(osUpdates: OsUpdates | undefined): string | null {
+  if (!osUpdates) return null;
+  const facts: string[] = [];
+  if (osUpdates.pending_count > 0) {
+    facts.push(
+      `${osUpdates.pending_count} ${osUpdates.pending_count === 1 ? "update" : "updates"} pending`,
+    );
   }
-}
-
-export function osUpdatesCheck(osUpdates: OsUpdates | undefined): OsUpdatesCheck {
-  if (!osUpdates || osUpdates.verdict === "unknown") return { kind: "unknown" };
-  if (osUpdates.verdict === "ok") return { kind: "ok" };
-  return {
-    kind: "warning",
-    lines: osUpdates.reasons.map((reason) => osUpdatesReasonLine(reason, osUpdates)),
-    commands: osUpdatesCommands(osUpdates.reasons),
-  };
-}
-
-function osUpdatesCommands(reasons: OsUpdatesReason[]): string[] {
-  const commands: string[] = [];
-  if (reasons.includes("auto_updates_off") || reasons.includes("auto_updates_stale")) {
-    commands.push(AUTO_UPDATES_FIX_COMMAND);
+  if (osUpdates.reboot_required) {
+    const packages = osUpdates.reboot_required_packages;
+    facts.push(
+      packages.length > 0 ? `Reboot needed (${packages.join(", ")})` : "Reboot needed",
+    );
   }
-  if (reasons.includes("reboot_required")) commands.push(REBOOT_COMMAND);
-  return commands;
-}
-
-export function osUpdatesWarning(osUpdates: OsUpdates | undefined): boolean {
-  return osUpdates?.verdict === "warning";
+  return facts.length > 0 ? facts.join(" · ") : null;
 }
