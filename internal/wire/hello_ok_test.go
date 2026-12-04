@@ -7,5 +7,5 @@ import (
 )
 
 func TestHelloOKGolden(t *testing.T) {
-	assertGolden(t, wire.HelloOK{MachineID: 3, Name: "laptop", ServerVersion: "0.1.0"})
+	assertGolden(t, wire.HelloOK{MachineID: 3, Name: "laptop", ServerVersion: "0.1.0", Endpoints: []string{"https://customcode.example.com"}})
 }

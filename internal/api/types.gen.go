@@ -246,12 +246,13 @@ type OsUpdatesReportOut struct {
 }
 
 type OutpostOut struct {
-	State       string `json:"state"`
-	Version     string `json:"version"`
-	Os          string `json:"os"`
-	Arch        string `json:"arch"`
-	Hash        string `json:"hash"`
-	OfferedHash string `json:"offered_hash"`
+	State          string `json:"state"`
+	Version        string `json:"version"`
+	Os             string `json:"os"`
+	Arch           string `json:"arch"`
+	Hash           string `json:"hash"`
+	OfferedHash    string `json:"offered_hash"`
+	ReenrollNeeded bool   `json:"reenroll_needed"`
 }
 
 type PaneNode struct {
