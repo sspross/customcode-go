@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/apitest"
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
+	"github.com/sspross/customcode-go/internal/outposthub"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	_ "github.com/sspross/customcode-go/internal/terminalsocket"
 	"github.com/sspross/customcode-go/internal/wire"
@@ -38,16 +40,31 @@ const (
 )
 
 type stack struct {
-	t        *testing.T
-	server   apitest.Server
-	cookies  []*http.Cookie
-	endpoint string
+	t             *testing.T
+	server        apitest.Server
+	cookies       []*http.Cookie
+	endpoint      string
+	servedViewers *atomic.Int64
 }
 
 func newStack(t *testing.T) stack {
 	t.Helper()
-	server := apitest.NewServer(t)
-	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
+	return newStackOn(t, nil)
+}
+
+func newStackOn(t *testing.T, hub *outposthub.Hub) stack {
+	t.Helper()
+	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
+	servedViewers := &atomic.Int64{}
+	registered := server.Handler
+	server.Handler = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if strings.HasPrefix(request.URL.Path, terminalPathPrefix) {
+			servedViewers.Add(1)
+			defer servedViewers.Add(-1)
+		}
+		registered.ServeHTTP(writer, request)
+	})
+	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server), servedViewers: servedViewers}
 }
 
 func (s stack) post(wantStatus int, path, body string, into any) {
@@ -148,8 +165,10 @@ func (s stack) dial(path, origin string, cookies []*http.Cookie) handshake {
 	return result
 }
 
+const terminalPathPrefix = "/ws/terminal/"
+
 func terminalPath(terminalID int) string {
-	return fmt.Sprintf("/ws/terminal/%d/", terminalID)
+	return fmt.Sprintf(terminalPathPrefix+"%d/", terminalID)
 }
 
 type viewerFrame struct {
@@ -162,6 +181,8 @@ type viewer struct {
 	socket *websocket.Conn
 	frames chan viewerFrame
 	closed chan struct{}
+
+	servedViewers *atomic.Int64
 }
 
 func (s stack) silentViewer(terminalID int) *viewer {
@@ -170,7 +191,10 @@ func (s stack) silentViewer(terminalID int) *viewer {
 	if dialed.err != nil || dialed.status != switchingProtocols {
 		s.t.Fatalf("viewer of terminal %d: status = %d, err = %v; want an accepted socket", terminalID, dialed.status, dialed.err)
 	}
-	return &viewer{t: s.t, socket: dialed.socket, frames: make(chan viewerFrame, viewerInboxFrames), closed: make(chan struct{})}
+	return &viewer{
+		t: s.t, socket: dialed.socket, frames: make(chan viewerFrame, viewerInboxFrames), closed: make(chan struct{}),
+		servedViewers: s.servedViewers,
+	}
 }
 
 func (s stack) view(terminalID int) *viewer {
@@ -275,11 +299,19 @@ func (v *viewer) expectQuiet() {
 
 func (v *viewer) close() {
 	v.t.Helper()
+	servedBefore := v.servedViewers.Load()
 	_ = v.socket.Close(websocket.StatusNormalClosure, "")
 	select {
 	case <-v.closed:
 	case <-time.After(waitSeconds * time.Second):
 		v.t.Fatal("the viewer's socket never finished closing")
+	}
+	deadline := time.Now().Add(waitSeconds * time.Second)
+	for v.servedViewers.Load() >= servedBefore {
+		if time.Now().After(deadline) {
+			v.t.Fatal("the server never finished serving the closed viewer")
+		}
+		time.Sleep(pollMilliseconds * time.Millisecond)
 	}
 }
 

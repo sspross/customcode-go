@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/sspross/customcode-go/internal/apitest"
-	"github.com/sspross/customcode-go/internal/fakeoutpost"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/wire"
 )
@@ -14,8 +12,7 @@ func TestAShellSpawnedWhileItsMachineIsStillConnectingIsNotEndedAsUnannounced(t 
 	hub := outposthub.New()
 	connectHooksMayGoOn := make(chan struct{})
 	hub.OnConnect(func(context.Context, *outposthub.Connection, wire.Hello) { <-connectHooksMayGoOn })
-	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
-	stack := stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
+	stack := newStackOn(t, hub)
 	place := stack.workplace()
 	terminalID := uint32(place.terminalID)
 	outpost := stack.connect(place.machine)
