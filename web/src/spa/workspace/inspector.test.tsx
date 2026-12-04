@@ -74,8 +74,6 @@ function renderInspector(terminal: TerminalTelemetry) {
       onRefreshRepo={noop}
       parcels={undefined}
       onDismissParcel={noop}
-      onRenderParcelPdf={noop}
-      renderingParcelId={null}
       hasTerminals={true}
       telemetry={reported?.telemetry ?? null}
       telemetryAgent={reported?.agent ?? null}
@@ -200,8 +198,6 @@ function renderRepo(repoStatus: RepoStatus) {
       onRefreshRepo={noop}
       parcels={undefined}
       onDismissParcel={noop}
-      onRenderParcelPdf={noop}
-      renderingParcelId={null}
       hasTerminals={true}
       telemetry={null}
       telemetryAgent={null}
