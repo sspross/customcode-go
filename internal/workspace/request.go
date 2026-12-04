@@ -16,6 +16,7 @@ import (
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/terminal"
 )
 
 const (
@@ -33,6 +34,8 @@ type handlers struct {
 	store *store.Store
 	url   string
 	hub   *outposthub.Hub
+
+	terminals *terminal.Registry
 }
 
 type refusal struct {
