@@ -36,6 +36,15 @@ dist:
 verify-reproducible:
 	VERSION=$(VERSION) sh scripts/verify-reproducible.sh
 
+.PHONY: image
+
+DOCKER ?= docker
+IMAGE ?= customcode:$(VERSION)
+IMAGE_PLATFORM ?=
+
+image: dist
+	$(DOCKER) build $(addprefix --platform ,$(IMAGE_PLATFORM)) --file Dockerfile --build-arg VERSION=$(VERSION) --tag $(IMAGE) $(DIST_DIR)
+
 test: test.go test.web
 
 test.go:

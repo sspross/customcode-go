@@ -23,6 +23,10 @@ the latest release is supported.
   arm64, built reproducibly.
 - Per release: a `SHA256SUMS` file over the binaries, a GitHub build attestation for
   each binary, a CycloneDX SBOM and a third-party notices file.
+- A container image of the server for amd64 and arm64 at
+  `ghcr.io/sspross/customcode-go`, holding the release binary and running as a
+  non-root user, with its data in the volume `/var/lib/customcode`. Tags: the exact
+  version, `major.minor` and `latest`; a pre-release gets its exact tag only.
 - Login with the one account at `/accounts/login/`, a session cookie that outlives a
   server restart, and logout that ends the session on the server.
 - The setup link printed by `customcode serve` stays the same across restarts until it
