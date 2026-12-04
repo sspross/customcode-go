@@ -319,6 +319,17 @@ func TestUninstallNamesOnlyTheCarriedKeysThatAreInTheSettingsFile(t *testing.T) 
 	fixture.assertOutputHas(t, "~/.gemini/antigravity-cli/settings.json keeps the keys customcode merged into it, because they cannot be told apart from your own edits: theme")
 }
 
+func TestUninstallKeepsASettingsFileWhoseMergedKeyHoldsAnotherValueByNow(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	changedSince := `{"statusLine": {"command": "my own line"}, "theme": "dark"}`
+	fixture.plant(t, ".gemini/antigravity-cli/settings.json", changedSince)
+
+	fixture.uninstall()
+
+	fixture.assertContent(t, ".gemini/antigravity-cli/settings.json", changedSince)
+	fixture.assertOutputHas(t, "~/.gemini/antigravity-cli/settings.json keeps the keys customcode merged into it, because they cannot be told apart from your own edits: statusLine, theme")
+}
+
 func TestUninstallStopsTheSystemdServiceAsItsLastStepSoItCanRunInsideThatService(t *testing.T) {
 	fixture := newUninstallFixture(t, "linux")
 	var filesAtStop []string

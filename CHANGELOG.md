@@ -182,6 +182,14 @@ the latest release is supported.
   line with `◧`. Only these fields leave the Machine; the account email in `agy`'s
   payload never does. Outside a Terminal nothing is sent.
 
+### Fixed
+
+- `outpost uninstall` removes `~/.gemini/antigravity-cli/settings.json` when the file
+  holds nothing but the keys customcode merged into it, and the directories that
+  leaves empty. Before, the file stayed on every Machine, also on one without
+  Antigravity. A file with another key or a changed value stays and is named, as before.
+- A Notebook change committed in the moment a browser connected reaches that browser.
+
 ## [0.1.0-rc.2] - 2026-12-04
 
 The second release candidate: the first one a server and its Machines can run on.
