@@ -121,6 +121,13 @@ the latest release is supported.
   newer than the server is never moved down on its own, and a build an Outpost
   reported as failed is not sent to it again until the button is pressed or the
   server offers another build.
+- The Outpost upgrades itself when its server sends a build: it downloads the build
+  from its own server, compares the SHA-256 the server sent, runs the build's
+  `self-test`, keeps the running binary as `outpost.previous` and replaces its process
+  in place, so the path `~/.customcode/outpost/outpost` and a Machine without a service
+  both keep working. A new build that gets no answer from the server within two minutes
+  puts the previous binary back and starts it. A build that failed is reported to the
+  server and not tried again until the server offers another one.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
