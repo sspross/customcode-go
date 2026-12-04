@@ -206,3 +206,31 @@ func TestNeitherCommandPrintsThePassword(t *testing.T) {
 		t.Fatalf("account exists = %v (%v); want true", exists, err)
 	}
 }
+
+func TestServePrintsTheSameStillValidLinkOnEveryStartUntilSetupLinkReplacesIt(t *testing.T) {
+	dataDir := withoutNetworkSettings(t)
+	first := startServer(t, "--data-dir", dataDir, "--port", "0")
+	beforeRestart := servedLinkPath(t, first)
+	first.stop()
+	<-first.exitCode
+
+	second := startServer(t, "--data-dir", dataDir, "--port", "0")
+	afterRestart := servedLinkPath(t, second)
+	if afterRestart != beforeRestart {
+		t.Fatalf("link after a restart = %q; want the one printed before, %q", afterRestart, beforeRestart)
+	}
+	if status := getStatus(t, second, beforeRestart); status != 200 {
+		t.Fatalf("the link printed before the restart: status = %d; want 200", status)
+	}
+	second.stop()
+	<-second.exitCode
+
+	_, replacement := printedSetupLink(t, "--data-dir", dataDir)
+	third := startServer(t, "--data-dir", dataDir, "--port", "0")
+	if afterReplacement := servedLinkPath(t, third); afterReplacement != replacement {
+		t.Fatalf("link after setup-link = %q; want the replacement %q", afterReplacement, replacement)
+	}
+	if status := getStatus(t, third, beforeRestart); status != 404 {
+		t.Fatalf("the replaced link: status = %d; want 404", status)
+	}
+}

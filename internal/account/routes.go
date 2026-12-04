@@ -7,5 +7,9 @@ func init() {
 		handlers := setupHandlers{store: dependencies.Store}
 		routes.HandleFunc("GET "+SetupPathPrefix+"{"+setupTokenPathValue+"}", handlers.showForm)
 		routes.HandleFunc("POST "+SetupPathPrefix+"{"+setupTokenPathValue+"}", handlers.createAccount)
+		login := loginHandlers{store: dependencies.Store}
+		routes.HandleFunc("GET "+LoginPath+"{$}", login.showForm)
+		routes.HandleFunc("POST "+LoginPath+"{$}", login.logIn)
+		routes.HandleFunc("POST "+LogoutPath+"{$}", login.logOut)
 	})
 }

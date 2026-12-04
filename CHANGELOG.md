@@ -23,3 +23,7 @@ the latest release is supported.
   arm64, built reproducibly.
 - Per release: a `SHA256SUMS` file over the binaries, a GitHub build attestation for
   each binary, a CycloneDX SBOM and a third-party notices file.
+- Login with the one account at `/accounts/login/`, a session cookie that outlives a
+  server restart, and logout that ends the session on the server.
+- The setup link printed by `customcode serve` stays the same across restarts until it
+  is used; `customcode setup-link` replaces it.
