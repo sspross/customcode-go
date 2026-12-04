@@ -102,6 +102,19 @@ func newAdjustedServer(t *testing.T, url string, hub *outposthub.Hub, client *ht
 	return Server{Store: opened, Config: config, Handler: handler}
 }
 
+func (s Server) RestartedWith(t *testing.T, dependencies httpserver.Dependencies) Server {
+	t.Helper()
+	dependencies.Store, dependencies.Config = s.Store, s.Config
+	if dependencies.Outbound == nil {
+		dependencies.Outbound = clientReachingNoHost(t)
+	}
+	handler, err := httpserver.NewHandler(dependencies)
+	if err != nil {
+		t.Fatalf("build the handler: %v", err)
+	}
+	return Server{Store: s.Store, Config: s.Config, Handler: handler}
+}
+
 func (s Server) LogIn(t *testing.T) []*http.Cookie {
 	t.Helper()
 	link, err := account.IssueSetupLink(context.Background(), s.Store, ServerURL)

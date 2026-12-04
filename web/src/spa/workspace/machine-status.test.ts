@@ -71,6 +71,7 @@ const current: Outpost = {
   arch: "arm64",
   hash: "aaa1111",
   offered_hash: "aaa1111",
+  reenroll_needed: false,
 };
 
 const outdated: Outpost = { ...current, state: "outdated", version: "1.3.9" };

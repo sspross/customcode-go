@@ -118,3 +118,10 @@ func (r *recorded[T]) all() []T {
 	defer r.lock.Unlock()
 	return append([]T{}, r.values...)
 }
+
+func apitestDecode(t *testing.T, body string, into any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(body), into); err != nil {
+		t.Fatalf("answer %s: %v", body, err)
+	}
+}

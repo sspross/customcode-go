@@ -13,11 +13,12 @@ import (
 )
 
 type Dependencies struct {
-	Store  *store.Store
-	URL    string
-	Web    *web.Bundle
-	Hub    *outposthub.Hub
-	Config *configstore.Store
+	Store      *store.Store
+	URL        string
+	OutpostURL string
+	Web        *web.Bundle
+	Hub        *outposthub.Hub
+	Config     *configstore.Store
 
 	Outbound *http.Client
 
@@ -25,6 +26,13 @@ type Dependencies struct {
 
 	DataDirectory string
 	DropDirectory string
+}
+
+func (d Dependencies) OutpostEndpoints() []string {
+	if d.OutpostURL != "" {
+		return []string{d.OutpostURL}
+	}
+	return []string{d.URL}
 }
 
 func NewOutboundClient() (*http.Client, error) {
@@ -65,6 +73,11 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 		return nil, err
 	}
 	dependencies.URL = canonical
+	if dependencies.OutpostURL != "" {
+		if dependencies.OutpostURL, err = CanonicalURL(dependencies.OutpostURL); err != nil {
+			return nil, err
+		}
+	}
 	if dependencies.Web == nil {
 		embedded, err := web.Embedded()
 		if err != nil {

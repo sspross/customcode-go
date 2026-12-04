@@ -58,6 +58,10 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return serveFailed(stderr, err, usageExitCode)
 	}
+	outpostURL, err := network.separateOutpostURL()
+	if err != nil {
+		return serveFailed(stderr, err, usageExitCode)
+	}
 	if err := certificateFiles.complete(); err != nil {
 		return serveFailed(stderr, err, usageExitCode)
 	}
@@ -95,7 +99,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return serveFailed(stderr, err, usageExitCode)
 	}
 	handler, err := httpserver.NewHandler(httpserver.Dependencies{
-		Store: opened, URL: url, Config: config, DataDirectory: *dataDir, DropDirectory: *dropDirectory,
+		Store: opened, URL: url, OutpostURL: outpostURL, Config: config, DataDirectory: *dataDir, DropDirectory: *dropDirectory,
 	})
 	if err != nil {
 		return serveFailed(stderr, err, failureExitCode)

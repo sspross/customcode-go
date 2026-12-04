@@ -176,6 +176,7 @@ const LIVE: MachineLive = {
     arch: "amd64",
     hash: "aaa1111",
     offered_hash: "aaa1111",
+    reenroll_needed: false,
   },
   tools: {
     agents: { claude: "2.1.12", pi: null, opencode: null, codex: null, agy: null },

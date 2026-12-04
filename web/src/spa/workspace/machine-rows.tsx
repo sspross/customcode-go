@@ -43,6 +43,18 @@ export function ConnectionRow({
       >
         {label}
         {lastSeen ? ` · last seen ${lastSeen}` : ""}
+        {live?.outpost.reenroll_needed && (
+          <>
+            {" · "}
+            <span
+              className="text-attention"
+              data-testid="machine-reenroll-needed"
+              title="The server's URL changed while this Machine was offline, so its Outpost still dials the old one. Re-enroll it below."
+            >
+              re-enroll
+            </span>
+          </>
+        )}
       </span>
     </Row>
   );

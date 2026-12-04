@@ -2002,6 +2002,10 @@
           "offered_hash": {
             "title": "Offered Hash",
             "type": "string"
+          },
+          "reenroll_needed": {
+            "title": "Reenroll Needed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2010,7 +2014,8 @@
           "os",
           "arch",
           "hash",
-          "offered_hash"
+          "offered_hash",
+          "reenroll_needed"
         ],
         "title": "OutpostOut",
         "type": "object"
