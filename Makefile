@@ -1,4 +1,4 @@
-.PHONY: build test
+.PHONY: build test docs
 
 MODULE := github.com/sspross/customcode-go
 BIN_DIR ?= bin
@@ -11,3 +11,6 @@ build:
 
 test:
 	go test ./...
+
+docs:
+	go run ./internal/docgen
