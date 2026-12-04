@@ -13,6 +13,10 @@
   follows no redirect: a reporter can reach its own server and nothing else.
 - **Outside a customcode Terminal nothing is sent.** Both the server URL and the terminal token must be
   in the environment (`statusline.DestinationOf`); the mark on the line shows that a report went out.
+- **The URL in the environment is not trusted by itself.** Anything in a Terminal can set the variable,
+  and the report carries the terminal token. The reporter sends only to a URL that is one of the
+  endpoints in the Outpost's own config on that Machine (`enrolledEndpointsOn`); any other URL counts
+  as "outside a Terminal".
 - **The server keeps a snapshot per Terminal in memory only.** It is dropped when the Terminal's token
   is reset (`OnReset`), so a respawned shell never shows the model of the one before.
 - **The model-scoped weekly limit is fetched the same way, by a second detached copy**

@@ -105,6 +105,7 @@ func (terminal *usageTerminal) run(t *testing.T, args ...string) statuslineRun {
 			return terminal.refreshFailure
 		},
 		ClaudeUsageClient: terminal.usageClient(t),
+		EnrolledEndpoints: func() []string { return []string{terminal.variables["CUSTOMCODE_URL"]} },
 	})
 	exitCode := command.Run(args, &stdout, &stderr)
 	return statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}

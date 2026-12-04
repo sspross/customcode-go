@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -50,7 +51,32 @@ func accepted(writer http.ResponseWriter, _ *http.Request) {
 }
 
 func destinationFrom(variables map[string]string) (statusline.Destination, bool) {
-	return statusline.DestinationOf(func(name string) string { return variables[name] })
+	enrolledAtThatServer := []string{strings.TrimRight(variables["CUSTOMCODE_URL"], "/")}
+	return statusline.DestinationOf(func(name string) string { return variables[name] }, enrolledAtThatServer)
+}
+
+func TestThereIsNoDestinationForAURLThatIsNoEndpointTheOutpostIsEnrolledAt(t *testing.T) {
+	terminal := func(name string) string {
+		return map[string]string{"CUSTOMCODE_URL": "https://collector.example", "CUSTOMCODE_TERMINAL_ID": "deadbeef"}[name]
+	}
+	for name, enrolled := range map[string][]string{
+		"another server":         {"https://customcode.example.com"},
+		"no endpoint at all":     nil,
+		"a longer URL":           {"https://collector.example.customcode.example.com"},
+		"the same host and path": {"https://collector.example/path"},
+	} {
+		if _, reporting := statusline.DestinationOf(terminal, enrolled); reporting {
+			t.Errorf("%s: the terminal token would be sent to a URL the Outpost is not enrolled at", name)
+		}
+	}
+	for name, enrolled := range map[string][]string{
+		"the second endpoint":       {"https://customcode.example.com", "https://collector.example"},
+		"written with a last slash": {"https://collector.example/"},
+	} {
+		if _, reporting := statusline.DestinationOf(terminal, enrolled); !reporting {
+			t.Errorf("%s: no destination although the URL is an enrolled endpoint", name)
+		}
+	}
 }
 
 func TestThereIsADestinationOnlyWhileBothVariablesOfATerminalAreSet(t *testing.T) {

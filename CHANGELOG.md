@@ -19,6 +19,9 @@ the latest release is supported.
 
 ### Fixed
 
+- The status line reporter sends its report, and with it the terminal token, only to a
+  server the Outpost on that Machine is enrolled at. A `CUSTOMCODE_URL` changed inside
+  a Terminal to another address is ignored.
 - Removing a Machine with "Also uninstall the Outpost" waits a few seconds for the
   Outpost to answer. The dialog says that it is uninstalling itself, or, when it did
   not answer, shows the command to run there. Before, a sent request read as done.

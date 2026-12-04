@@ -31,11 +31,11 @@ const (
 	userScopeFlag   = "--user"
 	lingeringIsOn   = "Linger=yes"
 
-	unloadPollLimit           = 50
-	unloadPollMilliseconds    = 100
-	commandTimeoutSeconds     = 30
-	launchdGUIDomainPrefix    = "gui/"
-	launchdUserDomainPrefix   = "user/"
+	unloadPollLimit            = 50
+	unloadPollMilliseconds     = 100
+	commandTimeoutSeconds      = 30
+	launchdGUIDomainPrefix     = "gui/"
+	launchdUserDomainPrefix    = "user/"
 	enableLingeringSubcommand  = "enable-linger"
 	disableLingeringSubcommand = "disable-linger"
 	lingeringRecordMode        = 0o600
