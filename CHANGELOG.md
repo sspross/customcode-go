@@ -28,6 +28,13 @@ the latest release is supported.
   login. A release server carries the four Outpost builds of its own release. The
   install script downloads only from the URL it is given and puts the binary at
   `~/.customcode/outpost/outpost`.
+- `outpost install --token <token> --url <url>`, which the install script runs: it
+  exchanges the enroll token for the Machine's credential, writes
+  `~/.customcode/outpost/config.json` readable by the user alone, and installs the
+  Outpost as a systemd user unit with lingering (Linux) or a LaunchAgent (macOS). On a
+  Machine with neither, the Machine is still enrolled and the command prints the one
+  foreground command, `~/.customcode/outpost/outpost run`. The service restarts the
+  Outpost after a failure and leaves it down after a clean exit.
 - The server carries customcode's own Config Dir files (the Notebook and Parcel skills
   and one instructions file per Harness) and rewrites them in the store at every start.
   Each Harness's editable files are seeded once per database; a seeded settings file
