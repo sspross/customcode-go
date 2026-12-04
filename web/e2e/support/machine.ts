@@ -36,6 +36,10 @@ export class RunningOutpost {
     return this.lines.join("\n");
   }
 
+  get exitCode(): number | null {
+    return this.process.exitCode;
+  }
+
   async stop(): Promise<void> {
     if (this.process.exitCode !== null || this.process.signalCode !== null) return;
     const exited = once(this.process, "exit");

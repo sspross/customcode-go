@@ -133,6 +133,12 @@ the latest release is supported.
   newer than the server is never moved down on its own, and a build an Outpost
   reported as failed is not sent to it again until the button is pressed or the
   server offers another build.
+- Removing a connected Machine offers "Also uninstall the Outpost on this Machine",
+  checked by default: the server sends the Outpost an `uninstall` message, and the
+  Outpost removes its service, itself and what customcode wrote into the applied
+  Config Dirs, as `outpost uninstall` does. Harness logins and Projects stay. The
+  removal never waits for the Machine. For a Machine that is not connected the dialog
+  shows the command to run there later.
 - The Outpost upgrades itself when its server sends a build: it downloads the build
   from its own server, compares the SHA-256 the server sent, runs the build's
   `self-test`, keeps the running binary as `outpost.previous` and replaces its process

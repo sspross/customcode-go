@@ -159,29 +159,3 @@ func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request)
 	h.overlayLiveState(&machine, outdated[machine.ID])
 	httpserver.WriteJSON(writer, http.StatusOK, machine)
 }
-
-func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Request) {
-	machineID, isValid := pathID(writer, request, "machine_id")
-	if !isValid {
-		return
-	}
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
-		machine, err := machineByID(request.Context(), transaction, machineID)
-		if err != nil {
-			return err
-		}
-		if machine.ProjectsCount > 0 {
-			return refusal{status: http.StatusConflict, detail: fmt.Sprintf(
-				"Machine '%s' still has %d Project(s) pointing at it — move or delete them first.", machine.Name, machine.ProjectsCount)}
-		}
-		if _, err := transaction.ExecContext(request.Context(), "DELETE FROM machine WHERE id = ?", machineID); err != nil {
-			return fmt.Errorf("delete machine: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
-		writeFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
-}

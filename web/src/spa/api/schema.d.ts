@@ -725,6 +725,16 @@ export interface components {
             projects_count: number;
         };
         /**
+         * MachineRemovalOut
+         * @description What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, and the command that uninstalls it by hand on that Machine otherwise.
+         */
+        MachineRemovalOut: {
+            /** Uninstall Sent */
+            uninstall_sent: boolean;
+            /** Uninstall Command */
+            uninstall_command: string;
+        };
+        /**
          * OutpostUpgradeOut
          * @description What pressing Upgrade on a Machine would end: the shells the server counts as running there.
          */
@@ -1624,7 +1634,9 @@ export interface operations {
     };
     core_api_delete_machine: {
         parameters: {
-            query?: never;
+            query?: {
+                uninstall?: boolean;
+            };
             header?: never;
             path: {
                 machine_id: number;
@@ -1633,12 +1645,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MachineRemovalOut"];
+                };
             };
         };
     };
