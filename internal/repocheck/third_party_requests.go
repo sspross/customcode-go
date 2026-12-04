@@ -25,6 +25,7 @@ var URLsTheBrowserNeverLoads = []URLOutsideARequestPosition{
 	{URL: "https://github.com/sspross/customcode-go/releases", ShownAs: "link on the version, in the shortcuts overlay"},
 	{URL: "https://github.com/sspross/customcode-go/blob/main/docs/network.md", ShownAs: "link to the network docs page, in the enroll dialog when the server's URL is localhost"},
 	{URL: "https://github.com/sspross/customcode-go/blob/main/docs/harnesses.md", ShownAs: "link to the per-Harness table, on a Machine with no Harness CLI"},
+	{URL: "https://github.com/sspross/customcode-go/blob/main/docs/what-leaves-your-machines.md", ShownAs: "link to the list of outbound connections, beside the enable control of the Editor Tunnel"},
 	{URL: "https://github.com/${", MatchesByStart: true, ShownAs: "link to a repository, its pull requests and issues, and to a skill source"},
 	{URL: "https://cli.github.com", ShownAs: "link to the install page of gh, in the repo status of a Machine without gh"},
 	{URL: "https://claude.ai/install.sh", ShownAs: "text of a copyable install command"},

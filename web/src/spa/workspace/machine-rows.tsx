@@ -1,6 +1,6 @@
 import type { EditorTunnel, Machine, OsUpdates, Tools } from "@/api/types";
 import { IconButton } from "@/components/ui/icon-button";
-import { HARNESSES_DOCS_URL } from "@/lib/docs";
+import { HARNESSES_DOCS_URL, OUTBOUND_DOCS_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
 import { HARNESS_SECTIONS, type HarnessSection } from "@/workspace/config-section";
 import {
@@ -296,13 +296,13 @@ export function ConfigDirRows({ tools }: { tools: Tools | null }) {
 
 const ACTION_TITLES: Record<TunnelAction, string> = {
   enable:
-    "Enable the editor tunnel: the Outpost installs the VS Code CLI, asks you to log in with GitHub once, and registers the tunnel as a service",
+    "Enable the editor tunnel: the Outpost downloads Microsoft's code CLI, asks you to log in with GitHub once, and registers the tunnel as a service",
   restart:
     "Restart the editor tunnel: the Outpost re-installs the service under the same name, keeping the GitHub login. Try this when VS Code cannot find the tunnel",
   retry:
     "Retry the editor tunnel: the Outpost runs the enable flow again, with a fresh device code",
   disable:
-    "Disable the editor tunnel: the Outpost removes the service, the tunnel registration and the login",
+    "Disable the editor tunnel: the Outpost removes the service, the tunnel registration, the login and the downloaded CLI",
 };
 
 export function TunnelStateLabel({
@@ -397,6 +397,26 @@ export function EditorTunnelRows({
           data-testid="machine-tunnel-error"
         >
           {view.error}
+        </span>
+      )}
+      {actions.includes("enable") && (
+        <span
+          className="text-[11px] leading-relaxed text-mid"
+          data-testid="machine-tunnel-disclosure"
+        >
+          Enabling downloads Microsoft's <code className="font-mono">code</code> CLI to
+          this Machine from update.code.visualstudio.com, unless the Machine already has
+          it, and asks you to log in with GitHub once. Nothing is fetched before you
+          press enable. See{" "}
+          <a
+            href={OUTBOUND_DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline decoration-edge underline-offset-2 hover:text-bright"
+          >
+            what leaves your machines
+          </a>
+          .
         </span>
       )}
       {actions.length > 0 && (
