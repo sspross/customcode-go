@@ -26,6 +26,7 @@ type Manager struct {
 
 	lock      sync.Mutex
 	terminals map[uint32]*terminal
+	session   *outpost.Session
 }
 
 func New(options Options) *Manager {
@@ -57,6 +58,7 @@ func (manager *Manager) Register(client *outpost.Client) {
 	client.Handle(wire.Resume{}.Type(), manager.handleResume)
 	client.Handle(wire.Attach{}.Type(), manager.handleAttach)
 	client.OnConnect(manager.forgetAnnouncedExits)
+	client.OnConnect(manager.reportAgentStatesAgain)
 	client.HandleFrames(manager.handleInput)
 }
 
@@ -84,7 +86,29 @@ func (manager *Manager) Close() {
 	manager.terminals = map[uint32]*terminal{}
 	manager.lock.Unlock()
 	for _, terminal := range held {
-		terminal.endSilently()
+		terminal.endSilently(context.Background(), nil)
+	}
+}
+
+func (manager *Manager) connectedSession() *outpost.Session {
+	manager.lock.Lock()
+	defer manager.lock.Unlock()
+	return manager.session
+}
+
+func (manager *Manager) reportAgentStatesAgain(ctx context.Context, session *outpost.Session) {
+	manager.lock.Lock()
+	manager.session = session
+	held := make([]*terminal, 0, len(manager.terminals))
+	for _, terminal := range manager.terminals {
+		held = append(held, terminal)
+	}
+	manager.lock.Unlock()
+	slices.SortFunc(held, func(left, right *terminal) int {
+		return int(int64(left.id) - int64(right.id))
+	})
+	for _, terminal := range held {
+		terminal.reportAgentStateAgain(ctx, session)
 	}
 }
 
@@ -143,7 +167,7 @@ func (manager *Manager) handleSpawn(ctx context.Context, session *outpost.Sessio
 		return unexpected("spawn", message)
 	}
 	if replaced := manager.take(spawn.TerminalID); replaced != nil {
-		replaced.endSilently()
+		replaced.endSilently(ctx, session)
 	}
 	directory := expandTilde(spawn.Dir, manager.homeDirectory)
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
@@ -165,13 +189,13 @@ func (manager *Manager) refuseSpawn(ctx context.Context, session *outpost.Sessio
 	return session.Send(ctx, wire.SpawnResult{TerminalID: terminalID, OK: false, Error: reason})
 }
 
-func (manager *Manager) handleKill(_ context.Context, _ *outpost.Session, message wire.Message) error {
+func (manager *Manager) handleKill(ctx context.Context, session *outpost.Session, message wire.Message) error {
 	kill, isKill := message.(wire.Kill)
 	if !isKill {
 		return unexpected("kill", message)
 	}
 	if killed := manager.take(kill.TerminalID); killed != nil {
-		killed.endSilently()
+		killed.endSilently(ctx, session)
 		manager.logger.Info("kill", "terminal_id", kill.TerminalID)
 	}
 	return nil
