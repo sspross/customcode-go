@@ -52,12 +52,10 @@ export type ToolCheck =
 export const AGENT_TOOL_FIELDS: readonly HarnessSection[] = HARNESS_SECTIONS;
 export type AgentToolField = HarnessSection;
 
-export type ToolField = AgentToolField | "gh";
-
-const CLI_CHECK_FIELDS: readonly ToolField[] = [...AGENT_TOOL_FIELDS, "gh"];
+export type ToolField = AgentToolField;
 
 export function toolLabel(field: ToolField): string {
-  return field === "gh" ? field : HARNESS_CLI[field];
+  return HARNESS_CLI[field];
 }
 
 export function configDirLabel(harness: HarnessSection): string {
@@ -65,17 +63,12 @@ export function configDirLabel(harness: HarnessSection): string {
 }
 
 export const MACHINE_CHECKS: readonly string[] = [
-  ...CLI_CHECK_FIELDS.map(toolLabel),
+  ...AGENT_TOOL_FIELDS.map(toolLabel),
   ...HARNESS_SECTIONS.map(configDirLabel),
 ];
 
 export function toolCheck(tools: Tools | null, field: ToolField): ToolCheck {
   if (!tools) return { kind: "unknown" };
-  if (field === "gh") {
-    return tools.gh == null
-      ? { kind: "missing" }
-      : { kind: "installed", version: tools.gh };
-  }
   const cli = HARNESS_CLI[field];
   if (!Object.hasOwn(tools.agents, cli)) return { kind: "unknown" };
   const version = tools.agents[cli];
@@ -104,11 +97,10 @@ export function configDirCheck(
 }
 
 function missingToolCount(tools: Tools): number {
-  const ghMissing = toolCheck(tools, "gh").kind === "missing" ? 1 : 0;
   const agentChecks = AGENT_TOOL_FIELDS.map((field) => toolCheck(tools, field).kind);
   const noAgentInstalled =
     agentChecks.includes("missing") && !agentChecks.includes("installed");
-  return ghMissing + (noAgentInstalled ? 1 : 0);
+  return noAgentInstalled ? 1 : 0;
 }
 
 export interface MachineFitness {

@@ -10,7 +10,6 @@ POST /api/notebook/reorder
 PUT /api/notebook/{item_id}
 DELETE /api/notebook/{item_id}
 POST /api/notebook/{item_id}/toggle-done
-POST /api/projects/{project_id}/repo-status/refresh
 POST /api/rucksack/env
 PUT /api/env/{env_id}
 DELETE /api/env/{env_id}

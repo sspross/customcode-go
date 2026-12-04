@@ -206,9 +206,7 @@ export function ToolRow({
         {check.kind === "installed" ? (
           <span className="text-mid">{check.version}</span>
         ) : check.kind === "missing" ? (
-          <span className={tool === "gh" ? "text-attention" : "text-dim"}>
-            not installed
-          </span>
+          <span className="text-dim">not installed</span>
         ) : (
           <span className="text-dim">—</span>
         )}
