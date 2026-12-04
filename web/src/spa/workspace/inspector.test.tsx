@@ -2,8 +2,9 @@
 
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Project, TerminalTelemetry } from "@/api/types";
+import type { Project, RepoStatus, TerminalTelemetry } from "@/api/types";
 import { Inspector } from "@/workspace/inspector";
+import type { MachineLive } from "@/workspace/machine-status";
 import { reportedTelemetry } from "@/workspace/reported-telemetry";
 
 const PROJECT: Project = {
@@ -160,5 +161,99 @@ describe("Inspector telemetry section", () => {
       "No limits reported.",
     );
     expect(section.queryAllByTestId("window-bar")).toHaveLength(0);
+  });
+});
+
+const LINKED: Project = { ...PROJECT, machine_id: 3, machine_name: "laptop" };
+
+const LIVE: MachineLive = {
+  connected: true,
+  rtt_ms: 4,
+  outpost: {
+    state: "current",
+    version: "1.4.0",
+    os: "linux",
+    arch: "amd64",
+    hash: "aaa1111",
+    offered_hash: "aaa1111",
+  },
+  tools: {
+    agents: { claude: "2.1.12", pi: null, opencode: null, codex: null, agy: null },
+    gh: null,
+    config: {},
+  },
+};
+
+function renderRepo(repoStatus: RepoStatus) {
+  return render(
+    <Inspector
+      project={LINKED}
+      machine={null}
+      machineLive={LIVE}
+      repoStatus={repoStatus}
+      repoWatching={true}
+      gitCollapsed={false}
+      onToggleGit={noop}
+      githubCollapsed={false}
+      onToggleGithub={noop}
+      onRefreshRepo={noop}
+      parcels={undefined}
+      onDismissParcel={noop}
+      onRenderParcelPdf={noop}
+      renderingParcelId={null}
+      hasTerminals={true}
+      telemetry={null}
+      telemetryAgent={null}
+      onShowSpawnInfo={noop}
+      onUpgradeMachine={noop}
+      tunnel={undefined}
+      osUpdates={undefined}
+      onEnableTunnel={noop}
+      onRestartTunnel={noop}
+      onDisableTunnel={noop}
+      onLinkMachine={noop}
+    />,
+  );
+}
+
+function repoWithGithub(state: string): RepoStatus {
+  return {
+    state: "ok",
+    error: "",
+    git: { is_repo: true, branch: "main", github_repo: "acme/app" },
+    github: { state, error: "", repo_url: "https://github.com/acme/app" },
+  };
+}
+
+describe("Inspector repo status", () => {
+  it("shows one hint linking cli.github.com when gh is missing, and no other gh warning", () => {
+    const view = renderRepo(repoWithGithub("gh_missing"));
+
+    const hint = view.getByTestId("github-gh-hint");
+    const links = hint.querySelectorAll("a");
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute("href")).toBe("https://cli.github.com");
+    expect(links[0].getAttribute("target")).toBe("_blank");
+    expect(view.container.querySelectorAll('a[href*="cli.github.com"]').length).toBe(1);
+    expect(view.container.querySelector(".text-attention")).toBeNull();
+    expect(view.queryByTestId("machine-fitness")).toBeNull();
+    expect(view.queryByTestId("machine-tool-gh")).toBeNull();
+    expect(view.queryByTestId("github-gh-info")).toBeNull();
+    expect(view.getByTestId("git-section").textContent).toContain("main");
+  });
+
+  it("keeps the gh hint away while gh is installed", () => {
+    const view = renderRepo(repoWithGithub("ok"));
+
+    expect(view.queryByTestId("github-gh-hint")).toBeNull();
+    expect(view.getByTestId("github-links").textContent).toContain("acme/app");
+  });
+
+  it("reads upgrade the Outpost, not an error, when the Outpost predates repo status", () => {
+    const view = renderRepo({ state: "unsupported", error: "" });
+
+    expect(view.getByTestId("git-unsupported").textContent).toBe("upgrade the Outpost");
+    expect(view.getByTestId("github-idle").textContent).toBe("upgrade the Outpost");
+    expect(view.queryByTestId("git-error")).toBeNull();
   });
 });

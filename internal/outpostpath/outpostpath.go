@@ -22,6 +22,7 @@ func Binary(homeDirectory string) string {
 const (
 	ReporterSubcommand  = "statusline"
 	ReporterHarnessFlag = "harness"
+	SelfTestSubcommand  = "self-test"
 )
 
 func ReporterCommand(harnessKey string) string {

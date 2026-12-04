@@ -64,7 +64,7 @@ persisted per section.
   `current` / `failed · <error>` inline and wrapping / amber `not applied yet` /
   `—`, deliberately **no affordance**, recovery is a reconnect, and a
   retry button would be an affordance for waiting), and the fit-for-work checks, one CLI per Harness (`claude` / `pi` /
-  `opencode` / `codex` / `agy`, each row labelled with the binary to install, which for Antigravity is not the Harness key) plus `gh` (detected CLI version, amber `not installed`, dim `—` when
+  `opencode` / `codex` / `agy`, each row labelled with the binary to install, which for Antigravity is not the Harness key; detected CLI version, dim `not installed`, dim `—` when
   unknown; each ⓘ opens a copy-paste install guide). A quiet amber `n/total`
   rollup (the total moves with the Harness set) on the section
   header counts failing checks of a *connected* Outpost; `—` never contributes
@@ -73,6 +73,13 @@ persisted per section.
   a failed Config Dir apply), amber when its Outpost is outdated, red winning when both
   apply. A `pending` Config Dir stays accent-free, so a normal enroll never flashes
   red, and so does an unreported one.
+  `gh` is not a fit-for-work check: it has no row, no install guide and no part in
+  the rollup or the accent, because only the pull-request part of repo status needs it.
+- **git** and **github**: repo status. A Machine without `gh` gets one dim hint in the
+  github section, "pull requests need gh" with a link to cli.github.com, and nothing
+  else warns about it; a signed-out `gh` reads dim `run gh auth login`. When an
+  outdated Outpost does not answer, both sections read dim `upgrade the Outpost`,
+  never an error.
 - **editor tunnel**: its own section under `machine`, because a state, a name, an
   error and up to three buttons crowd one row. The header carries the state word
   (dim `off`, dim `no report yet` while the Outpost has not spoken, `installing…`,

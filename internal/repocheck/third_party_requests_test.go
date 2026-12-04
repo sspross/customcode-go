@@ -106,9 +106,8 @@ func TestLinksTheUserClicksAndCommandsTheUserCopiesPass(t *testing.T) {
 	assertThirdPartyFindings(t, map[string]string{
 		"main-abc.js": "jsx(`a`,{href:`https://github.com/sspross/customcode-go/releases`,target:`_blank`});" +
 			"function r(e){let t=`https://github.com/${e}`;return{repo:t,pulls:`${t}/pulls`}}" +
-			"jsx(`a`,{href:`https://cli.github.com`});jsx(`a`,{href:\"https://cli.github.com/manual\"});" +
+			"jsx(`a`,{href:`https://cli.github.com`});" +
 			"var c={command:`curl -fsSL https://claude.ai/install.sh | bash`};" +
-			"var g={command:`git config --global url.\"https://github.com/\".insteadOf git@github.com:`};" +
 			"el.setAttributeNS(`http://www.w3.org/2000/svg`,`d`,p);" +
 			"if(/^(https?:\\/\\/|mailto:)/.test(r))r=`https://`+r",
 	}, nil)
