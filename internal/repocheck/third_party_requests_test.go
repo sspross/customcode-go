@@ -152,6 +152,26 @@ func builtBundle(t *testing.T, directory string) fs.FS {
 	return os.DirFS(filepath.Join(directory, "internal", "web", "dist"))
 }
 
+func TestBuildingTheSPAAgainLeavesAnUnchangedBundleInPlace(t *testing.T) {
+	root := repositoryRoot(t)
+	manifest := filepath.Join(root, "internal", "web", "dist", "manifest.json")
+	builtBundle(t, root)
+	before, err := os.Stat(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	builtBundle(t, root)
+
+	after, err := os.Stat(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) || !after.ModTime().Equal(before.ModTime()) {
+		t.Fatal("a build that changed nothing replaced the bundle a compile with the spa tag may be reading")
+	}
+}
+
 func TestTheBuiltSPAMakesNoThirdPartyRequest(t *testing.T) {
 	findings, err := repocheck.ThirdPartyRequestFindings(builtBundle(t, repositoryRoot(t)))
 	if err != nil {

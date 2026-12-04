@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "",
   "scripts": {
-    "build": "rimraf ../internal/web/dist && vite build",
+    "build": "sh ../scripts/build-web.sh",
     "dev": "vite",
     "lint": "biome check src e2e playwright.config.ts vite.config.mjs",
     "lint:canaries": "node scripts/check-effect-ban-canaries.mjs",
