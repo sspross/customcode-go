@@ -3,6 +3,7 @@ package outpostsocket_test
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -43,11 +44,13 @@ type stack struct {
 	endpoint string
 }
 
+func TestMain(m *testing.M) {
+	version.Version = release
+	os.Exit(m.Run())
+}
+
 func newStack(t *testing.T, timing outposthub.Timing) stack {
 	t.Helper()
-	before := version.Version
-	version.Version = release
-	t.Cleanup(func() { version.Version = before })
 	hub := outposthub.NewWithTiming(timing)
 	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
 	return stack{t: t, server: server, cookies: server.LogIn(t), hub: hub, endpoint: fakeoutpost.Listen(t, server)}

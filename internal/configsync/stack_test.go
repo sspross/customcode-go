@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -41,11 +42,13 @@ type stack struct {
 	connected chan int
 }
 
+func TestMain(m *testing.M) {
+	version.Version = release
+	os.Exit(m.Run())
+}
+
 func newStack(t *testing.T) *stack {
 	t.Helper()
-	before := version.Version
-	version.Version = release
-	t.Cleanup(func() { version.Version = before })
 	hub := outposthub.New()
 	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
 	connected := make(chan int, 16)

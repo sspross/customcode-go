@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -44,11 +45,13 @@ type stack struct {
 	endpoint string
 }
 
+func TestMain(m *testing.M) {
+	version.Version = release
+	os.Exit(m.Run())
+}
+
 func newStack(t *testing.T) stack {
 	t.Helper()
-	before := version.Version
-	version.Version = release
-	t.Cleanup(func() { version.Version = before })
 	server := apitest.NewServer(t)
 	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
 }
