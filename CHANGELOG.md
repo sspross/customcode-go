@@ -29,6 +29,8 @@ the latest release is supported.
   version, `major.minor` and `latest`; a pre-release gets its exact tag only.
 - Login with the one account at `/accounts/login/`, a session cookie that outlives a
   server restart, and logout that ends the session on the server.
+- The server binary carries the web interface and serves it at `/`; every script,
+  stylesheet and icon comes from the server itself.
 - The setup link printed by `customcode serve` stays the same across restarts until it
   is used; `customcode setup-link` replaces it.
 - `customcode reset-password` prints a setup link for a lost password. The old password

@@ -1,6 +1,7 @@
 package repocheck_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"debug/buildinfo"
 	"encoding/hex"
@@ -149,5 +150,24 @@ func TestMakeVerifyReproducibleBuildsTwiceFromDifferentDirectoriesAndFindsThemId
 	wantVerdict := "reproducible: two builds of version 4.5.6-rc.2 from different directories are identical"
 	if lines[8] != wantVerdict {
 		t.Errorf("verdict %q, want %q", lines[8], wantVerdict)
+	}
+}
+
+func TestEveryServerReleaseBinaryEmbedsTheSPAAndNoOutpostDoes(t *testing.T) {
+	distDirectory := makeDist(t, "4.5.6-rc.2")
+	webManifest, err := os.ReadFile(filepath.Join(repositoryRoot(t), "web", "public", "manifest.webmanifest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, binary := range releaseBinaries {
+		content, err := os.ReadFile(filepath.Join(distDirectory, binary.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		isServer := strings.HasPrefix(binary.name, "customcode-")
+		if embeds := bytes.Contains(content, webManifest); embeds != isServer {
+			t.Errorf("%s: embeds the web manifest of the SPA: %t, want %t", binary.name, embeds, isServer)
+		}
 	}
 }
