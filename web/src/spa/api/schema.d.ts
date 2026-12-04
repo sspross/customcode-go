@@ -1098,6 +1098,14 @@ export interface components {
             };
             /** Projects */
             projects: number[];
+            /** Project Agent States */
+            project_agent_states: {
+                [key: string]: components["schemas"]["AgentState"];
+            };
+            /** Terminal Agent States */
+            terminal_agent_states: {
+                [key: string]: components["schemas"]["AgentState"];
+            };
             /** Version */
             version: string;
             /** Outpost Hash */
@@ -1521,6 +1529,11 @@ export interface components {
             /** Project Ids */
             project_ids?: number[];
         };
+        /**
+         * AgentState
+         * @enum {string}
+         */
+        AgentState: "idle" | "working" | "blocked";
     };
     responses: never;
     parameters: never;
