@@ -171,3 +171,43 @@ func TestEveryServerReleaseBinaryEmbedsTheSPAAndNoOutpostDoes(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryReleaseServerCarriesTheFourOutpostBuildsOfTheSameDist(t *testing.T) {
+	distDirectory := makeDist(t, "4.5.6-rc.2")
+
+	contents := map[string][]byte{}
+	for _, binary := range releaseBinaries {
+		content, err := os.ReadFile(filepath.Join(distDirectory, binary.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		contents[binary.name] = content
+	}
+	for _, server := range releaseBinaries {
+		if !strings.HasPrefix(server.name, "customcode-") {
+			continue
+		}
+		for _, outpost := range releaseBinaries {
+			if !strings.HasPrefix(outpost.name, "outpost-") {
+				continue
+			}
+			if !bytes.Contains(contents[server.name], contents[outpost.name]) {
+				t.Errorf("%s does not carry the bytes of %s", server.name, outpost.name)
+			}
+		}
+	}
+}
+
+func TestMakeDistLeavesNoOutpostBuildGitSees(t *testing.T) {
+	makeDist(t, "4.5.6-rc.2")
+
+	command := exec.Command("git", "status", "--porcelain", "--", "internal/outpostdist/builds")
+	command.Dir = repositoryRoot(t)
+	output, err := command.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(output) != 0 {
+		t.Errorf("make dist left files git sees:\n%s", output)
+	}
+}

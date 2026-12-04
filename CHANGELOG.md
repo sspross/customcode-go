@@ -23,6 +23,11 @@ the latest release is supported.
   arm64, built reproducibly.
 - Per release: a `SHA256SUMS` file over the binaries, a GitHub build attestation for
   each binary, a CycloneDX SBOM and a third-party notices file.
+- The server hands out the Outpost: `GET /outpost/install.sh` and
+  `GET /outpost/bin/<os>-<arch>` for Linux and macOS on amd64 and arm64, without a
+  login. A release server carries the four Outpost builds of its own release. The
+  install script downloads only from the URL it is given and puts the binary at
+  `~/.customcode/outpost/outpost`.
 - A container image of the server for amd64 and arm64 at
   `ghcr.io/sspross/customcode-go`, holding the release binary and running as a
   non-root user, with its data in the volume `/var/lib/customcode`. Tags: the exact

@@ -22,15 +22,26 @@ Every binary is built with:
 
 ```
 CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
-go build -tags spa -trimpath -buildvcs=false \
+go build -trimpath -buildvcs=false \
   -ldflags "-s -w -buildid= -X github.com/sspross/customcode-go/internal/version.Version=<version>" \
   -o dist/<binary>-<os>-<arch> ./cmd/<binary>
 ```
+
+The four servers also get `-tags spa,outposts`.
 
 The `spa` build tag is what embeds `internal/web/dist`. A plain `go build` or `go test`
 leaves the tag out and needs neither Node nor a built SPA; a server built that way
 answers `/` with a 503 that names `make build`. `make build` and `make dist` are the
 two ways to a server with its web interface.
+
+The four Outpost builds are built first, into `internal/outpostdist/builds/` (not
+checked in), and copied into `dist/`. The `outposts` build tag embeds exactly those
+four files into a server. A release server therefore hands out the Outpost builds of
+its own release, byte for byte the `outpost-*` files beside it, and their checksums are
+in the same `SHA256SUMS`. `make build` embeds the same four builds for a development
+server. A plain `go build`, `go test` or `go run` leaves the tag out; the server then
+embeds four placeholder scripts from `internal/outpostdist/stub/` that print why they
+are not an Outpost.
 
 ## Reproducible builds
 
@@ -55,6 +66,8 @@ What keeps the other inputs out:
 - The SPA build is installed with `npm ci`, which takes exactly the locked packages, and
   its file names carry a hash of their content. Go embeds file names and contents only,
   no modification times.
+- The Outpost builds a server embeds are produced by the same `make dist` run from the
+  same inputs, so they add none.
 
 `make verify-reproducible` checks this. It copies the source into two different
 temporary directories without `node_modules` and without a built SPA, runs `make dist`
