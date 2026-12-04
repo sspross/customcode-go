@@ -196,9 +196,10 @@ reaches `github.com` and, through the redirect of a release download,
 lists for it; a test fails an address in the script on any other host. `make test.install`
 runs it in throwaway containers, see `AGENTS.md`.
 
-The checks are the slow part: the race tests take about fifteen minutes on a hosted
-runner (`make test.race` allows `RACE_TEST_TIMEOUT_MINUTES`, 30 by default), so a
-release appears roughly twenty minutes after the tag.
+The checks are the slow part: the race tests take twenty to thirty minutes on a hosted
+runner, so a release appears about half an hour after the tag. `make test.race` gives
+each package `RACE_TEST_TIMEOUT_MINUTES`, 30 by default; at `0.1.0-rc.2` the tests of
+`internal/repocheck` alone took twenty of them.
 
 A failed run is repeated with "Re-run jobs" when its cause was outside the commit. A
 tag that needs another commit is deleted and pushed again only while no release
@@ -228,8 +229,12 @@ on a Linux arm64 machine gave the `SHA256SUMS` that the amd64 runner published.
 
 `0.1.0-rc.2` was cut the same way, from the branch `ticket-48`. It is the first release
 a server and its Machines can run on, and the first one rehearsed as below. Its tag was
-moved once while its first run was still in the checks: the rehearsal, run on a local
-build meanwhile, had found a file that `outpost uninstall` left behind.
+moved three times before a release existed. The first time its run was still in the
+checks: the rehearsal, run on a local build meanwhile, had found a file that
+`outpost uninstall` left behind. The other two followed a red race test job, and the
+fault was in tests each time: test packages that wrote the server version back while a
+goroutine of an ended test could still read it, and a Terminal socket test that gave up
+after five seconds on a stalled runner.
 
 ## Rehearsing a release
 
@@ -308,6 +313,8 @@ file. The file is generated for a release and is not checked in.
 The image holds the release binary and builds nothing itself. `Dockerfile` copies
 `customcode-linux-<arch>` out of the `dist/` directory, which is the build context, so
 the binary inside the image is the one listed in `SHA256SUMS`.
+The copy sets mode `0755`, so an image can also be built from a downloaded release
+binary, which arrives without the executable bit.
 
 What the image sets:
 
