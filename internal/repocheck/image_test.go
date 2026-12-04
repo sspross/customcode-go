@@ -197,3 +197,31 @@ func TestTheServerInTheImageIsReachedThroughAPublishedPortAndItsDataSurvivesOnTh
 		t.Fatalf("a second container on the same named volume started from a new database")
 	}
 }
+
+func TestTheServerInTheImageServesTheSPA(t *testing.T) {
+	skipWithoutDocker(t)
+	image := makeImage(t, runtime.GOARCH)
+	container := createContainer(t, "--publish", "127.0.0.1::8000", image.reference)
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", container).Run() })
+	docker(t, "start", container)
+	waitUntilTheServerAnswers(t, container)
+	published := strings.TrimSpace(docker(t, "port", container, "8000/tcp"))
+	wantManifest, err := os.ReadFile(filepath.Join(repositoryRoot(t), "web", "public", "manifest.webmanifest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := http.Get("http://" + published + "/static/manifest.webmanifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if response.StatusCode != http.StatusOK || string(body) != string(wantManifest) {
+		t.Errorf("web manifest from the image: status %d, body %q; want 200 and the file of web/public", response.StatusCode, body)
+	}
+}
