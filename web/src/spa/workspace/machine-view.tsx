@@ -462,11 +462,6 @@ function MachineDashboard({
             onShowGuide={() => setInstallGuide(agent)}
           />
         ))}
-        <ToolRow
-          tool="gh"
-          tools={live?.tools ?? null}
-          onShowGuide={() => setInstallGuide("gh")}
-        />
         <ConfigDirRows tools={live?.tools ?? null} />
       </Section>
 
