@@ -27,3 +27,6 @@ the latest release is supported.
   server restart, and logout that ends the session on the server.
 - The setup link printed by `customcode serve` stays the same across restarts until it
   is used; `customcode setup-link` replaces it.
+- `customcode reset-password` prints a setup link for a lost password. The old password
+  and the open sessions keep working until the link is used; using it replaces username
+  and password and ends every session.
