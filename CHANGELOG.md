@@ -373,6 +373,15 @@ The second release candidate: the first one a server and its Machines can run on
   of its weekly ones and the applied Config Dir hash to your own server and marks the
   line with `◧`. Only these fields leave the Machine; the account email in `agy`'s
   payload never does. Outside a Terminal nothing is sent.
+- Claude Code's model-scoped weekly limit (the Fable limit) reaches the Inspector.
+  The status line input lacks it, so on a Machine that holds a Claude Code login the
+  reporter asks Anthropic's usage endpoint, `api.anthropic.com`, at most once every
+  5 minutes, from a detached process inside a Terminal. This is the Outpost's outbound
+  connection listed as "Model-scoped weekly limit" in
+  `docs/what-leaves-your-machines.md`. The request carries the access token of the
+  Machine-local login, which the reporter reads and never writes or refreshes. Your
+  server receives the limit's label, percentage and reset time and nothing else. The
+  numbers are kept in `~/.customcode/outpost` on the Machine and reported for 30 minutes.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
