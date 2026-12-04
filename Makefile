@@ -56,7 +56,7 @@ test.web: | web/node_modules
 test.race:
 	go test -race ./...
 
-lint: lint.go lint.web
+lint: lint.go lint.web schema.check
 
 lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
 
@@ -98,6 +98,19 @@ web.dev: | web/node_modules
 
 docs:
 	go run ./internal/docgen
+
+.PHONY: schema schema.check
+
+API_DOCUMENT := api/openapi.json
+API_GO_TYPES ?= internal/api/types.gen.go
+API_TS_TYPES ?= web/src/spa/api/schema.d.ts
+
+schema: | web/node_modules
+	go run ./internal/tools/apitypes $(API_DOCUMENT) $(API_GO_TYPES)
+	cd web && npm run --silent schema -- -o $(abspath $(API_TS_TYPES))
+
+schema.check: | web/node_modules
+	sh scripts/check-schema-fresh.sh $(API_GO_TYPES) $(API_TS_TYPES)
 
 licenses: | web/node_modules
 	sh scripts/licenses.sh check

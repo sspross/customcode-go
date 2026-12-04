@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -66,6 +67,16 @@ func TestRequestIsHTTPSOverTLSOrWhenTheTerminatorSaysSo(t *testing.T) {
 	for _, testCase := range cases {
 		if got := httpserver.RequestIsHTTPS(testCase.request); got != testCase.want {
 			t.Errorf("%s: RequestIsHTTPS = %v; want %v", testCase.name, got, testCase.want)
+		}
+	}
+}
+
+func TestRegisteredPatternsListsEveryPatternOfEveryRegisteredRouteSet(t *testing.T) {
+	patterns := httpserver.RegisteredPatterns()
+
+	for _, want := range []string{"GET /healthz", "GET /test/registered"} {
+		if !slices.Contains(patterns, want) {
+			t.Errorf("patterns = %q, want them to hold %q", patterns, want)
 		}
 	}
 }
