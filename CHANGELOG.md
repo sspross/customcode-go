@@ -34,3 +34,6 @@ the latest release is supported.
 - `customcode reset-password` prints a setup link for a lost password. The old password
   and the open sessions keep working until the link is used; using it replaces username
   and password and ends every session.
+- `customcode tailscale` prints the `tailscale serve` line it would run, asks, runs it
+  and stores this node's https name as the URL. Declining changes nothing; `--yes`
+  skips the question. The server uses the new URL after a restart.
