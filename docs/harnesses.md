@@ -39,7 +39,9 @@ The table is generated from `internal/harness`. Do not edit it by hand; run `mak
 ## Signing in
 
 Sign in inside a customcode Terminal on the Machine, so the login lands in the
-Config Dir that customcode's Terminals use. A login stays on its Machine.
+Config Dir that customcode's Terminals use. A login stays on its Machine. customcode
+reads one of them, Claude Code's, to ask Anthropic for the model-scoped weekly limit;
+`what-leaves-your-machines.md` says what that request carries.
 
 - **Codex:** if this Machine has no browser, run `codex login --device-auth`. It
   prints a code you enter on any device. Plain `codex login` returns through the

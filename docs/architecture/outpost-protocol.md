@@ -1,5 +1,35 @@
 # Outpost protocol
 
+The protocol is internal. It carries no stability promise: the server and the Outpost ship from one
+repository under one version number, the server offers every Outpost its own build, and nothing else
+speaks this wire. The one exception is the part an older Outpost needs to upgrade itself, listed
+under "Frozen for good" below.
+
+## Why it is shaped this way
+
+- **One outbound WebSocket per Machine, dialed by the Outpost.** A Machine needs no open port and the
+  server no way in. Terminal bytes, control messages and every request for a bulk transfer ride it.
+- **Control is JSON text, terminal bytes are binary.** A binary frame is four bytes of Terminal id and
+  then the bytes (`wire.EncodeFrame`), so output is never escaped into JSON or parsed.
+- **An unknown `type` and an unknown field are ignored** (`wire.Unknown`). The two ends are of different
+  versions for the minutes an upgrade takes, and that must not close the socket. JSON that does not
+  parse closes it (`wire.ErrMalformed`); a known type whose fields do not fit is logged and skipped
+  (`wire.ErrInvalidMessage`).
+- **A message is a file.** Each type is one file in `internal/wire` that registers itself, with a golden
+  file under `internal/wire/testdata`. A test fails a type without a golden file, so the bytes on the
+  wire change only where a diff shows it.
+- **Bulk bytes never ride the socket.** A Config Dir tar, a dropped file and an Outpost build are each
+  announced by a control message carrying a path under `/outpost/`, and the Outpost fetches that path
+  itself (`client.Fetch`). A large transfer on the socket would hold up the terminal bytes behind it.
+- **No acknowledgements.** A frame queued on a connection that dies is lost. What must survive a
+  disconnect is restated after it: `hello` announces the Terminals, the Config Dir states and the
+  Outpost build, and the server asks again for what it still wants.
+- **No success message where the next report says it.** An upgrade succeeded when the next `hello` names
+  the new build; a Config Dir apply is judged by the next `tools`, not by `sync_result`. One source of
+  truth cannot disagree with itself.
+- **A feature the Outpost may not know is withheld by version**, not negotiated: the server compares the
+  Outpost's version with its own (`version.Same`) and sends no `sync` to an outdated one.
+
 ## Frozen for good
 
 An Outpost of any older version can fetch and install the current one (spec, section 10). The Outposts
