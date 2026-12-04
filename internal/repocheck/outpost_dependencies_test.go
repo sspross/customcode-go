@@ -48,6 +48,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/skillimport/skilltest",
 	modulePath + "/internal/envvars",
 	modulePath + "/internal/spawnenv",
+	modulePath + "/internal/skillcommands",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
