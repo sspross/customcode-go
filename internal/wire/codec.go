@@ -43,7 +43,7 @@ func KnownTypes() []string {
 func Decode(data []byte) (Message, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrMalformed, err)
+		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
 	if fields == nil {
 		return nil, ErrMalformed
@@ -58,7 +58,7 @@ func Decode(data []byte) (Message, error) {
 	}
 	message, err := decode(data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %v", ErrInvalidMessage, typeName, err)
+		return nil, fmt.Errorf("%w: %s: %w", ErrInvalidMessage, typeName, err)
 	}
 	return message, nil
 }
