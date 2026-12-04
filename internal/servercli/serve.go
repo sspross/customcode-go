@@ -2,18 +2,28 @@ package servercli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/sspross/customcode-go/internal/cli"
+	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
 const (
-	serveCommandName = "serve"
-	failureExitCode  = 1
-	usageExitCode    = 2
+	serveCommandName         = "serve"
+	failureExitCode          = 1
+	usageExitCode            = 2
+	readHeaderTimeoutSeconds = 10
+	shutdownTimeoutSeconds   = 10
 )
 
 func serveCommand() cli.Command {
@@ -25,28 +35,84 @@ func serveCommand() cli.Command {
 }
 
 func runServe(args []string, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return Serve(ctx, args, stdout, stderr)
+}
+
+func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("customcode "+serveCommandName, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dataDir := addDataDirFlag(flags)
+	network := addNetworkFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}
 	if *dataDir == "" {
-		_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", serveCommandName, errNoDataDir)
-		return usageExitCode
+		return serveFailed(stderr, errNoDataDir, usageExitCode)
 	}
-	ctx := context.Background()
-	opened, err := store.Open(ctx, *dataDir)
+	bindAddress, err := network.bindAddress()
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", serveCommandName, err)
-		return failureExitCode
+		return serveFailed(stderr, err, usageExitCode)
+	}
+	startContext := context.WithoutCancel(ctx)
+	opened, err := store.Open(startContext, *dataDir)
+	if err != nil {
+		return serveFailed(stderr, err, failureExitCode)
 	}
 	defer func() { _ = opened.Close() }()
-	schemaVersion, err := opened.SchemaVersion(ctx)
+	schemaVersion, err := opened.SchemaVersion(startContext)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", serveCommandName, err)
-		return failureExitCode
+		return serveFailed(stderr, err, failureExitCode)
 	}
 	_, _ = fmt.Fprintf(stdout, "database ready in %s at schema version %s\n", *dataDir, schemaVersion)
+
+	listener, err := (&net.ListenConfig{}).Listen(startContext, "tcp", bindAddress)
+	if err != nil {
+		return serveFailed(stderr, err, failureExitCode)
+	}
+	defer func() { _ = listener.Close() }()
+	boundAddress, isTCP := listener.Addr().(*net.TCPAddr)
+	if !isTCP {
+		return serveFailed(stderr, fmt.Errorf("listener address %s is not TCP", listener.Addr()), failureExitCode)
+	}
+	url, err := resolveURL(startContext, opened, *network.url, boundAddress.Port)
+	if err != nil {
+		return serveFailed(stderr, err, usageExitCode)
+	}
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url})
+	if err != nil {
+		return serveFailed(stderr, err, failureExitCode)
+	}
+	_, _ = fmt.Fprintf(stdout, "listening on %s, URL %s\n", boundAddress, url)
+	if err := serveUntilDone(ctx, listener, handler); err != nil {
+		return serveFailed(stderr, err, failureExitCode)
+	}
 	return 0
+}
+
+func serveUntilDone(ctx context.Context, listener net.Listener, handler http.Handler) error {
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeoutSeconds * time.Second}
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(listener) }()
+	select {
+	case err := <-served:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+	shutdownContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeoutSeconds*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownContext); err != nil {
+		_ = server.Close()
+		return fmt.Errorf("shut down: %w", err)
+	}
+	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serve: %w", err)
+	}
+	return nil
+}
+
+func serveFailed(stderr io.Writer, err error, exitCode int) int {
+	_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", serveCommandName, err)
+	return exitCode
 }

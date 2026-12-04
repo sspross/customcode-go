@@ -1,0 +1,54 @@
+package httpserver
+
+import (
+	"net/http"
+
+	"github.com/sspross/customcode-go/internal/store"
+)
+
+type Dependencies struct {
+	Store *store.Store
+	URL   string
+}
+
+type RouteSet func(routes *Routes, dependencies Dependencies)
+
+type Routes struct {
+	mux     *http.ServeMux
+	origins originPolicy
+}
+
+var registeredRouteSets []RouteSet
+
+func Register(routeSet RouteSet) {
+	registeredRouteSets = append(registeredRouteSets, routeSet)
+}
+
+func NewHandler(dependencies Dependencies) (http.Handler, error) {
+	return NewHandlerWith(dependencies, registeredRouteSets...)
+}
+
+func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Handler, error) {
+	canonical, err := CanonicalURL(dependencies.URL)
+	if err != nil {
+		return nil, err
+	}
+	dependencies.URL = canonical
+	routes := &Routes{mux: http.NewServeMux(), origins: originPolicy{configuredOrigin: canonical}}
+	for _, routeSet := range routeSets {
+		routeSet(routes, dependencies)
+	}
+	return routes.mux, nil
+}
+
+func (r *Routes) Handle(pattern string, handler http.Handler) {
+	r.mux.Handle(pattern, r.origins.checked(handler))
+}
+
+func (r *Routes) HandleFunc(pattern string, handler http.HandlerFunc) {
+	r.Handle(pattern, handler)
+}
+
+func (r *Routes) HandleWithoutOriginCheck(pattern string, handler http.Handler) {
+	r.mux.Handle(pattern, handler)
+}
