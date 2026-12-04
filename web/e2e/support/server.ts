@@ -1,7 +1,8 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { promisify } from "node:util";
 
 export const REPOSITORY_ROOT = resolve(__dirname, "..", "..", "..");
 
@@ -17,6 +18,7 @@ export type ServerOptions = {
   dataDirectory: string;
   binary?: string;
   port?: number;
+  url?: string;
 };
 
 export class ServerExited extends Error {
@@ -100,11 +102,17 @@ export class RunningServer {
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const child = spawn(
-    options.binary ?? BUILT_BINARY,
-    ["serve", "--data-dir", options.dataDirectory, "--port", String(options.port ?? 0)],
-    { env: environmentWithoutServerSettings(), stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const settings = [
+    "--data-dir",
+    options.dataDirectory,
+    "--port",
+    String(options.port ?? 0),
+  ];
+  if (options.url) settings.push("--url", options.url);
+  const child = spawn(options.binary ?? BUILT_BINARY, ["serve", ...settings], {
+    env: environmentWithoutServerSettings(),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const stdout = new OutputLines();
   createInterface({ input: child.stdout }).on("line", (line) => stdout.add(line));
   let stderr = "";
@@ -121,4 +129,24 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     child,
     stdout,
   );
+}
+
+export async function enrollCommandFor(
+  server: RunningServer,
+  machineName: string,
+): Promise<string> {
+  const printed = await promisify(execFile)(
+    BUILT_BINARY,
+    [
+      "enroll-command",
+      "--data-dir",
+      server.dataDirectory,
+      "--port",
+      String(server.port),
+      "--name",
+      machineName,
+    ],
+    { env: environmentWithoutServerSettings() },
+  );
+  return printed.stdout.trim();
 }
