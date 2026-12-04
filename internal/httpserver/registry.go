@@ -3,16 +3,25 @@ package httpserver
 import (
 	"net/http"
 
+	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/outposthub"
+	"github.com/sspross/customcode-go/internal/settingsguard"
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/web"
 )
 
 type Dependencies struct {
-	Store *store.Store
-	URL   string
-	Web   *web.Bundle
-	Hub   *outposthub.Hub
+	Store  *store.Store
+	URL    string
+	Web    *web.Bundle
+	Hub    *outposthub.Hub
+	Config *configstore.Store
+}
+
+func NewConfigStore(opened *store.Store) *configstore.Store {
+	config := configstore.New(opened)
+	config.GuardContent(settingsguard.ContentError)
+	return config
 }
 
 type RouteSet func(routes *Routes, dependencies Dependencies)
@@ -48,6 +57,9 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 	}
 	if dependencies.Hub == nil {
 		dependencies.Hub = outposthub.New()
+	}
+	if dependencies.Config == nil && dependencies.Store != nil {
+		dependencies.Config = NewConfigStore(dependencies.Store)
 	}
 	routes := &Routes{mux: http.NewServeMux(), origins: originPolicy{configuredOrigin: canonical}}
 	for _, routeSet := range routeSets {

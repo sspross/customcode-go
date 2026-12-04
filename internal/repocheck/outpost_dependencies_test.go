@@ -33,6 +33,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/outpostsocket",
 	modulePath + "/internal/fakeoutpost",
 	modulePath + "/internal/settingsguard",
+	modulePath + "/internal/rucksack",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
