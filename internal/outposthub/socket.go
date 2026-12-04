@@ -86,7 +86,7 @@ func (hub *Hub) serve(ctx context.Context, socket *websocket.Conn, machine Machi
 	_ = connection.Send(wire.HelloOK{MachineID: int64(machine.ID), Name: machine.Name, ServerVersion: version.Version})
 	var background sync.WaitGroup
 	background.Go(func() {
-		if err := connection.writeFrames(connectionCtx); err != nil {
+		if err := connection.writeFramesUntil(connectionCtx, ctx); err != nil {
 			end()
 		}
 	})

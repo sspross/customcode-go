@@ -101,17 +101,17 @@ func (connection *Connection) refuseFurtherFrames() {
 	connection.outbox = nil
 }
 
-func (connection *Connection) writeFrames(ctx context.Context) error {
+func (connection *Connection) writeFramesUntil(ended, socketLifetime context.Context) error {
 	for {
 		select {
 		case <-connection.outboxReady:
 			for _, frame := range connection.takeOutbox() {
-				if err := connection.socket.Write(ctx, frame.messageType, frame.data); err != nil {
+				if err := connection.socket.Write(socketLifetime, frame.messageType, frame.data); err != nil {
 					return err
 				}
 			}
-		case <-ctx.Done():
-			return ctx.Err()
+		case <-ended.Done():
+			return ended.Err()
 		}
 	}
 }
