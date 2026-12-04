@@ -154,6 +154,12 @@ the latest release is supported.
   which it lists in `.customcode-manifest.json` for `outpost uninstall`. A tar holding a
   link or a path outside the Config Dir is refused. An apply is tried three times; a
   failure is reported for that Harness alone and the other Harnesses still apply.
+- The status line of Antigravity reports Telemetry: inside a Terminal,
+  `outpost statusline --harness antigravity` posts model, effort, context use with the
+  size of the context window, the tightest of `agy`'s 5-hour quota windows, the tightest
+  of its weekly ones and the applied Config Dir hash to your own server and marks the
+  line with `◧`. Only these fields leave the Machine; the account email in `agy`'s
+  payload never does. Outside a Terminal nothing is sent.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
