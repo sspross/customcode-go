@@ -74,20 +74,16 @@ func UnusedSetupLink(ctx context.Context, opened *store.Store, serverURL string)
 }
 
 func SetupTokenIsValid(ctx context.Context, opened *store.Store, token string) (bool, error) {
-	return setupTokenOpensAnAccount(ctx, opened.DB(), token)
+	return setupTokenIsStored(ctx, opened.DB(), token)
 }
 
-func setupTokenOpensAnAccount(ctx context.Context, source queryer, token string) (bool, error) {
+func setupTokenIsStored(ctx context.Context, source queryer, token string) (bool, error) {
 	var count int
 	err := source.QueryRowContext(ctx, "SELECT count(*) FROM setup_token WHERE token_hash = ?", tokenHash(token)).Scan(&count)
 	if err != nil {
 		return false, fmt.Errorf("read setup token: %w", err)
 	}
-	if count == 0 {
-		return false, nil
-	}
-	exists, err := accountExists(ctx, source)
-	return !exists, err
+	return count > 0, nil
 }
 
 func refusedInput(username, password string) error {
@@ -127,7 +123,7 @@ func CreateWithSetupToken(ctx context.Context, opened *store.Store, token, usern
 		return "", fmt.Errorf("create account: %w", err)
 	}
 	defer func() { _ = transaction.Rollback() }()
-	valid, err = setupTokenOpensAnAccount(ctx, transaction, token)
+	valid, err = setupTokenIsStored(ctx, transaction, token)
 	if err != nil {
 		return "", err
 	}
@@ -135,10 +131,14 @@ func CreateWithSetupToken(ctx context.Context, opened *store.Store, token, usern
 		return "", ErrSetupLinkInvalid
 	}
 	now := store.Timestamp(time.Now())
+	if _, err := transaction.ExecContext(ctx, "DELETE FROM web_session"); err != nil {
+		return "", fmt.Errorf("end sessions: %w", err)
+	}
 	if _, err := transaction.ExecContext(ctx,
-		"INSERT INTO account (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
+		`INSERT INTO account (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash`,
 		onlyAccountID, username, passwordHash, now); err != nil {
-		return "", fmt.Errorf("create account: %w", err)
+		return "", fmt.Errorf("store account: %w", err)
 	}
 	if _, err := transaction.ExecContext(ctx, "DELETE FROM setup_token"); err != nil {
 		return "", fmt.Errorf("consume setup token: %w", err)
