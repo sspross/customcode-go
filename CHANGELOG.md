@@ -71,6 +71,9 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+- The Rucksack's Config Dir in the browser: list, read, create, edit, delete and
+  override the files carried onto every Machine, per Harness section. A row the server
+  ships or a skill imported from a repository is read-only and says why.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
