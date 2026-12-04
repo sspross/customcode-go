@@ -233,16 +233,9 @@ type OpenProjectOut struct {
 }
 
 type OsUpdatesOut struct {
-	Verdict string              `json:"verdict"`
-	Reasons []string            `json:"reasons"`
-	Report  *OsUpdatesReportOut `json:"report"`
-}
-
-type OsUpdatesReportOut struct {
+	PendingCount           int      `json:"pending_count"`
 	RebootRequired         bool     `json:"reboot_required"`
 	RebootRequiredPackages []string `json:"reboot_required_packages"`
-	AutoUpdatesEnabled     *bool    `json:"auto_updates_enabled"`
-	LastAutoUpdateAt       *int     `json:"last_auto_update_at"`
 }
 
 type PaneNode struct {

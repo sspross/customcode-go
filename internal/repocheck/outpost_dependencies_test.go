@@ -36,6 +36,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/terminal",
 	modulePath + "/internal/terminalsocket",
 	modulePath + "/internal/agentstatus",
+	modulePath + "/internal/osupdatewarning",
 	modulePath + "/internal/rucksack",
 	modulePath + "/internal/skillimport",
 	modulePath + "/internal/skillimport/skilltest",
