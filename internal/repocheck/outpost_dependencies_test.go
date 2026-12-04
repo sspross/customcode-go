@@ -21,6 +21,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/apitest",
 	modulePath + "/internal/statuspoll",
 	modulePath + "/internal/workspace",
+	modulePath + "/internal/layout",
 	modulePath + "/internal/notebook",
 }
 
