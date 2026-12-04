@@ -113,11 +113,17 @@ func Dial(t *testing.T, endpoint string) *Outpost {
 
 func Connect(t *testing.T, endpoint string, machine Machine, terminals ...wire.HelloTerminal) *Outpost {
 	t.Helper()
+	return ConnectReporting(t, endpoint, machine, nil, terminals...)
+}
+
+func ConnectReporting(t *testing.T, endpoint string, machine Machine, config wire.ConfigStates, terminals ...wire.HelloTerminal) *Outpost {
+	t.Helper()
 	outpost := Dial(t, endpoint)
 	outpost.Send(wire.Hello{
 		Credential: machine.Credential,
 		Hostname:   machine.Name,
 		Terminals:  terminals,
+		Config:     config,
 		Version:    version.Version,
 		OS:         "linux",
 		Arch:       "amd64",
