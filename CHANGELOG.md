@@ -87,6 +87,13 @@ the latest release is supported.
   skills. An import or update that would collide with files already stored is refused
   whole. New outbound connection of the server: one request to `codeload.github.com`
   per browse, import or update, at most 64 MiB, and only when you ask for it.
+- Drop: a file dropped or pasted onto a Terminal (25 MB at most) is written on that
+  Terminal's Machine and its path is typed at the prompt, followed by a space and
+  never by Enter. The Outpost fetches the file once from its own server with its
+  credential; the file is readable by the Machine's user alone. The directory is
+  `/tmp/customcode-drops`, changed with `--drop-dir` / `CUSTOMCODE_DROP_DIR` (`~` is
+  the Machine's home directory). The server spools an upload under its data directory
+  until the Machine fetched it.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
