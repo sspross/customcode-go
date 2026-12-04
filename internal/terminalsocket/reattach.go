@@ -54,7 +54,7 @@ func (s sockets) reattach(ctx context.Context, connection *outposthub.Connection
 		_ = connection.Send(wire.Resume{TerminalID: terminal.TerminalID})
 	}
 	for _, terminalID := range s.bound.terminalsOf(machineID) {
-		if !announced[terminalID] {
+		if !announced[terminalID] && !s.bound.wasSpawnedOn(terminalID, connection) {
 			s.settleUnannounced(ctx, terminalID)
 		}
 	}
@@ -81,7 +81,7 @@ func (s sockets) settleUnannounced(ctx context.Context, terminalID uint32) {
 		return
 	}
 	if found {
-		s.request(runtime.Start, terminalID, target)
+		s.requestInMachineTurn(runtime.Start, terminalID, target)
 	}
 }
 

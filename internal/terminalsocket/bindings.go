@@ -12,6 +12,7 @@ type bindings struct {
 
 	lock      sync.Mutex
 	machineOf map[uint32]int
+	spawnedOn map[uint32]*outposthub.Connection
 }
 
 var (
@@ -25,7 +26,7 @@ func bindingsOf(hub *outposthub.Hub) *bindings {
 	if bound, known := bindingsByHub[hub]; known {
 		return bound
 	}
-	bound := &bindings{machineOf: map[uint32]int{}}
+	bound := &bindings{machineOf: map[uint32]int{}, spawnedOn: map[uint32]*outposthub.Connection{}}
 	bindingsByHub[hub] = bound
 	return bound
 }
@@ -57,12 +58,27 @@ func (bound *bindings) bind(terminalID uint32, machineID int) {
 	bound.lock.Lock()
 	defer bound.lock.Unlock()
 	bound.machineOf[terminalID] = machineID
+	delete(bound.spawnedOn, terminalID)
+}
+
+func (bound *bindings) bindSpawnedOn(terminalID uint32, connection *outposthub.Connection) {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	bound.machineOf[terminalID] = connection.MachineID()
+	bound.spawnedOn[terminalID] = connection
+}
+
+func (bound *bindings) wasSpawnedOn(terminalID uint32, connection *outposthub.Connection) bool {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	return bound.spawnedOn[terminalID] == connection
 }
 
 func (bound *bindings) release(terminalID uint32) {
 	bound.lock.Lock()
 	defer bound.lock.Unlock()
 	delete(bound.machineOf, terminalID)
+	delete(bound.spawnedOn, terminalID)
 }
 
 func (bound *bindings) isBoundTo(terminalID uint32, machineID int) bool {

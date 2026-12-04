@@ -15,7 +15,7 @@ type remotePTY struct {
 }
 
 func (pty remotePTY) Spawn(request terminal.SpawnRequest) {
-	pty.bound.bind(pty.terminalID, pty.connection.MachineID())
+	pty.bound.bindSpawnedOn(pty.terminalID, pty.connection)
 	_ = pty.connection.Send(wire.Spawn{
 		TerminalID:      pty.terminalID,
 		Dir:             request.Dir,
