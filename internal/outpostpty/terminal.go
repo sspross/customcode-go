@@ -5,11 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/creack/pty"
 
+	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -35,8 +37,15 @@ type terminal struct {
 	flow    flowGate
 	input   *inputQueue
 
-	sendLock sync.Mutex
-	silenced bool
+	exited        atomic.Bool
+	killed        atomic.Bool
+	exitAnnounced bool
+
+	sendLock    sync.Mutex
+	silenced    bool
+	liveSession *outpost.Session
+	buffer      ringBuffer
+	exitCode    *int
 }
 
 func windowSize(cols, rows int) *pty.Winsize {
@@ -47,7 +56,7 @@ func windowCells(cells int) uint16 {
 	return uint16(min(max(cells, minWindowCells), maxWindowCells))
 }
 
-func (manager *Manager) start(spawn wire.Spawn, directory string) (*terminal, error) {
+func (manager *Manager) start(session *outpost.Session, spawn wire.Spawn, directory string) (*terminal, error) {
 	own := manager.environ()
 	ctx, cancel := context.WithCancel(context.Background())
 	command := exec.CommandContext(ctx, shellOf(own), loginShellArgument)
@@ -75,6 +84,9 @@ func (manager *Manager) start(spawn wire.Spawn, directory string) (*terminal, er
 		cancel:  cancel,
 		reaped:  make(chan struct{}),
 		input:   newInputQueue(),
+
+		liveSession: session,
+		buffer:      newRingBuffer(spawn.ScrollbackBytes),
 	}, nil
 }
 
@@ -119,28 +131,73 @@ func exitCodeOf(state *os.ProcessState) *int {
 func (terminal *terminal) sendOutput(output []byte) {
 	terminal.sendLock.Lock()
 	defer terminal.sendLock.Unlock()
-	if terminal.silenced {
+	if terminal.endedSilently() {
 		return
 	}
-	if session := terminal.manager.currentSession(); session != nil {
-		_ = session.SendFrame(terminal.ctx, terminal.id, output)
+	if terminal.liveSession != nil {
+		if terminal.liveSession.SendFrame(terminal.ctx, terminal.id, output) == nil {
+			return
+		}
+		terminal.liveSession = nil
 	}
+	terminal.buffer.append(output)
 }
 
 func (terminal *terminal) reportExit(exitCode *int) {
 	terminal.sendLock.Lock()
 	defer terminal.sendLock.Unlock()
-	if terminal.silenced {
+	if terminal.endedSilently() {
 		return
 	}
-	terminal.silenced = true
-	if session := terminal.manager.currentSession(); session != nil {
-		_ = session.Send(terminal.ctx, wire.Exit{TerminalID: terminal.id, ExitCode: exitCode})
+	terminal.exitCode = exitCode
+	terminal.exited.Store(true)
+	if terminal.liveSession == nil {
+		return
 	}
+	if terminal.sendExit(terminal.ctx, terminal.liveSession) != nil {
+		terminal.liveSession = nil
+	}
+}
+
+func (terminal *terminal) sendExit(ctx context.Context, session *outpost.Session) error {
+	if err := session.Send(ctx, wire.Exit{TerminalID: terminal.id, ExitCode: terminal.exitCode}); err != nil {
+		return err
+	}
+	terminal.silenced = true
 	terminal.manager.forget(terminal)
+	return nil
+}
+
+func (terminal *terminal) attach(ctx context.Context, session *outpost.Session) (replayedBytes int, err error) {
+	terminal.sendLock.Lock()
+	defer terminal.sendLock.Unlock()
+	if terminal.endedSilently() {
+		return 0, nil
+	}
+	terminal.liveSession = nil
+	held := terminal.buffer.held
+	for start := 0; start < len(held); start += replayChunkBytes {
+		if err := session.SendFrame(ctx, terminal.id, held[start:min(start+replayChunkBytes, len(held))]); err != nil {
+			return 0, err
+		}
+	}
+	if err := session.Send(ctx, wire.AttachDone{TerminalID: terminal.id}); err != nil {
+		return 0, err
+	}
+	terminal.buffer.clear()
+	if terminal.exited.Load() {
+		return len(held), terminal.sendExit(ctx, session)
+	}
+	terminal.liveSession = session
+	return len(held), nil
+}
+
+func (terminal *terminal) endedSilently() bool {
+	return terminal.silenced || terminal.killed.Load()
 }
 
 func (terminal *terminal) endSilently() {
+	terminal.killed.Store(true)
 	terminal.cancel()
 	terminal.sendLock.Lock()
 	terminal.silenced = true
