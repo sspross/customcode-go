@@ -12,6 +12,7 @@ import (
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/openapi"
+	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
@@ -43,12 +44,17 @@ func NewServer(t *testing.T) Server {
 
 func NewServerAt(t *testing.T, url string) Server {
 	t.Helper()
+	return NewServerWithHub(t, url, nil)
+}
+
+func NewServerWithHub(t *testing.T, url string, hub *outposthub.Hub) Server {
+	t.Helper()
 	opened, err := store.Open(context.Background(), filepath.Join(t.TempDir(), dataDirectory))
 	if err != nil {
 		t.Fatalf("open the store: %v", err)
 	}
 	t.Cleanup(func() { _ = opened.Close() })
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url})
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url, Hub: hub})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
 	}

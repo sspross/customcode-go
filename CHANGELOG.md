@@ -62,6 +62,10 @@ the latest release is supported.
   skips the question. The server uses the new URL after a restart.
 - Machines, Projects, their one Session and its Terminals are stored and served over
   the API: create, list, edit and delete, opening a Project, and saving its layout.
+- The server accepts a Machine's Outpost on `/ws/outpost/`, authenticated by the
+  credential from its enrollment. The Machine list shows whether a Machine is
+  connected and its round-trip time. A second Outpost of the same Machine takes the
+  connection over; an Outpost that leaves two pings unanswered is disconnected.
 - Enrolling a Machine: adding one or re-enrolling it shows a one-time `curl | sh`
   built from the URL setting; its token works once, for 15 minutes. `customcode
   enroll-command` prints the same command from the server's shell (`--name`, default

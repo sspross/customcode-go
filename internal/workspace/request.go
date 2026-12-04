@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 )
 
@@ -31,6 +32,7 @@ var colorExpression = regexp.MustCompile(colorPattern)
 type handlers struct {
 	store *store.Store
 	url   string
+	hub   *outposthub.Hub
 }
 
 type refusal struct {
