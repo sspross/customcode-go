@@ -23,6 +23,14 @@ go build -trimpath -buildvcs=false \
   -o dist/<binary>-<os>-<arch> ./cmd/<binary>
 ```
 
+The four Outpost builds are built first. `make dist` copies them into
+`internal/outpostdist/builds/` (not checked in) and builds every server with the build
+tag `embedoutposts`, which embeds exactly those four files. A release server therefore
+hands out the Outpost builds of its own release, byte for byte the `outpost-*` files
+beside it, and their checksums are in the same `SHA256SUMS`. Without the tag (`make
+build`, `go test`, `go run`) the server embeds four placeholder scripts from
+`internal/outpostdist/stub/` that print why they are not an Outpost.
+
 ## Reproducible builds
 
 A release binary depends on three inputs only: the source at the tagged commit, the
@@ -41,6 +49,8 @@ What keeps the other inputs out:
 - `GOFLAGS=-mod=readonly` replaces any flags from the environment and refuses a build
   that would change `go.mod`.
 - No build date is embedded.
+- The Outpost builds a server embeds are produced by the same `make dist` run from the
+  same inputs, so they add none.
 
 `make verify-reproducible` checks this. It copies the source into two different
 temporary directories, runs `make dist` in each with its own empty build cache, and

@@ -16,7 +16,7 @@ A self-hosted web workspace for coding agents on your own Machines, written in G
 Run before declaring work complete; all green:
 
 - `make test`: `test.go` and `test.web` (vitest). Needs `make`, `go`, `git`, `node` and `npm` on `PATH` and a git checkout.
-- `make lint`: `lint.go` (golangci-lint, the comment ban, `go mod tidy -diff`, govulncheck) and `lint.web` (ast-grep rule tests and scan, the `ast-grep-ignore` ban, biome, the effect ban canaries, `tsc`).
+- `make lint`: `lint.go` (golangci-lint, the comment ban, `go mod tidy -diff`, govulncheck), `lint.web` (ast-grep rule tests and scan, the `ast-grep-ignore` ban, biome, the effect ban canaries, `tsc`) and `lint.shell` (shellcheck over the install script and `scripts/*.sh`; it runs from a pinned container image when `shellcheck` is not installed).
 - `make format`: apply formatting, Go and SPA.
 - `make web.install` runs `npm ci` in `web/`; a target that needs `web/node_modules` runs it once when the directory is missing. `make web.build` writes the bundle to `internal/web/dist`, `make web.dev` runs Vite.
 - `make docs`: regenerate the generated blocks in `docs/` after changing their source; a test fails when a page is stale.
@@ -29,7 +29,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 ## Architecture rules
 
 - All Go code lives under `cmd/` and `internal/`. `internal/repocheck` holds the tests over the repository itself that enforce the rules below.
-- **The Outpost links no server code.** Every new server-only package is added to `serverOnlyPackages` in `internal/repocheck/outpost_dependencies_test.go`. Packages both binaries link (`wire`, `harness`, `outbound`, `agentstate`, `osc7501`, `configpath`, `safename`) stay on the standard library.
+- **The Outpost links no server code.** Every new server-only package is added to `serverOnlyPackages` in `internal/repocheck/outpost_dependencies_test.go`. Packages both binaries link (`wire`, `harness`, `outbound`, `agentstate`, `osc7501`, `configpath`, `safename`, `outpostpath`) stay on the standard library.
 - **A new CLI command** is one new file in `internal/servercli` or `internal/outpostcli` plus one line in that package's `commands.go`. `cmd/*/main.go` and `internal/cli` stay unchanged.
 - **A new wire message** is three new files in `internal/wire`: `<type>.go`, `<type>_test.go` and `testdata/<type>.json`. Copy an existing message.
 - **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.
@@ -39,6 +39,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 - **A feature's part of the Inspector status poll** (`GET /api/status`) is one new file in the feature package: `func init() { statuspoll.Register(func(dependencies httpserver.Dependencies) statuspoll.Contributor { ... }) }`, where the contributor fills its own fields of the `api.StatusOut` it is handed. `internal/statuspoll` stays unchanged. A test in another package builds its answers with `internal/apitest` (`NewServer`, `LogIn`, `Get`) and checks them with `apitest.AssertFitsDocument`.
 - **A generated docs page** is one new file in `internal/docgen` that registers itself; `main.go` stays unchanged. Prose outside a page's markers is hand-written.
 - **The SPA lives in `web/`** (React, Vite; Node version in `web/.node-version`); its lint rules are `web/biome.json` and `ast-grep/rules/`, run from the repository root through `sgconfig.yml`. Effects and timers live only in `web/src/spa/hooks/`. A constant the SPA shares with the server is pinned by an SPA test that reads the Go source (`?raw` import), as `web/src/spa/workspace/file-drop.test.ts` does.
+- **The server embeds the four Outpost builds** in `internal/outpostdist`: placeholders from `stub/` by default, the real builds only under the build tag `embedoutposts`, which `make dist` sets after it built them. A new input of a release binary goes into the `dist` recipe. The Outpost's path on a Machine is read from `internal/outpostpath`.
 - **Harness facts are read from `internal/harness`**: a spawn variable, a Config Dir path or a login filename typed as a literal elsewhere fails a test.
 - A store-touching server command takes the data directory through `addDataDirFlag` (`--data-dir` / `CUSTOMCODE_DATA_DIR`, no default).
 

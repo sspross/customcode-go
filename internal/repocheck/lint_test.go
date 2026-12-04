@@ -132,6 +132,7 @@ func TestLintRunsEveryLintStep(t *testing.T) {
 	want := "golangci-lint run\ngo run ./internal/tools/commentban .\ngo mod tidy -diff\ngovulncheck ./...\n" +
 		"ast-grep test --skip-snapshot-tests\nast-grep scan\nbash scripts/check_no_ast_grep_ignore.sh\n" +
 		"cd web && npm run lint\ncd web && npm run lint:canaries\ncd web && npm run typecheck\n" +
+		"sh scripts/shellcheck.sh internal/outpostdist/install.sh scripts/*.sh\n" +
 		"sh scripts/check-schema-fresh.sh internal/api/types.gen.go web/src/spa/api/schema.d.ts\n"
 	if !strings.HasSuffix(output, want) {
 		t.Errorf("make lint would run %q, want it to end with %q", output, want)
