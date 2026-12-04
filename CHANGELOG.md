@@ -34,3 +34,16 @@ the latest release is supported.
 - `customcode reset-password` prints a setup link for a lost password. The old password
   and the open sessions keep working until the link is used; using it replaces username
   and password and ends every session.
+
+## [0.1.0-rc.1] - 2026-12-04
+
+A rehearsal of the release pipeline. It is not meant to be installed.
+
+### Added
+
+- Release binaries of the server and the Outpost for Linux and macOS on amd64 and
+  arm64, built reproducibly.
+- A `SHA256SUMS` file over the binaries, a CycloneDX SBOM and a third-party notices
+  file.
+- A container image of the server for amd64 and arm64 at
+  `ghcr.io/sspross/customcode-go`, tagged `0.1.0-rc.1`.
