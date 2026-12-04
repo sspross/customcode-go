@@ -257,3 +257,19 @@ func TestTheSpoolIsReadableByTheServerAccountOnly(t *testing.T) {
 		t.Fatalf("the spooled file has mode %o; want 600", mode)
 	}
 }
+
+func TestAMarkdownParcelHasNoRenderedPrintedOrPreviewedForm(t *testing.T) {
+	stack := newStack(t)
+	website := stack.spawnedTerminal("website")
+	parcel := stack.mailed(website, "Release Notes.MD", "# Notes\n")
+
+	for _, form := range []string{"pdf", "print", "preview", "view", "render"} {
+		path := "/api/parcels/" + parcel.ParcelID + "/" + form
+		if answer := stack.server.Get(path, stack.cookies...); answer.Status != http.StatusNotFound {
+			t.Errorf("GET %s: status = %d, body = %q; want 404, a Markdown Parcel is its source and nothing else", path, answer.Status, answer.Body)
+		}
+	}
+	if answer := stack.download(parcel.ParcelID); answer.Body != "# Notes\n" {
+		t.Errorf("the Parcel downloads as %q after the refused forms; want its source", answer.Body)
+	}
+}
