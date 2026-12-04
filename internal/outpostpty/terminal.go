@@ -11,6 +11,8 @@ import (
 
 	"github.com/creack/pty"
 
+	"github.com/sspross/customcode-go/internal/agentstate"
+	"github.com/sspross/customcode-go/internal/osc7501"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/wire"
 )
@@ -46,6 +48,8 @@ type terminal struct {
 	liveSession *outpost.Session
 	buffer      ringBuffer
 	exitCode    *int
+	reports     osc7501.Parser
+	agentState  agentstate.Terminal
 }
 
 func windowSize(cols, rows int) *pty.Winsize {
@@ -134,6 +138,36 @@ func (terminal *terminal) sendOutput(output []byte) {
 	if terminal.endedSilently() {
 		return
 	}
+	terminal.forward(output)
+	for _, event := range terminal.reports.Feed(output) {
+		if event.Kind == osc7501.Query {
+			terminal.input.add([]byte(osc7501.Reply))
+			continue
+		}
+		if shown, changed := terminal.agentState.Apply(event); changed {
+			terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
+		}
+	}
+}
+
+func (terminal *terminal) reportAgentState(ctx context.Context, session *outpost.Session, shown agentstate.Shown) {
+	if session != nil {
+		_ = session.Send(ctx, wire.AgentState{TerminalID: terminal.id, State: string(shown)})
+	}
+}
+
+func (terminal *terminal) reportAgentStateAgain(ctx context.Context, session *outpost.Session) {
+	terminal.sendLock.Lock()
+	defer terminal.sendLock.Unlock()
+	if terminal.endedSilently() {
+		return
+	}
+	if shown := terminal.agentState.Shown(); shown != agentstate.None {
+		terminal.reportAgentState(ctx, session, shown)
+	}
+}
+
+func (terminal *terminal) forward(output []byte) {
 	if terminal.liveSession != nil {
 		if terminal.liveSession.SendFrame(terminal.ctx, terminal.id, output) == nil {
 			return
@@ -148,6 +182,9 @@ func (terminal *terminal) reportExit(exitCode *int) {
 	defer terminal.sendLock.Unlock()
 	if terminal.endedSilently() {
 		return
+	}
+	if shown, changed := terminal.agentState.ReporterEnded(); changed {
+		terminal.reportAgentState(terminal.ctx, terminal.manager.connectedSession(), shown)
 	}
 	terminal.exitCode = exitCode
 	terminal.exited.Store(true)
@@ -196,11 +233,14 @@ func (terminal *terminal) endedSilently() bool {
 	return terminal.silenced || terminal.killed.Load()
 }
 
-func (terminal *terminal) endSilently() {
+func (terminal *terminal) endSilently(ctx context.Context, session *outpost.Session) {
 	terminal.killed.Store(true)
 	terminal.cancel()
 	terminal.sendLock.Lock()
 	terminal.silenced = true
+	if shown, changed := terminal.agentState.ReporterEnded(); changed {
+		terminal.reportAgentState(ctx, session, shown)
+	}
 	terminal.sendLock.Unlock()
 	terminal.input.close()
 	_ = terminal.master.Close()
