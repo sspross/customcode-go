@@ -752,6 +752,8 @@ export interface components {
             hash: string;
             /** Offered Hash */
             offered_hash: string;
+            /** Reenroll Needed */
+            reenroll_needed: boolean;
         };
         /** ToolsOut */
         ToolsOut: {

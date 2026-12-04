@@ -63,8 +63,13 @@ func (h handlers) listMachines(writer http.ResponseWriter, request *http.Request
 		httpserver.WriteInternalError(writer, request, err)
 		return
 	}
+	outdated, err := machinesHoldingAnOutdatedEndpointList(request.Context(), h.store.DB(), h.outpostEndpoints)
+	if err != nil {
+		httpserver.WriteInternalError(writer, request, err)
+		return
+	}
 	for index := range machines {
-		h.overlayLiveState(&machines[index])
+		h.overlayLiveState(&machines[index], outdated[machines[index].ID])
 	}
 	httpserver.WriteJSON(writer, http.StatusOK, machines)
 }
@@ -135,19 +140,23 @@ func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	var machine api.MachineOut
+	var outdated map[int]bool
 	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
 		if _, err := transaction.ExecContext(request.Context(), "UPDATE machine SET color = ? WHERE id = ?", color, machineID); err != nil {
 			return fmt.Errorf("update machine: %w", err)
 		}
 		var err error
-		machine, err = machineByID(request.Context(), transaction, machineID)
+		if machine, err = machineByID(request.Context(), transaction, machineID); err != nil {
+			return err
+		}
+		outdated, err = machinesHoldingAnOutdatedEndpointList(request.Context(), transaction, h.outpostEndpoints)
 		return err
 	})
 	if err != nil {
 		writeFailure(writer, request, err)
 		return
 	}
-	h.overlayLiveState(&machine)
+	h.overlayLiveState(&machine, outdated[machine.ID])
 	httpserver.WriteJSON(writer, http.StatusOK, machine)
 }
 

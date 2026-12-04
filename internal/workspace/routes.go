@@ -15,7 +15,7 @@ const (
 func init() {
 	httpserver.Register(func(routes *httpserver.Routes, dependencies httpserver.Dependencies) {
 		spine := handlers{store: dependencies.Store, url: dependencies.URL, hub: dependencies.Hub, terminals: dependencies.Terminals,
-			tokens: dependencies.TerminalTokens}
+			tokens: dependencies.TerminalTokens, outpostEndpoints: dependencies.OutpostEndpoints()}
 		if dependencies.Hub != nil {
 			machineReportsOf(dependencies.Hub)
 		}

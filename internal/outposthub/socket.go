@@ -22,8 +22,9 @@ const (
 )
 
 type Machine struct {
-	ID   int
-	Name string
+	ID        int
+	Name      string
+	Endpoints []string
 }
 
 type Authenticate func(ctx context.Context, hello wire.Hello) (machine Machine, accepted bool, err error)
@@ -83,7 +84,7 @@ func (hub *Hub) serve(ctx context.Context, socket *websocket.Conn, machine Machi
 		slog.InfoContext(ctx, "machine superseded: a newer outpost took the socket", "machine_id", machine.ID)
 		go func() { _ = superseded.socket.Close(wire.CloseSuperseded, supersededReason) }()
 	}
-	_ = connection.Send(wire.HelloOK{MachineID: int64(machine.ID), Name: machine.Name, ServerVersion: version.Version})
+	_ = connection.Send(wire.HelloOK{MachineID: int64(machine.ID), Name: machine.Name, ServerVersion: version.Version, Endpoints: machine.Endpoints})
 	var background sync.WaitGroup
 	background.Go(func() {
 		if err := connection.writeFramesUntil(connectionCtx, ctx); err != nil {

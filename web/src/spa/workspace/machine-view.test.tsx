@@ -67,6 +67,7 @@ const REPORTED_OUTPOST: Outpost = {
   arch: "arm64",
   hash: "hash",
   offered_hash: "hash",
+  reenroll_needed: false,
 };
 
 function machineRow(over: Partial<Machine> = {}): Machine {

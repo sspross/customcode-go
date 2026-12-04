@@ -186,7 +186,7 @@ func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
 		httpserver.WriteInternalError(writer, request, err)
 		return
 	}
-	enrolled := api.EnrollOut{Credential: credential, Endpoints: []string{h.url}}
+	enrolled := api.EnrollOut{Credential: credential, Endpoints: h.outpostEndpoints}
 	err = h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
 		now := time.Now()
 		err := transaction.QueryRowContext(request.Context(),
@@ -202,8 +202,8 @@ func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
 			return fmt.Errorf("claim enrollment token: %w", err)
 		}
 		err = transaction.QueryRowContext(request.Context(),
-			"UPDATE machine SET hostname = ?, credential_hash = ?, enrolled_at = ? WHERE id = ? RETURNING name",
-			hostname, CredentialHash(credential), store.Timestamp(now), enrolled.MachineID).Scan(&enrolled.Name)
+			"UPDATE machine SET hostname = ?, credential_hash = ?, enrolled_at = ?, endpoints_sent = ? WHERE id = ? RETURNING name",
+			hostname, CredentialHash(credential), store.Timestamp(now), EndpointListMark(enrolled.Endpoints), enrolled.MachineID).Scan(&enrolled.Name)
 		if err != nil {
 			return fmt.Errorf("store machine credential: %w", err)
 		}
