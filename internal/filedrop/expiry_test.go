@@ -49,8 +49,8 @@ func TestAPendingDropLeavesTheLedgerAndTheSpoolAfterAnHour(t *testing.T) {
 	if spooled := stack.spooledFiles(); len(spooled) != 0 {
 		t.Fatalf("after 3601 s the spool holds %q; want nothing", spooled)
 	}
-	if response := stack.fetch(dropID, laptop.Credential); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("fetch of the expired drop: status = %d; want 404", response.StatusCode)
+	if status := stack.fetchStatus(dropID, laptop.Credential); status != http.StatusNotFound {
+		t.Fatalf("fetch of the expired drop: status = %d; want 404", status)
 	}
 }
 

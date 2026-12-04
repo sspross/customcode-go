@@ -66,20 +66,21 @@ func TestTheMachineFetchesItsDropOnceWithItsCredential(t *testing.T) {
 		t.Fatalf("the data directory spools %q; want the one upload", spooled)
 	}
 
-	if response := stack.fetch(dropID, ""); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("fetch without a credential: status = %d; want 401", response.StatusCode)
+	if status := stack.fetchStatus(dropID, ""); status != http.StatusUnauthorized {
+		t.Fatalf("fetch without a credential: status = %d; want 401", status)
 	}
-	if response := stack.fetch(dropID, "not-a-credential"); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("fetch with an unknown credential: status = %d; want 401", response.StatusCode)
+	if status := stack.fetchStatus(dropID, "not-a-credential"); status != http.StatusUnauthorized {
+		t.Fatalf("fetch with an unknown credential: status = %d; want 401", status)
 	}
-	if response := stack.fetch(dropID, server.Credential); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("fetch by another Machine: status = %d; want 404", response.StatusCode)
+	if status := stack.fetchStatus(dropID, server.Credential); status != http.StatusNotFound {
+		t.Fatalf("fetch by another Machine: status = %d; want 404", status)
 	}
-	if response := stack.fetch("0f3c9a1b2d4e5f60718293a4b5c6d7e8", laptop.Credential); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("fetch of an unknown drop: status = %d; want 404", response.StatusCode)
+	if status := stack.fetchStatus("0f3c9a1b2d4e5f60718293a4b5c6d7e8", laptop.Credential); status != http.StatusNotFound {
+		t.Fatalf("fetch of an unknown drop: status = %d; want 404", status)
 	}
 
 	first := stack.fetch(dropID, laptop.Credential)
+	defer func() { _ = first.Body.Close() }()
 	if first.StatusCode != http.StatusOK {
 		t.Fatalf("first fetch: status = %d; want 200", first.StatusCode)
 	}
@@ -93,8 +94,8 @@ func TestTheMachineFetchesItsDropOnceWithItsCredential(t *testing.T) {
 			t.Errorf("first fetch: %s = %q; want %q", header, got, want)
 		}
 	}
-	if second := stack.fetch(dropID, laptop.Credential); second.StatusCode != http.StatusNotFound {
-		t.Fatalf("second fetch: status = %d; want 404", second.StatusCode)
+	if status := stack.fetchStatus(dropID, laptop.Credential); status != http.StatusNotFound {
+		t.Fatalf("second fetch: status = %d; want 404", status)
 	}
 	if spooled := stack.spooledFiles(); len(spooled) != 0 {
 		t.Fatalf("after the fetch the data directory still spools %q", spooled)
@@ -181,8 +182,8 @@ func TestAResultFromAnotherMachineIsIgnored(t *testing.T) {
 	if typed := shell.text(); typed != "" {
 		t.Fatalf("typed %q; want nothing", typed)
 	}
-	if response := stack.fetch(dropID, laptop.Credential); response.StatusCode != http.StatusOK {
-		t.Fatalf("the Machine of the drop fetches it afterwards: status = %d; want 200", response.StatusCode)
+	if status := stack.fetchStatus(dropID, laptop.Credential); status != http.StatusOK {
+		t.Fatalf("the Machine of the drop fetches it afterwards: status = %d; want 200", status)
 	}
 }
 

@@ -77,7 +77,7 @@ func TestTheRealOutpostFetchesADropWritesItAndItsPathIsTyped(t *testing.T) {
 	if typed := shell.textOnceTyped(t); typed != landed.Path+" " {
 		t.Fatalf("typed %q; want the path and one space, no Enter", typed)
 	}
-	if again := stack.fetch(dropID, laptop.Credential); again.StatusCode != http.StatusNotFound {
-		t.Fatalf("a second fetch of the drop: status = %d; want 404", again.StatusCode)
+	if status := stack.fetchStatus(dropID, laptop.Credential); status != http.StatusNotFound {
+		t.Fatalf("a second fetch of the drop: status = %d; want 404", status)
 	}
 }

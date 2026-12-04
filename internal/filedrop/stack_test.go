@@ -202,6 +202,13 @@ func (s stack) waitUntilItsPongWasHandled(machine fakeoutpost.Machine, outpost *
 	s.t.Fatalf("timed out waiting until machine %d had its pong handled", machine.ID)
 }
 
+func (s stack) fetchStatus(dropID, credential string) int {
+	s.t.Helper()
+	response := s.fetch(dropID, credential)
+	_ = response.Body.Close()
+	return response.StatusCode
+}
+
 func (s stack) fetch(dropID, credential string) *http.Response {
 	s.t.Helper()
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/outpost/drops/"+dropID, nil)

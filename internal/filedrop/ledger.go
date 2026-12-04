@@ -75,7 +75,7 @@ func (held *ledger) openPayloadOnce(dropID string, machineID int) (payload *os.F
 	}
 	spoolPath := dropped.spoolPath
 	dropped.spoolPath = ""
-	payload, err := os.Open(spoolPath) //nolint:gosec // the path is the server's own spool file
+	payload, err := os.Open(spoolPath)
 	_ = os.Remove(spoolPath)
 	if err != nil {
 		return nil, false
