@@ -15,9 +15,10 @@ A self-hosted web workspace for coding agents on your own Machines, written in G
 
 Run before declaring work complete; all green:
 
-- `make test`: needs `make`, `go` and `git` on `PATH` and a git checkout.
-- `make lint`: golangci-lint, the comment ban, `go mod tidy -diff`, govulncheck.
-- `make format`: apply formatting.
+- `make test`: `test.go` and `test.web` (vitest). Needs `make`, `go`, `git`, `node` and `npm` on `PATH` and a git checkout.
+- `make lint`: `lint.go` (golangci-lint, the comment ban, `go mod tidy -diff`, govulncheck) and `lint.web` (ast-grep rule tests and scan, the `ast-grep-ignore` ban, biome, the effect ban canaries, `tsc`).
+- `make format`: apply formatting, Go and SPA.
+- `make web.install` runs `npm ci` in `web/`; a target that needs `web/node_modules` runs it once when the directory is missing. `make web.build` writes the bundle to `internal/web/dist`, `make web.dev` runs Vite.
 - `make docs`: regenerate the generated blocks in `docs/` after changing their source; a test fails when a page is stale.
 
 A change a user will notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, upgrade notes first. `make release-notes VERSION=<version>` prints a version's section; `docs/releasing.md` describes cutting a release.
@@ -33,6 +34,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 - **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.
 - **Every outbound connection goes through `internal/outbound`**: `outbound.NewGate(...)`, then `gate.HTTPClient()` or `gate.DialContext(...)`. A new destination is one row in `outbound.Connections` plus `make docs`. A WebSocket dial always passes `gate.HTTPClient()`, because the library otherwise falls back to the default client unseen by the check.
 - **A generated docs page** is one new file in `internal/docgen` that registers itself; `main.go` stays unchanged. Prose outside a page's markers is hand-written.
+- **The SPA lives in `web/`** (React, Vite; Node version in `web/.node-version`); its lint rules are `web/biome.json` and `ast-grep/rules/`, run from the repository root through `sgconfig.yml`. Effects and timers live only in `web/src/spa/hooks/`. A constant the SPA shares with the server is pinned by an SPA test that reads the Go source (`?raw` import), as `web/src/spa/workspace/file-drop.test.ts` does.
 - **Harness facts are read from `internal/harness`**: a spawn variable, a Config Dir path or a login filename typed as a literal elsewhere fails a test.
 - A store-touching server command takes the data directory through `addDataDirFlag` (`--data-dir` / `CUSTOMCODE_DATA_DIR`, no default).
 

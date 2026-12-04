@@ -1,0 +1,190 @@
+id: no-effect-access-ts
+valid:
+  - |
+    import { useState } from "react";
+    const [open, setOpen] = useState(false);
+  - "const state = React.useState(0);"
+  - "const style: React.CSSProperties = {};"
+  - "const { useState, useMemo: memo } = React;"
+  - 'const state = React["useState"](0);'
+  - "const hook = hooks[name];"
+invalid:
+  - |
+    import * as React from "react";
+    React.useEffect(() => {});
+  - |
+    import React from "react";
+    React.useLayoutEffect(() => {}, []);
+  - "const onCommit = React.useEffect;"
+  - "const { useEffect } = React;"
+  - "const { useLayoutEffect } = React;"
+  - "const { useEffect: onCommit } = React;"
+  - "const { useState, useLayoutEffect: onLayout } = React;"
+  - 'const { "useEffect": onCommit } = React;'
+  - "const { useEffect = fallback } = React;"
+  - "({ useEffect: onCommit } = React);"
+  - 'const { useEffect } = await import("react");'
+  - 'React["useEffect"](() => {});'
+  - "React['useLayoutEffect'](() => {}, []);"
+  - "const onCommit = React[`useEffect`];"
+---
+id: no-effect-access-tsx
+valid:
+  - |
+    import { useState } from "react";
+    const view = <span>{useState(0)[0]}</span>;
+  - "const node: React.ReactNode = <span />;"
+  - "const { useState } = React;"
+invalid:
+  - |
+    import * as React from "react";
+    React.useEffect(() => {});
+    const view = <span />;
+  - |
+    import React from "react";
+    React.useLayoutEffect(() => {}, []);
+  - |
+    const { useEffect: onCommit } = React;
+    const view = <span />;
+  - 'React["useLayoutEffect"](() => {});'
+---
+id: no-timer-access-ts
+valid:
+  - "window.clearTimeout(timer);"
+  - "window.addEventListener('keydown', listener);"
+  - "queue.setTimeout(run, 10);"
+  - "const { clearTimeout, innerWidth: width } = window;"
+  - "const { setTimeout } = queue;"
+  - 'window["clearTimeout"](timer);'
+  - 'queue["setTimeout"](run, 10);'
+  - "const value = window[name];"
+  - "(queue as Queue).setTimeout(run, 10);"
+  - "const { setTimeout } = windowManager as Manager;"
+  - "const { setTimeout } = self.queue;"
+invalid:
+  - "window.setTimeout(run, 10);"
+  - "const timer = globalThis.setInterval(run, 10);"
+  - "self.requestAnimationFrame(paint);"
+  - "const schedule = window.requestAnimationFrame;"
+  - "const { setTimeout } = window;"
+  - "const { setTimeout: schedule } = window;"
+  - "const { setInterval: every } = globalThis;"
+  - "const { innerWidth, requestAnimationFrame: nextFrame } = self;"
+  - 'const { "setTimeout": schedule } = window;'
+  - "const { setTimeout = fallback } = window;"
+  - "({ setTimeout: schedule } = window);"
+  - 'window["setTimeout"](run, 10);'
+  - "globalThis['setInterval'](run, 10);"
+  - "const nextFrame = self[`requestAnimationFrame`];"
+  - "(window as any).setTimeout(run, 10);"
+  - "window!.setInterval(run, 10);"
+  - 'const timer = (globalThis as unknown as Host)["setTimeout"](run, 10);'
+  - "const { setTimeout: schedule } = window as Window;"
+  - "const { setTimeout: schedule } = (window satisfies Window);"
+---
+id: no-timer-access-tsx
+valid:
+  - "const view = <button onClick={() => window.clearTimeout(timer)} />;"
+  - "const { clearTimeout } = window;"
+invalid:
+  - "const view = <button onClick={() => window.setTimeout(run, 10)} />;"
+  - "globalThis.requestAnimationFrame(paint);"
+  - "const { setTimeout: schedule } = window;"
+  - 'const view = <button onClick={() => window["setTimeout"](run, 10)} />;'
+---
+id: no-effect-ban-suppression-ts
+valid:
+  - |
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ESC is the point
+    const pattern = /\u001b/;
+  - |
+    // biome-ignore lint/style/noRestrictedGlobals: belongs to the timer rule
+    const timer = setTimeout(run, 10);
+  - |
+    // biome-ignore lint/style/noNonNullAssertion: the row exists
+    const row = rows[0]!;
+  - |
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the lint/style of this row is a pointer convenience
+    const row = rows[0];
+invalid:
+  - |
+    // biome-ignore lint/style/noRestrictedImports: just this once
+    import { useEffect } from "react";
+  - |
+    /* biome-ignore lint/style/noRestrictedImports: just this once */
+    import { useLayoutEffect } from "react";
+  - |
+    // biome-ignore-all lint/style/noRestrictedImports: the whole file
+    import { useEffect } from "react";
+  - |
+    // biome-ignore-start lint/style/noRestrictedImports: a range
+    import { useEffect } from "react";
+  - |
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/style/noRestrictedImports: two rules
+    import { useEffect } from "react";
+  - |
+    // biome-ignore   lint/style/noRestrictedImports : spaced
+    import { useEffect } from "react";
+  - |
+    // biome-ignore lint/style: the whole group
+    import { useEffect } from "react";
+  - |
+    // biome-ignore lint: every rule
+    import { useEffect } from "react";
+---
+id: no-effect-ban-suppression-tsx
+valid:
+  - |
+    const view = (
+      // biome-ignore lint/a11y/noStaticElementInteractions: the row is a drag handle
+      <div onPointerDown={start} />
+    );
+invalid:
+  - |
+    // biome-ignore lint/style/noRestrictedImports: just this once
+    import { useEffect } from "react";
+    const view = <span />;
+  - |
+    const view = (
+      <div>
+        {/* biome-ignore lint: every rule */}
+        <span />
+      </div>
+    );
+---
+id: no-timer-ban-suppression-ts
+valid:
+  - |
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ESC is the point
+    const pattern = /\u001b/;
+  - |
+    // biome-ignore lint/style/noNonNullAssertion: the row exists
+    const row = rows[0]!;
+invalid:
+  - |
+    // biome-ignore lint/style/noRestrictedGlobals: just this once
+    const timer = setTimeout(run, 10);
+  - |
+    /* biome-ignore lint/style/noRestrictedGlobals: just this once */
+    const timer = setInterval(run, 10);
+  - |
+    // biome-ignore-all lint/style/noRestrictedGlobals: the whole file
+    const frame = requestAnimationFrame(paint);
+  - |
+    // biome-ignore-start lint/style/noRestrictedGlobals: a range
+    const timer = setTimeout(run, 10);
+  - |
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/style/noRestrictedGlobals: two rules
+    const timer = setTimeout(run, 10);
+---
+id: no-timer-ban-suppression-tsx
+valid:
+  - |
+    const view = (
+      // biome-ignore lint/a11y/noStaticElementInteractions: the row is a drag handle
+      <div onPointerDown={start} />
+    );
+invalid:
+  - |
+    // biome-ignore lint/style/noRestrictedGlobals: just this once
+    const view = <button onClick={() => setTimeout(run, 10)} />;

@@ -1,0 +1,20 @@
+id: no-comments-tsx
+valid:
+  - "const view = <span>text</span>;"
+  - |
+    // @vitest-environment jsdom
+    const view = <span>text</span>;
+  - |
+    const view = (
+      // biome-ignore lint/a11y/noStaticElementInteractions: the row is a drag handle
+      <div onPointerDown={start} />
+    );
+invalid:
+  - "// a reason nothing checks"
+  - |
+    const view = (
+      <div>
+        {/* explains the markup */}
+        <span>text</span>
+      </div>
+    );

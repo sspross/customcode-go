@@ -1,0 +1,33 @@
+id: no-comments-ts
+language: typescript
+severity: error
+message: >-
+  Comments are banned. Put the reason in a name, a test, or an ADR. A
+  biome-ignore names its rule and gives a reason; a "// @vitest-environment"
+  line is a directive vitest reads.
+rule:
+  kind: comment
+  not:
+    any:
+      - regex: '^(//|/\*)\s*biome-ignore\s+\S+:\s*\S'
+      - regex: '^// @vitest-environment [a-z-]+$'
+ignores:
+  - "**/schema.d.ts"
+  - "**/components/ui/**"
+---
+id: no-comments-tsx
+language: tsx
+severity: error
+message: >-
+  Comments are banned. Put the reason in a name, a test, or an ADR. A
+  biome-ignore names its rule and gives a reason; a "// @vitest-environment"
+  line is a directive vitest reads.
+rule:
+  kind: comment
+  not:
+    any:
+      - regex: '^(//|/\*)\s*biome-ignore\s+\S+:\s*\S'
+      - regex: '^// @vitest-environment [a-z-]+$'
+ignores:
+  - "**/schema.d.ts"
+  - "**/components/ui/**"

@@ -29,6 +29,10 @@ check)
 		GOOS="${platform%/*}" GOARCH="${platform#*/}" "$go_licenses" check ./... \
 			--ignore "$module" --allowed_licenses="$ALLOWED_LICENSES" || failed=1
 	done
+	if [ -f web/package-lock.json ]; then
+		echo "licence check for the SPA bundle"
+		go run ./internal/tools/npmlicense "$ALLOWED_LICENSES" web || failed=1
+	fi
 	exit "$failed"
 	;;
 notices)

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  customcode's favicon: the brand mark ◧ (U+25E7) rendered as text. There is no
+  logo — identity is the name "customcode" plus this mark. Drawn as a
+  <text> glyph so it needs no bitmap; `currentColor` + a prefers-color-scheme
+  rule keeps it legible on both a light and a dark browser tab.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    text { fill: #1a1d23; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+    }
+  </style>
+  <text x="16" y="16" font-size="30" text-anchor="middle" dominant-baseline="central"
+        font-family="ui-monospace, Menlo, Consolas, monospace">◧</text>
+</svg>

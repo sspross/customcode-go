@@ -1,0 +1,256 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
+  "vcs": {
+    "enabled": false
+  },
+  "files": {
+    "includes": ["src/**/*.ts", "src/**/*.tsx", "vite.config.mjs"],
+    "ignoreUnknown": true
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 88
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "warn",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "react": {
+                "importNames": ["useEffect", "useLayoutEffect"],
+                "message": "Effects live in src/spa/hooks/. Derive during render, act in the event handler, or call a named hook from @/hooks."
+              }
+            }
+          }
+        },
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "setTimeout": "Timers live in src/spa/hooks/. Call a named hook from @/hooks.",
+              "setInterval": "Timers live in src/spa/hooks/. Call a named hook from @/hooks.",
+              "requestAnimationFrame": "Timers live in src/spa/hooks/. Call a named hook from @/hooks."
+            }
+          }
+        }
+      },
+      "a11y": {
+        "useSemanticElements": "warn"
+      }
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/spa/workspace/**/*",
+        "src/spa/components/**/*",
+        "src/spa/App.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect", "useLayoutEffect"],
+                    "message": "Effects live in src/spa/hooks/. Derive during render, act in the event handler, or call a named hook from @/hooks."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["@/api/client", "**/api/client"],
+                    "message": "Call the API through a hook or function in @/queries. Types live in @/api/types."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/spa/queries/**/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect", "useLayoutEffect"],
+                    "message": "Effects live in src/spa/hooks/. Derive during render, act in the event handler, or call a named hook from @/hooks."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@/components/**",
+                      "**/components/**",
+                      "!@/components/ui/**",
+                      "!**/components/ui/**"
+                    ],
+                    "message": "queries/ imports no components; only components/ui is shared. Direction: workspace -> components -> queries -> api."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/spa/api/**/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect", "useLayoutEffect"],
+                    "message": "Effects live in src/spa/hooks/. Derive during render, act in the event handler, or call a named hook from @/hooks."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["@/workspace/**", "**/workspace/**"],
+                    "message": "api/ imports no workspace code. Direction: workspace -> components -> queries -> api."
+                  },
+                  {
+                    "group": ["@/queries/**", "**/queries/**"],
+                    "message": "api/ imports no queries. Direction: workspace -> components -> queries -> api."
+                  },
+                  {
+                    "group": [
+                      "@/components/**",
+                      "**/components/**",
+                      "!@/components/ui/**",
+                      "!**/components/ui/**"
+                    ],
+                    "message": "api/ imports no components; only components/ui is shared. Direction: workspace -> components -> queries -> api."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/spa/lib/**/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect", "useLayoutEffect"],
+                    "message": "Effects live in src/spa/hooks/. Derive during render, act in the event handler, or call a named hook from @/hooks."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["@/api/client", "**/api/client"],
+                    "message": "Call the API through a hook or function in @/queries. Types live in @/api/types."
+                  },
+                  {
+                    "group": ["@/workspace/**", "**/workspace/**"],
+                    "message": "lib/ imports no workspace code. Direction: workspace -> components -> queries -> api."
+                  },
+                  {
+                    "group": ["@/queries/**", "**/queries/**"],
+                    "message": "lib/ imports no queries. Direction: workspace -> components -> queries -> api."
+                  },
+                  {
+                    "group": [
+                      "@/components/**",
+                      "**/components/**",
+                      "!@/components/ui/**",
+                      "!**/components/ui/**"
+                    ],
+                    "message": "lib/ imports no components; only components/ui is shared. Direction: workspace -> components -> queries -> api."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/spa/hooks/**/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/api/client", "**/api/client"],
+                    "message": "hooks/ imports no API client; the caller in @/queries passes what a hook needs. Types live in @/api/types."
+                  },
+                  {
+                    "group": ["@/workspace/**", "**/workspace/**"],
+                    "message": "hooks/ imports no workspace code; the caller passes what a hook needs. Direction: workspace -> components -> queries -> api, with hooks/ and lib/ usable from anywhere."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/spa/api/schema.d.ts"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ]
+}

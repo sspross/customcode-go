@@ -124,12 +124,14 @@ func TestLintFailsOnAPlantedComment(t *testing.T) {
 }
 
 func TestLintRunsEveryLintStep(t *testing.T) {
-	output, err := makeTarget(t, repositoryRoot(t), "--dry-run", "lint", "GOLANGCI_LINT=golangci-lint", "GOVULNCHECK=govulncheck")
+	output, err := makeTarget(t, repositoryRoot(t), "--dry-run", "--assume-old=web/node_modules", "lint", "GOLANGCI_LINT=golangci-lint", "GOVULNCHECK=govulncheck", "AST_GREP=ast-grep")
 	if err != nil {
 		t.Fatalf("make --dry-run lint: %v\n%s", err, output)
 	}
 
-	want := "golangci-lint run\ngo run ./internal/tools/commentban .\ngo mod tidy -diff\ngovulncheck ./...\n"
+	want := "golangci-lint run\ngo run ./internal/tools/commentban .\ngo mod tidy -diff\ngovulncheck ./...\n" +
+		"ast-grep test --skip-snapshot-tests\nast-grep scan\nbash scripts/check_no_ast_grep_ignore.sh\n" +
+		"cd web && npm run lint\ncd web && npm run lint:canaries\ncd web && npm run typecheck\n"
 	if !strings.HasSuffix(output, want) {
 		t.Errorf("make lint would run %q, want it to end with %q", output, want)
 	}

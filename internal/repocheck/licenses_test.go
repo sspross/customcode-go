@@ -106,3 +106,19 @@ func TestNoticesAreDeterministic(t *testing.T) {
 		t.Errorf("the notices hold the path of the checkout")
 	}
 }
+
+func TestLicenseCheckRefusesAGPLPackageInTheSPABundle(t *testing.T) {
+	skipLicenseRunWhenShort(t)
+	directory := repositoryCopy(t)
+	plant(t, directory, "web/package-lock.json", `{"packages": {"node_modules/copyleft": {"version": "2.0.1"}}}`)
+	plant(t, directory, "web/node_modules/copyleft/package.json", `{"license": "GPL-3.0-only"}`)
+
+	output, err := licensesScript(t, directory, "check")
+
+	if err == nil {
+		t.Fatalf("the licence check passed over a GPL package in the SPA bundle\n%s", output)
+	}
+	if !strings.Contains(output, `copyleft 2.0.1: licence "GPL-3.0-only" is not allowed`) {
+		t.Errorf("output does not name the GPL package\n%s", output)
+	}
+}
