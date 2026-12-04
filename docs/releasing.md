@@ -10,6 +10,10 @@ Maintainer operations for a release.
 - `customcode-linux-amd64`, `customcode-linux-arm64`, `customcode-darwin-amd64`, `customcode-darwin-arm64`
 - `SHA256SUMS`, the SHA-256 checksum of each of the eight binaries
 
+`make dist` first builds the SPA (`npm ci` in `web/` when `web/node_modules` is missing,
+then `vite build` into `internal/web/dist`) and embeds that build into the four server
+binaries. The Outpost binaries hold no SPA.
+
 All eight build on one machine; no target needs its own runner. `VERSION` is the tag
 without the leading `v` (tag `v0.1.0-rc.1` is version `0.1.0-rc.1`), and it is what
 `customcode version` and `outpost version` print.
@@ -18,15 +22,22 @@ Every binary is built with:
 
 ```
 CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
-go build -trimpath -buildvcs=false \
+go build -tags spa -trimpath -buildvcs=false \
   -ldflags "-s -w -buildid= -X github.com/sspross/customcode-go/internal/version.Version=<version>" \
   -o dist/<binary>-<os>-<arch> ./cmd/<binary>
 ```
 
+The `spa` build tag is what embeds `internal/web/dist`. A plain `go build` or `go test`
+leaves the tag out and needs neither Node nor a built SPA; a server built that way
+answers `/` with a 503 that names `make build`. `make build` and `make dist` are the
+two ways to a server with its web interface.
+
 ## Reproducible builds
 
-A release binary depends on three inputs only: the source at the tagged commit, the
-version, and the Go toolchain named by the `toolchain` line in `go.mod`. It does not
+A release binary depends on these inputs only: the source at the tagged commit, the
+version, the Go toolchain named by the `toolchain` line in `go.mod`, and for the server
+binaries the npm packages pinned in `web/package-lock.json`, which build the SPA. The
+release workflow builds with the Node version in `web/.node-version`. It does not
 depend on the directory it was built in, the machine's operating system or processor,
 the state of the git checkout, or the time of the build.
 
@@ -41,17 +52,22 @@ What keeps the other inputs out:
 - `GOFLAGS=-mod=readonly` replaces any flags from the environment and refuses a build
   that would change `go.mod`.
 - No build date is embedded.
+- The SPA build is installed with `npm ci`, which takes exactly the locked packages, and
+  its file names carry a hash of their content. Go embeds file names and contents only,
+  no modification times.
 
 `make verify-reproducible` checks this. It copies the source into two different
-temporary directories, runs `make dist` in each with its own empty build cache, and
-fails when the two `SHA256SUMS` files differ. It takes `VERSION` like `make dist`.
+temporary directories without `node_modules` and without a built SPA, runs `make dist`
+in each with its own empty build cache, and fails when the two `SHA256SUMS` files
+differ. Each copy therefore runs `npm ci` and builds the SPA itself. It takes `VERSION` like `make dist`.
 
 ## Rebuilding a release
 
 Anyone can rebuild a release and compare it with the published checksums.
 
-Needed: `git`, `make`, `sh`, `sha256sum` (or `shasum`), and Go. Linux or macOS, amd64
-or arm64, gives the same result.
+Needed: `git`, `make`, `sh`, `sha256sum` (or `shasum`), Go, and Node with `npm` in the
+version of `web/.node-version`. `npm ci` downloads the locked packages from the npm
+registry. Linux or macOS, amd64 or arm64, gives the same result.
 
 1. Check out the tag:
 
