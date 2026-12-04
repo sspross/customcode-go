@@ -23,6 +23,8 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/statuspoll",
 	modulePath + "/internal/workspace",
 	modulePath + "/internal/notebook",
+	modulePath + "/internal/tlsfiles",
+	modulePath + "/internal/tlsfiles/tlsfilestest",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
