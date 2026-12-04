@@ -22,6 +22,8 @@ type Harness struct {
 	HasTelemetryReporter       bool
 	ReportsAgentState          bool
 	MinimumVersion             string
+	MinimumIsConfirmedOnly     bool
+	TrustPromptMinimumVersion  string
 	SettingsPath               string
 	SettingsFormat             SettingsFormat
 	InstructionsPath           string
@@ -83,6 +85,7 @@ var Pi = Harness{
 	ConfigDirTargetTilde:       "~/.customcode/pi",
 	ReportsAgentState:          true,
 	MinimumVersion:             "1.1.0",
+	TrustPromptMinimumVersion:  "1.6.1",
 	SettingsPath:               "settings.json",
 	SettingsFormat:             SettingsFormatJSON,
 	InstructionsPath:           "APPEND_SYSTEM.md",
@@ -120,6 +123,7 @@ var Codex = Harness{
 	ConfigDirTargetTilde:   "~/.customcode/codex",
 	ReportsAgentState:      true,
 	MinimumVersion:         "0.170.0",
+	MinimumIsConfirmedOnly: true,
 	SettingsPath:           "config.toml",
 	SettingsFormat:         SettingsFormatTOML,
 	InstructionsPath:       "CUSTOMCODE.md",
@@ -178,6 +182,7 @@ var Antigravity = Harness{
 	HasTelemetryReporter:      true,
 	ReportsAgentState:         true,
 	MinimumVersion:            "1.5.24",
+	MinimumIsConfirmedOnly:    true,
 	SettingsPath:              "settings.json",
 	SettingsFormat:            SettingsFormatJSON,
 	InstructionsPath:          "rules/customcode.md",
