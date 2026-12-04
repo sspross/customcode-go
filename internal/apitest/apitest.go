@@ -61,15 +61,30 @@ func (s Server) LogIn(t *testing.T) []*http.Cookie {
 	if err != nil {
 		t.Fatalf("create the account: %v", err)
 	}
-	return []*http.Cookie{{
-		Name: account.SessionCookieName, Value: sessionToken, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	}}
+	csrfToken, err := account.CSRFToken(context.Background(), s.Store, sessionToken)
+	if err != nil {
+		t.Fatalf("derive the CSRF token: %v", err)
+	}
+	return []*http.Cookie{
+		{Name: account.SessionCookieName, Value: sessionToken, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode},
+		{Name: account.CSRFCookieName, Value: csrfToken, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode},
+	}
 }
 
 func (s Server) Get(target string, cookies ...*http.Cookie) Answer {
-	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	return s.Send(http.MethodGet, target, "", cookies...)
+}
+
+func (s Server) Send(method, target, body string, cookies ...*http.Cookie) Answer {
+	request := httptest.NewRequestWithContext(context.Background(), method, target, strings.NewReader(body))
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	for _, cookie := range cookies {
 		request.AddCookie(cookie)
+		if cookie.Name == account.CSRFCookieName {
+			request.Header.Set(account.CSRFHeaderName, cookie.Value)
+		}
 	}
 	recorder := httptest.NewRecorder()
 	s.Handler.ServeHTTP(recorder, request)
