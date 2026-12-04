@@ -38,6 +38,7 @@ type Options struct {
 	BinarySHA256 string
 	ConfigPath   string
 	Terminals    func() wire.HelloTerminals
+	Config       func() wire.ConfigStates
 	Sleep        func(ctx context.Context, delay time.Duration) error
 	Jitter       func(low, high time.Duration) time.Duration
 	Logger       *slog.Logger
@@ -51,6 +52,7 @@ type Client struct {
 	version      string
 	binarySHA256 string
 	terminals    func() wire.HelloTerminals
+	config       func() wire.ConfigStates
 	sleep        func(ctx context.Context, delay time.Duration) error
 	jitter       func(low, high time.Duration) time.Duration
 	logger       *slog.Logger
@@ -94,6 +96,7 @@ func New(config Config, options Options) (*Client, error) {
 		version:      options.Version,
 		binarySHA256: options.BinarySHA256,
 		terminals:    options.Terminals,
+		config:       options.Config,
 		sleep:        options.Sleep,
 		jitter:       options.Jitter,
 		logger:       options.Logger,
@@ -101,6 +104,9 @@ func New(config Config, options Options) (*Client, error) {
 	}
 	if client.version == "" {
 		client.version = version.Version
+	}
+	if client.config == nil {
+		client.config = func() wire.ConfigStates { return nil }
 	}
 	if client.terminals == nil {
 		client.terminals = func() wire.HelloTerminals { return nil }
@@ -262,6 +268,7 @@ func (client *Client) handshake(ctx context.Context, conn *websocket.Conn) (wire
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		SHA256:     client.binarySHA256,
+		Config:     client.config(),
 	})
 	if err != nil {
 		return wire.HelloOK{}, err

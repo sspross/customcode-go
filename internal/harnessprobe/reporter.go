@@ -12,11 +12,13 @@ import (
 
 type ReporterOptions struct {
 	Environ func() []string
+	Config  func() wire.ConfigStates
 	Logger  *slog.Logger
 }
 
 type Reporter struct {
 	environ func() []string
+	config  func() wire.ConfigStates
 	logger  *slog.Logger
 
 	resolveOnce sync.Once
@@ -26,7 +28,7 @@ type Reporter struct {
 }
 
 func NewReporter(options ReporterOptions) *Reporter {
-	reporter := &Reporter{environ: options.Environ, logger: options.Logger}
+	reporter := &Reporter{environ: options.Environ, config: options.Config, logger: options.Logger}
 	if reporter.environ == nil {
 		reporter.environ = os.Environ
 	}
@@ -38,11 +40,11 @@ func NewReporter(options ReporterOptions) *Reporter {
 
 func (reporter *Reporter) Register(client *outpost.Client) {
 	client.OnConnect(func(ctx context.Context, session *outpost.Session) {
-		go reporter.report(ctx, session)
+		go reporter.Report(ctx, session)
 	})
 }
 
-func (reporter *Reporter) report(ctx context.Context, session *outpost.Session) {
+func (reporter *Reporter) Report(ctx context.Context, session *outpost.Session) {
 	reporter.reporting.Lock()
 	defer reporter.reporting.Unlock()
 	if ctx.Err() != nil {
@@ -55,7 +57,11 @@ func (reporter *Reporter) report(ctx context.Context, session *outpost.Session) 
 
 func (reporter *Reporter) Tools(ctx context.Context) wire.Tools {
 	environment := reporter.environ()
-	return Probe(ctx, Probing{Path: reporter.resolvedLoginPath(ctx, environment), Environment: environment})
+	tools := Probe(ctx, Probing{Path: reporter.resolvedLoginPath(ctx, environment), Environment: environment})
+	if reporter.config != nil {
+		tools.Config = reporter.config()
+	}
+	return tools
 }
 
 func (reporter *Reporter) LoginPath(ctx context.Context) string {

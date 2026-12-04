@@ -76,6 +76,13 @@ test.race:
 test.install:
 	sh scripts/test-install.sh
 
+.PHONY: test.frozen-upgrade
+
+FROZEN_OUTPOST_TAG ?=
+
+test.frozen-upgrade:
+	FROZEN_OUTPOST_TAG=$(FROZEN_OUTPOST_TAG) sh scripts/test-frozen-upgrade.sh
+
 PLAYWRIGHT_INSTALL_FLAGS ?=
 E2E_ARGS ?=
 
