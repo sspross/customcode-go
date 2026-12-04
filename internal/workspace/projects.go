@@ -179,23 +179,74 @@ func (h handlers) deleteProject(writer http.ResponseWriter, request *http.Reques
 	if !isValid {
 		return
 	}
-	h.deleteRow(writer, request, "DELETE FROM project WHERE id = ?", projectID)
-}
-
-func (h handlers) deleteRow(writer http.ResponseWriter, request *http.Request, statement string, id int) {
-	deleted, err := h.store.DB().ExecContext(request.Context(), statement, id)
+	var deletedTerminalIDs []int
+	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+		ctx := request.Context()
+		var err error
+		deletedTerminalIDs, err = terminalIDsOfProject(ctx, transaction, projectID)
+		if err != nil {
+			return err
+		}
+		deleted, err := transaction.ExecContext(ctx, "DELETE FROM project WHERE id = ?", projectID)
+		if err != nil {
+			return fmt.Errorf("delete project: %w", err)
+		}
+		count, err := deleted.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("delete project: %w", err)
+		}
+		if count == 0 {
+			return errNotFound
+		}
+		return nil
+	})
 	if err != nil {
-		httpserver.WriteInternalError(writer, request, fmt.Errorf("delete row: %w", err))
+		writeFailure(writer, request, err)
 		return
 	}
-	count, err := deleted.RowsAffected()
+	for _, terminalID := range deletedTerminalIDs {
+		h.terminals.Close(terminalID)
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func terminalIDsOfProject(ctx context.Context, transaction *sql.Tx, projectID int) ([]int, error) {
+	rows, err := transaction.QueryContext(ctx,
+		"SELECT terminal.id FROM terminal JOIN session ON session.id = terminal.session_id WHERE session.project_id = ? ORDER BY terminal.id",
+		projectID)
+	if err != nil {
+		return nil, fmt.Errorf("list terminals of project: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("read terminal of project: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list terminals of project: %w", err)
+	}
+	return ids, nil
+}
+
+func (h handlers) deleteRow(writer http.ResponseWriter, request *http.Request, statement string, id int) (deleted bool) {
+	result, err := h.store.DB().ExecContext(request.Context(), statement, id)
 	if err != nil {
 		httpserver.WriteInternalError(writer, request, fmt.Errorf("delete row: %w", err))
-		return
+		return false
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		httpserver.WriteInternalError(writer, request, fmt.Errorf("delete row: %w", err))
+		return false
 	}
 	if count == 0 {
 		writeFailure(writer, request, errNotFound)
-		return
+		return false
 	}
 	writer.WriteHeader(http.StatusNoContent)
+	return true
 }

@@ -71,6 +71,12 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+- A Terminal in the browser: opening one starts a login shell in the Project's
+  directory on its Machine. Several tabs can view and type into the same Terminal,
+  a closed tab leaves the shell running, and a tab opened later is shown what the
+  shell printed meanwhile (the newest 1,000,000 bytes). A shell that ended or failed
+  to start can be started again from the pane; deleting a Terminal or its Project
+  ends its shell.
 - The Rucksack's Config Dir in the browser: list, read, create, edit, delete and
   override the files carried onto every Machine, per Harness section. A row the server
   ships or a skill imported from a repository is read-only and says why.

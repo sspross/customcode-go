@@ -33,6 +33,8 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/outpostsocket",
 	modulePath + "/internal/fakeoutpost",
 	modulePath + "/internal/settingsguard",
+	modulePath + "/internal/terminal",
+	modulePath + "/internal/terminalsocket",
 	modulePath + "/internal/rucksack",
 	modulePath + "/internal/skillimport",
 	modulePath + "/internal/skillimport/skilltest",

@@ -8,6 +8,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/settingsguard"
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/terminal"
 	"github.com/sspross/customcode-go/internal/web"
 )
 
@@ -19,6 +20,8 @@ type Dependencies struct {
 	Config *configstore.Store
 
 	Outbound *http.Client
+
+	Terminals *terminal.Registry
 }
 
 func NewOutboundClient() (*http.Client, error) {
@@ -69,6 +72,9 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 	if dependencies.Hub == nil {
 		dependencies.Hub = outposthub.New()
 	}
+	if dependencies.Terminals == nil {
+		dependencies.Terminals = terminal.NewRegistry()
+	}
 	if dependencies.Config == nil && dependencies.Store != nil {
 		dependencies.Config = NewConfigStore(dependencies.Store)
 	}
@@ -89,7 +95,7 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 func RegisteredPatterns() []string {
 	routes := &Routes{mux: http.NewServeMux()}
 	for _, routeSet := range registeredRouteSets {
-		routeSet(routes, Dependencies{Hub: outposthub.New()})
+		routeSet(routes, Dependencies{Hub: outposthub.New(), Terminals: terminal.NewRegistry()})
 	}
 	return routes.patterns
 }

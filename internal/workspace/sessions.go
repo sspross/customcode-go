@@ -160,7 +160,9 @@ func (h handlers) deleteTerminal(writer http.ResponseWriter, request *http.Reque
 	if !isValid {
 		return
 	}
-	h.deleteRow(writer, request, "DELETE FROM terminal WHERE id = ?", terminalID)
+	if h.deleteRow(writer, request, "DELETE FROM terminal WHERE id = ?", terminalID) {
+		h.terminals.Close(terminalID)
+	}
 }
 
 func (h handlers) saveLayout(writer http.ResponseWriter, request *http.Request) {

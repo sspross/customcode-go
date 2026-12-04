@@ -1,0 +1,160 @@
+package terminalsocket
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/coder/websocket"
+
+	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/outposthub"
+	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/terminal"
+)
+
+const (
+	maxViewerFrameBytes = 1 << 20
+	minWindowSize       = 1
+	maxWindowSize       = 65535
+	notFoundDetail      = "Not Found"
+	resizeType          = "resize"
+	respawnType         = "respawn"
+)
+
+type sockets struct {
+	store     *store.Store
+	hub       *outposthub.Hub
+	terminals *terminal.Registry
+	bound     *bindings
+}
+
+type spawnTarget struct {
+	machineID sql.NullInt64
+	remoteDir string
+}
+
+type viewerControl struct {
+	Type string   `json:"type"`
+	Cols *float64 `json:"cols"`
+	Rows *float64 `json:"rows"`
+}
+
+type requestShell func(pty terminal.RemotePTY, dir string, env map[string]string) (requested bool)
+
+func (s sockets) spawnTargetOf(ctx context.Context, terminalID uint32) (target spawnTarget, found bool, err error) {
+	err = s.store.DB().QueryRowContext(ctx,
+		`SELECT project.machine_id, project.remote_dir FROM terminal
+		 JOIN session ON session.id = terminal.session_id
+		 JOIN project ON project.id = session.project_id
+		 WHERE terminal.id = ?`, terminalID).Scan(&target.machineID, &target.remoteDir)
+	if errors.Is(err, sql.ErrNoRows) {
+		return spawnTarget{}, false, nil
+	}
+	if err != nil {
+		return spawnTarget{}, false, fmt.Errorf("read the project of terminal %d: %w", terminalID, err)
+	}
+	return target, true, nil
+}
+
+func (s sockets) connectionOf(target spawnTarget) (connection *outposthub.Connection, connected bool) {
+	if !target.machineID.Valid {
+		return nil, false
+	}
+	return s.hub.Connection(int(target.machineID.Int64))
+}
+
+func (s sockets) request(shell requestShell, terminalID uint32, target spawnTarget) {
+	connection, connected := s.connectionOf(target)
+	if !connected {
+		return
+	}
+	shell(remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}, target.remoteDir, spawnEnvironment())
+}
+
+func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	parsedID, err := strconv.ParseUint(request.PathValue(terminalIDSegment), 10, 32)
+	if err != nil {
+		httpserver.WriteDetail(writer, http.StatusNotFound, notFoundDetail)
+		return
+	}
+	terminalID := uint32(parsedID)
+	_, found, err := s.spawnTargetOf(ctx, terminalID)
+	if err != nil {
+		httpserver.WriteInternalError(writer, request, err)
+		return
+	}
+	if !found {
+		httpserver.WriteDetail(writer, http.StatusNotFound, notFoundDetail)
+		return
+	}
+	socket, err := websocket.Accept(writer, request, &websocket.AcceptOptions{OriginPatterns: []string{"*"}})
+	if err != nil {
+		return
+	}
+	defer func() { _ = socket.CloseNow() }()
+	socket.SetReadLimit(maxViewerFrameBytes)
+
+	runtime := s.terminals.GetOrCreate(int(terminalID))
+	target, found, err := s.spawnTargetOf(ctx, terminalID)
+	_, connected := s.connectionOf(target)
+	switch {
+	case err != nil:
+		slog.ErrorContext(ctx, "terminal viewer could not read its project", "terminal_id", terminalID, "error", err)
+		return
+	case !found:
+		s.terminals.Close(int(terminalID))
+	case connected:
+		s.request(runtime.Start, terminalID, target)
+	default:
+		runtime.MarkUnreachable()
+	}
+	viewer := runtime.Attach(func(frame terminal.Frame) error {
+		if frame.IsControl {
+			return socket.Write(ctx, websocket.MessageText, frame.Data)
+		}
+		return socket.Write(ctx, websocket.MessageBinary, frame.Data)
+	})
+	defer runtime.Detach(viewer)
+
+	for {
+		messageType, data, err := socket.Read(ctx)
+		if err != nil {
+			return
+		}
+		if messageType == websocket.MessageBinary {
+			runtime.Write(data)
+			continue
+		}
+		s.obey(ctx, runtime, terminalID, data)
+	}
+}
+
+func (s sockets) obey(ctx context.Context, runtime *terminal.Runtime, terminalID uint32, data []byte) {
+	var control viewerControl
+	if err := json.Unmarshal(data, &control); err != nil {
+		return
+	}
+	switch control.Type {
+	case resizeType:
+		if control.Cols != nil && control.Rows != nil {
+			runtime.Resize(clampedWindowSize(*control.Cols), clampedWindowSize(*control.Rows))
+		}
+	case respawnType:
+		target, found, err := s.spawnTargetOf(ctx, terminalID)
+		if err != nil || !found {
+			return
+		}
+		s.request(runtime.Respawn, terminalID, target)
+	}
+}
+
+func clampedWindowSize(reported float64) int {
+	return int(min(max(reported, minWindowSize), maxWindowSize))
+}
