@@ -115,6 +115,27 @@ jobs:
           cache: false
       - run: make test.frozen-upgrade
 
+  offline-core:
+    name: offline core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+      - name: Let an unprivileged user create a network namespace with a dummy interface
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo modprobe dummy
+      - run: make test.offline
+
   build:
     name: build
     runs-on: ubuntu-latest

@@ -14,7 +14,7 @@ The table is generated from `internal/harness`. Do not edit it by hand; run `mak
 | Claude Code | `~/.customcode/claude`, set as `CLAUDE_CONFIG_DIR` | yes | `CLAUDE.md`; customcode's part: `@CUSTOMCODE.md` line in `CLAUDE.md` (deletable) | yes | yes | 2.1.295 |
 | Pi | `~/.customcode/pi`, set as `PI_CODING_AGENT_DIR` | yes | `AGENTS.md`; customcode's part: appended to the system prompt (no off switch) | no | yes | 1.1.0 (1.6.1 for the trust prompt) |
 | opencode | `~/.customcode/opencode`, set as `OPENCODE_CONFIG_DIR` | yes | `AGENTS.md`; customcode's part: `instructions` entry in `opencode.json` (deletable) | no | yes | 2.2.0 |
-| Codex | `~/.customcode/codex`, set as `CODEX_HOME` | yes | `AGENTS.md`; customcode's part: one line in `AGENTS.md` asking the agent to read it (deletable) | no | yes | 0.170.0 (confirmed) |
+| Codex | `~/.customcode/codex`, set as `CODEX_HOME` | yes | `AGENTS.md`; customcode's part: one line in `AGENTS.md` asking the agent to read it (deletable) | no | yes | 0.163.0 |
 | Antigravity | `~/.customcode/antigravity`, linked from `~/.gemini/config` | yes | `AGENTS.md`; customcode's part: always-on rule (no off switch) | yes | yes | 1.5.24 (confirmed) |
 <!-- harness-table:end -->
 
@@ -35,6 +35,28 @@ The table is generated from `internal/harness`. Do not edit it by hand; run `mak
   also arrive when the Harness shows its trust prompt.
 - "Confirmed" means the reports were checked on that release. Older releases may
   report too; the first one that does is not determined.
+- Codex's minimum is read from its source: 0.163.0 is the first release that carries
+  the reports. They were checked live on 0.170.0.
+
+## Agent State
+
+What a Harness reports was checked in a live run on Linux (aarch64) with Claude Code
+2.1.336, Pi 1.8.0, opencode 2.4.4, Codex 0.170.0 and Antigravity 1.5.24. macOS was
+not checked.
+
+- **Blocked** shows while the Harness waits for you: a folder trust prompt (Claude
+  Code, Pi, Antigravity), a permission prompt (Codex), a question (opencode),
+  Antigravity's first-run setup.
+- **Codex asks only when its approval policy lets it.** With a policy that rejects
+  what the sandbox refuses, Codex fails the command and never shows blocked.
+- **Codex's "Task is still running" dialog** (Ctrl-C during a turn) does not report
+  blocked. The Terminal stays at working.
+- **Pi** was checked against a local stand-in model, because no provider key on the
+  Machine was accepted. A turn that runs to its end goes from working to idle, and
+  Escape during a turn shows idle at once. A turn the provider refuses shows idle.
+- **A state shorter than the browser's status poll may never be drawn.** A turn that
+  ends within about a second can pass without working on the tab.
+- **A killed Harness shows nothing**, whatever it reported last.
 
 ## Signing in
 

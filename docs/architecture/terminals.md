@@ -22,5 +22,12 @@
   and needs no table.
 - **A refused viewer gets an HTTP status before the upgrade, not a close code.** A browser reports both
   as 1006 and the SPA reads no code, so a close code would add nothing.
+- **A replay asks the browser nothing.** A late viewer gets the scrollback as bytes, and the terminal
+  in the browser would answer every query in it a second time: the colour queries, and the status and
+  cursor position queries (`ESC [ 5 n`, `ESC [ 6 n`) every Harness sends at start. The program that
+  asked is no longer waiting, so the answer lands as stray text at whatever reads the PTY now, a shell
+  prompt after the Harness ended. `replayStripped` therefore removes those queries, and OSC 8
+  hyperlinks, from a replay only; live output keeps them. The OSC 7501 query stays in: the Outpost
+  answers it, the browser never does.
 - **Disconnected output is kept on the Machine**, in a ring buffer per Terminal, and replayed on
   `attach`. The server cannot buffer what never reached it.

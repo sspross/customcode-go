@@ -14,11 +14,14 @@ AST_GREP ?= web/node_modules/.bin/ast-grep
 SPA_TAG := spa
 RACE_TEST_TIMEOUT_MINUTES ?= 30
 
-build: web.build outpost.builds
+build: web.build
+	$(WITH_OUTPOST_BUILDS_LOCK) $(MAKE) --no-print-directory build.binaries
+
+build.binaries: outpost.builds
 	go build -tags $(SERVER_TAGS) -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/outpost ./cmd/outpost
 
-.PHONY: dist verify-reproducible outpost.builds
+.PHONY: dist verify-reproducible outpost.builds build.binaries dist.binaries
 
 DIST_DIR ?= dist
 DIST_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
@@ -26,6 +29,8 @@ DIST_NAMES := $(addprefix outpost-,$(DIST_TARGETS)) $(addprefix customcode-,$(DI
 OUTPOST_BUILDS_DIR := internal/outpostdist/builds
 OUTPOSTS_TAG := outposts
 SERVER_TAGS := $(SPA_TAG),$(OUTPOSTS_TAG)
+BUILD_LOCKS_DIR := web/node_modules/.cache
+WITH_OUTPOST_BUILDS_LOCK = mkdir -p $(BUILD_LOCKS_DIR) && go run ./internal/tools/withlock $(BUILD_LOCKS_DIR)/customcode-outpost-builds.lock
 DIST_LDFLAGS := -s -w -buildid= $(LDFLAGS)
 RELEASE_BUILD = CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
 	go build -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)"
@@ -37,7 +42,10 @@ outpost.builds:
 		GOOS=$${target%-*} GOARCH=$${target#*-} $(RELEASE_BUILD) -o $(OUTPOST_BUILDS_DIR)/outpost-$$target ./cmd/outpost; \
 	done
 
-dist: web.build outpost.builds
+dist: web.build
+	$(WITH_OUTPOST_BUILDS_LOCK) $(MAKE) --no-print-directory dist.binaries
+
+dist.binaries: outpost.builds
 	mkdir -p $(DIST_DIR)
 	set -e; for target in $(DIST_TARGETS); do \
 		cp $(OUTPOST_BUILDS_DIR)/outpost-$$target $(DIST_DIR)/outpost-$$target; \
@@ -90,6 +98,11 @@ FIRST ?=
 
 test.rehearsal: e2e.install
 	RELEASE=$(RELEASE) FIRST=$(FIRST) DOCKER=$(DOCKER) sh scripts/rehearse-release.sh
+
+.PHONY: test.offline
+
+test.offline:
+	OFFLINE_CORE_REQUIRED=1 go test -count=1 -v -run '^TestWithTheNetworkCutForRealTheCoreWorksAndThreeFeaturesDegrade$$' ./internal/repocheck/
 
 PLAYWRIGHT_INSTALL_FLAGS ?=
 E2E_ARGS ?=

@@ -129,23 +129,18 @@ func TestAStateReportedWhileDisconnectedIsTheOneTheServerHoldsAfterTheReconnect(
 	directory := t.TempDir()
 	server.spawn(wire.Spawn{TerminalID: 7, Dir: directory})
 	server.silenceEcho(7)
-	server.typeInto(7, "("+reportWorking+waitForGo+reportBlocked+"touch done; sleep 600)\n")
+	server.typeInto(7, "("+reportWorking+waitForGo+reportBlocked+"sleep 600)\n")
 	if got, want := server.nextMessage("the state"), agentState(7, "working"); got != want {
 		t.Fatalf("got %#v, want %#v", got, want)
 	}
 
 	server.disconnect()
 	touch(t, filepath.Join(directory, "go"))
-	waitUntilExists(t, filepath.Join(directory, "done"))
+	server.waitUntilBuffered(7, "\x1b]7501;state=blocked:kind=permission:app=antigravity\a")
 	server.reconnect()
 
 	if got, want := server.nextMessage("the state"), agentState(7, "blocked"); got != want {
-		if got != agentState(7, "working") {
-			t.Fatalf("got %#v, want %#v", got, want)
-		}
-		if got := server.nextMessage("the state"); got != want {
-			t.Fatalf("got %#v, want %#v", got, want)
-		}
+		t.Fatalf("got %#v, want %#v", got, want)
 	}
 	if got := messagesOf(server.quietPeriod()); len(got) != 0 {
 		t.Fatalf("after the state the Outpost sent %#v", got)

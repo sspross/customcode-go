@@ -208,7 +208,7 @@ One binary, one feature set. Nothing is a build-time or install-time option. "Op
   - A record with `id=` is a child record. Only the root record carries the Terminal's state.
   - No Harness sends anything on `SIGKILL`, and Antigravity sends no `clear` on a clean exit. The Outpost clears the state itself when the reporting process ends, when the Terminal's shell ends and when the Machine disconnects.
   - Set no environment variable for Pi; the reply is the single path.
-- **Minimum versions** (go into the per-Harness table): Claude Code 2.1.295, opencode 2.2.0 (the 1.x line has no reports), Pi 1.1.0 (1.6.1 for the trust prompt). Codex 0.170.0 and Antigravity 1.5.24 are confirmed; their first reporting release is not determined.
+- **Minimum versions** (go into the per-Harness table): Claude Code 2.1.295, opencode 2.2.0 (the 1.x line has no reports), Pi 1.1.0 (1.6.1 for the trust prompt). Antigravity 1.5.24 is confirmed; its first reporting release is not determined. Codex is confirmed on 0.170.0, and its source carries the reports from 0.163.0 on, which is its minimum.
 - **Known limits:** Codex's "Task is still running" dialog does not report blocked. Captured on Linux aarch64 only.
 
 ### 9.2 Markdown Parcel

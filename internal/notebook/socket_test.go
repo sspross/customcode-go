@@ -1,9 +1,11 @@
 package notebook_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -239,4 +241,52 @@ func TestARefusedWriteAndAReadSendNoFrame(t *testing.T) {
 	n.must(200, n.browser("GET", notebookPath, ""))
 
 	assertNoFrame(t, socket)
+}
+
+type handshakeHeldBack struct {
+	http.ResponseWriter
+	reached chan<- struct{}
+	mayGoOn <-chan struct{}
+}
+
+func (held handshakeHeldBack) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	close(held.reached)
+	<-held.mayGoOn
+	return http.NewResponseController(held.ResponseWriter).Hijack()
+}
+
+func TestAChangeCommittedWhileTheHandshakeIsStillAnsweredReachesThatSocket(t *testing.T) {
+	n := newNotebook(t)
+	handshakeReached, handshakeMayGoOn := make(chan struct{}), make(chan struct{})
+	registered := n.server.Handler
+	n.server.Handler = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == socketPath {
+			writer = handshakeHeldBack{ResponseWriter: writer, reached: handshakeReached, mayGoOn: handshakeMayGoOn}
+		}
+		registered.ServeHTTP(writer, request)
+	})
+	opened := make(chan *websocket.Conn, 1)
+	go func() {
+		socket := dial(t, n.server, apitest.ServerURL, n.cookies)
+		if socket.err != nil {
+			t.Errorf("dial: status = %d, err = %v", socket.status, socket.err)
+		}
+		opened <- socket.connection
+	}()
+	select {
+	case <-handshakeReached:
+	case <-time.After(dialTimeoutSeconds * time.Second):
+		t.Fatal("timed out waiting for the socket's handshake")
+	}
+
+	n.created(n.browser, `{"type":"todo","title":"committed during the handshake"}`)
+	close(handshakeMayGoOn)
+
+	socket := <-opened
+	if socket == nil {
+		t.FailNow()
+	}
+	if got, want := nextFrame(t, socket), `{"project_id":null}`; got != want {
+		t.Fatalf("frame = %s, want %s", got, want)
+	}
 }
