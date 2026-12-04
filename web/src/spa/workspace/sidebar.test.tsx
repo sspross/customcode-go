@@ -40,6 +40,7 @@ function renderSidebar(
       rucksackActive={false}
       globalNotebookActive={false}
       projectHasLivePty={() => false}
+      projectAgentState={() => undefined}
       machineConnected={() => true}
       machineOsUpdates={() => undefined}
       onSelectProject={() => {}}

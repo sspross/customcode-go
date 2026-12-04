@@ -154,9 +154,8 @@ Rules that bind:
 
 ## Presence
 
-No per-Terminal agent lifecycle states: deriving them from Claude Code hook events
-proved unreliable (wrong states, stuck lights, lag, inherent to edge-triggered hook
-streams) and is a dead end. The signal surface is minimal:
+Presence is about the shell, not the agent; what the agent reports is Agent State,
+below. The signal surface is minimal:
 
 - **Sidebar presence dot**: filled ● (muted green) when the Project has at least one
   shell running right now, hollow ○ otherwise, read from the hub's live picture.
@@ -168,6 +167,44 @@ streams) and is a dead end. The signal surface is minimal:
   not visible in the UI.
 
 **Red stays reserved for process death (exited), never presence.**
+
+## Agent State
+
+What an agent reports about itself (spec 9.1) is drawn as a diamond, so it never reads
+as the Presence circle: the circle answers "is a shell running there", the diamond
+"what does the agent in it say".
+
+| state | glyph | colour | title |
+|---|---|---|---|
+| working | ◆ | `working` | Agent working |
+| blocked | ◆ | `attention` | Agent blocked |
+| idle | ◇ | `ok` | Agent idle |
+| none | nothing | | |
+
+- **On a Terminal's tab** (the pane header, and the docked title bar of a minified
+  pane): the mark follows the label. A Terminal with none has no mark and no reserved
+  space, so its tab is the tab from before Agent State existed.
+- **On the Presence dot**: the Project's rolled-up state replaces the filled circle,
+  in both sidebar views. The server rolls up (blocked over working, working over
+  idle); the browser draws the one value it gets. A Project with none keeps the
+  filled circle, and a Project with no running shell keeps the hollow one whatever
+  the poll says about its agents.
+- **Hollow means nothing is asked of anyone**: the idle diamond is hollow like the
+  absent circle, the two filled diamonds are the agent at work and the agent waiting
+  for the user. Blocked and working differ by colour only, amber against blue, a pair
+  that stays apart under the common colour vision deficiencies; the title and the
+  `aria-label` carry the word.
+- **No motion.** A working agent does not spin or pulse: several Terminals working at
+  once would turn the sidebar into the thing being watched.
+- **Blocked is amber, not red.** Red stays reserved for the dead and the unusable; a
+  blocked agent is alive and waits for an answer.
+- **The blocked kind is not drawn**, no count goes into the tab title and nothing
+  notifies (spec 9.1).
+- **A short blocked is shown, not damped.** Antigravity reports blocked for about
+  30 ms at start. The browser draws what a status poll carries and holds nothing
+  back, so a poll that lands inside that window shows blocked until the next poll.
+  Damping would need a timer between the Harness's report and the display, which
+  would also delay every real blocked.
 
 ## Focus & splits
 
