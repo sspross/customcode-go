@@ -55,6 +55,14 @@ func (reporter *Reporter) report(ctx context.Context, session *outpost.Session) 
 
 func (reporter *Reporter) Tools(ctx context.Context) wire.Tools {
 	environment := reporter.environ()
+	return Probe(ctx, Probing{Path: reporter.resolvedLoginPath(ctx, environment), Environment: environment})
+}
+
+func (reporter *Reporter) LoginPath(ctx context.Context) string {
+	return reporter.resolvedLoginPath(ctx, reporter.environ())
+}
+
+func (reporter *Reporter) resolvedLoginPath(ctx context.Context, environment []string) string {
 	reporter.resolveOnce.Do(func() {
 		resolved := ResolveLoginPath(context.WithoutCancel(ctx), LoginShell{Environment: environment})
 		reporter.loginPath = resolved.Path
@@ -64,5 +72,5 @@ func (reporter *Reporter) Tools(ctx context.Context) wire.Tools {
 		}
 		reporter.logger.Warn("PATH not resolved from the login shell; probing with the Outpost's own PATH", "error", resolved.Err.Error())
 	})
-	return Probe(ctx, Probing{Path: reporter.loginPath, Environment: environment})
+	return reporter.loginPath
 }

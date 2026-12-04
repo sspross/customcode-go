@@ -14,6 +14,7 @@ import (
 	"github.com/sspross/customcode-go/internal/harnessprobe"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpty"
+	"github.com/sspross/customcode-go/internal/repostatus"
 )
 
 const (
@@ -61,7 +62,9 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 		return nil, nil, err
 	}
 	terminals.Register(client)
-	harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger}).Register(client)
+	tools := harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger})
+	tools.Register(client)
+	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	return client, terminals, nil
 }
 
