@@ -25,6 +25,19 @@ All listed hosts are reached over HTTPS on port 443. The server opens the connec
 in its rows, an Outpost opens the ones in its rows from the Machine it runs on, and
 the install script runs where you start it.
 
+## The browser
+
+The page in your browser is served by your own server, and so is everything it is
+built from: scripts, styles, fonts, icons and the terminal's WebAssembly module. None
+of these files loads anything from another host.
+
+A test over the built bundle keeps it that way. In a stylesheet, an image or a manifest
+every URL of another host fails. In a script, a URL handed to a loader (`fetch`,
+`import`, a WebSocket, a `src`) fails whatever the host, and a URL anywhere else fails
+unless the test lists it as something the page only shows: a link you click (a GitHub
+repository, the releases page), the text of a command you copy, or a name inside an
+error message.
+
 ## Not covered by the table
 
 - The Harness CLIs and Microsoft's `code` CLI are third-party programs. They open
