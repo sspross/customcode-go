@@ -78,7 +78,7 @@ test.install:
 
 .PHONY: test.frozen-upgrade
 
-FROZEN_OUTPOST_TAG ?=
+FROZEN_OUTPOST_TAG ?= v0.1.0-rc.2
 
 test.frozen-upgrade:
 	FROZEN_OUTPOST_TAG=$(FROZEN_OUTPOST_TAG) sh scripts/test-frozen-upgrade.sh

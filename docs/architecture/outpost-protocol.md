@@ -54,5 +54,5 @@ Outpost is current.
 
 A release that carries the upgrade can also be tested as a whole: `make test.frozen-upgrade` builds the
 Outpost of the tag named by `FROZEN_OUTPOST_TAG` in the `Makefile`, runs it against this checkout's
-server and waits for it to report this checkout's build. The variable is empty until the first such
-release exists; set it once to that tag and never move it forward.
+server and waits for it to report this checkout's build. The variable names `v0.1.0-rc.2`, the first
+release whose Outpost carries the upgrade, and is never moved forward.
