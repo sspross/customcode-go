@@ -124,3 +124,21 @@ func TestWhatARemovalOwesTheMachineIsSentBeforeTheUninstall(t *testing.T) {
 		t.Errorf("the hook saw %+v, want laptop with its connection and then vm without one", removals)
 	}
 }
+
+func TestARemovalHookStillReadsTheRowOfTheMachineBeingRemoved(t *testing.T) {
+	hub := outposthub.New()
+	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
+	api := connectedAPI{client: client{t: t, server: server, cookies: server.LogIn(t)}, endpoint: fakeoutpost.Listen(t, server)}
+	fakeoutpost.Enroll(t, api.server, api.cookies, "laptop")
+	nameOnTheRow := ""
+	workspace.BeforeMachineRemoval(hub, func(ctx context.Context, removal workspace.MachineRemoval) {
+		_ = removal.Transaction.QueryRowContext(ctx, "SELECT name FROM machine WHERE id = ?", removal.MachineID).Scan(&nameOnTheRow)
+	})
+
+	api.mustSend(200, "DELETE", "/api/machines/1", "")
+
+	if nameOnTheRow != "laptop" {
+		t.Errorf("the hook read the name %q from the row, want laptop", nameOnTheRow)
+	}
+	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, noMachinesLeft)
+}
