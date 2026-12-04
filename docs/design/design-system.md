@@ -81,7 +81,8 @@ held to 4.5:1, not decorative.
 ### Status + data hues
 
 Data, presence and status hues: colour carries the meaning, and there is no
-per-Terminal shape/motion language. Red
+motion language. The one shape language is Agent State's diamond against Presence's
+circle (design-notes.md, Agent State). Red
 (`danger`) is reserved for the dead and the unusable: a process that ended, and a
 Machine that cannot take work (unreachable, or reporting a failing fit-for-work
 check). Never for drift, which is `attention`'s job. Light values are darkened to
@@ -89,11 +90,11 @@ hold their hue while clearing 4.5:1 contrast on light surfaces.
 
 | role | meaning | dark | light |
 |---|---|---|---|
-| `attention` | drift + restart tone (sync status, banners) | `#e8a33d` | `#9a6a00` |
-| `working` | shared origin, in-progress blue | `#4c9eeb` | `#1a68c4` |
+| `attention` | drift + restart tone (sync status, banners); a blocked agent | `#e8a33d` | `#9a6a00` |
+| `working` | shared origin, in-progress blue; a working agent | `#4c9eeb` | `#1a68c4` |
 | `absent` | presence-off dot | `#5a6472` | `#6b7280` |
 | `danger` | process death; a Machine that cannot work | `#e5766a` | `#c1362c` |
-| `ok` | presence-on / success | `#57ab5a` | `#2e7d33` |
+| `ok` | presence-on / success; an idle agent | `#57ab5a` | `#2e7d33` |
 | `danger-hover` | danger-hover fill on glyph buttons | `#2a1518` | `#fbeae8` |
 
 ### Primary (blue action family)

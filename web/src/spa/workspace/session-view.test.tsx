@@ -55,6 +55,7 @@ function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
       machinesLoaded={true}
       hasMachine={true}
       focusedTerminalId={7}
+      terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
       onSplit={spies.onSplit}
       onToggleMinified={(id) => {
@@ -231,6 +232,7 @@ it("drops a pending single restore when its Terminal leaves the layout", () => {
       machinesLoaded={true}
       hasMachine={true}
       focusedTerminalId={8}
+      terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
       onSplit={() => {}}
       onToggleMinified={onToggleMinified}
@@ -287,6 +289,7 @@ function renderEmptyState({
       machinesLoaded={machinesLoaded}
       hasMachine={hasMachine}
       focusedTerminalId={null}
+      terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
       onSplit={() => {}}
       onToggleMinified={() => {}}
