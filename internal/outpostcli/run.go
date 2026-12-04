@@ -1,0 +1,64 @@
+package outpostcli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/sspross/customcode-go/internal/cli"
+	"github.com/sspross/customcode-go/internal/outpost"
+)
+
+const (
+	logLevelEnvVar  = "CUSTOMCODE_OUTPOST_LOG_LEVEL"
+	failureExitCode = 1
+)
+
+func runCommand() cli.Command {
+	return cli.Command{
+		Name:    "run",
+		Summary: "connect to the server and serve this Machine until stopped",
+		Run:     run,
+	}
+}
+
+func run(_ []string, _, stderr io.Writer) int {
+	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelEnvVar))}))
+	client, err := newClient(logger)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)
+		return failureExitCode
+	}
+	ctx, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopListening()
+	_ = client.Run(ctx)
+	logger.Info("stopped")
+	return 0
+}
+
+func newClient(logger *slog.Logger) (*outpost.Client, error) {
+	homeDirectory, _ := os.UserHomeDir()
+	configPath, err := outpost.ConfigPath(os.Getenv, homeDirectory)
+	if err != nil {
+		return nil, err
+	}
+	config, err := outpost.LoadConfig(configPath)
+	if err != nil {
+		return nil, err
+	}
+	hostname, _ := os.Hostname()
+	return outpost.New(config, outpost.Options{Hostname: hostname, Logger: logger})
+}
+
+func logLevel(name string) slog.Level {
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(strings.TrimSpace(name))); err != nil {
+		return slog.LevelInfo
+	}
+	return level
+}
