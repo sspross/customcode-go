@@ -220,6 +220,9 @@ as the Presence circle: the circle answers "is a shell running there", the diamo
   back, so a poll that lands inside that window shows blocked until the next poll.
   Damping would need a timer between the Harness's report and the display, which
   would also delay every real blocked.
+- **A short state can also be missed.** A state that begins and ends between two
+  polls is never drawn: a turn of under a second passed without working on the tab
+  in the live check. The same rule, read the other way.
 
 ## Focus & splits
 

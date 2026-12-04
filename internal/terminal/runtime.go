@@ -19,9 +19,10 @@ const (
 	reachableType               = "reachable"
 	replayStrippedHyperlink     = `\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)`
 	replayStrippedColourQueries = `\x1b\]1[01];\?(?:\x07|\x1b\\)`
+	replayStrippedStatusQueries = `\x1b\[\??[56]n`
 )
 
-var replayStripped = regexp.MustCompile(replayStrippedHyperlink + "|" + replayStrippedColourQueries)
+var replayStripped = regexp.MustCompile(replayStrippedHyperlink + "|" + replayStrippedColourQueries + "|" + replayStrippedStatusQueries)
 
 type Runtime struct {
 	scrollbackBytes int

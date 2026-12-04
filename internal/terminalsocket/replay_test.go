@@ -80,3 +80,25 @@ func TestTheReplayStripsHyperlinksAndColourQueriesButLiveOutputKeepsThem(t *test
 	late.expectOutput(replayed)
 	late.expectQuiet()
 }
+
+func TestTheReplayStripsStatusQueriesSoALateViewerAnswersNoneButLiveOutputKeepsThem(t *testing.T) {
+	const (
+		cursorPositionQuery         = "\x1b[6n"
+		extendedCursorPositionQuery = "\x1b[?6n"
+		operatingStatusQuery        = "\x1b[5n"
+		cursorMove                  = "\x1b[6;1H"
+		eraseBelow                  = "\x1b[0J"
+		printed                     = "prompt" + cursorPositionQuery + extendedCursorPositionQuery + operatingStatusQuery + cursorMove + eraseBelow + "\r\n"
+		replayed                    = "prompt" + cursorMove + eraseBelow + "\r\n"
+	)
+	stack := newStack(t)
+	place := stack.workplace()
+	outpost, first := stack.started(place)
+
+	outpost.SendFrame(uint32(place.terminalID), []byte(printed))
+
+	first.expectOutput(printed)
+	late := stack.view(place.terminalID)
+	late.expectOutput(replayed)
+	late.expectQuiet()
+}
