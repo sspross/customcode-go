@@ -135,6 +135,14 @@ the latest release is supported.
   both keep working. A new build that gets no answer from the server within two minutes
   puts the previous binary back and starts it. A build that failed is reported to the
   server and not tried again until the server offers another one.
+- The Outpost applies a Config Dir its server sends, one per Harness under
+  `~/.customcode/<harness>`: it writes the carried files, removes the files of a skill
+  that is no longer carried, and writes the content hash last, so an interrupted apply
+  is done again. It never overwrites or deletes a Machine-local path (a login, sessions,
+  a database, Codex's built-in skills) and deletes only files an earlier apply wrote,
+  which it lists in `.customcode-manifest.json` for `outpost uninstall`. A tar holding a
+  link or a path outside the Config Dir is refused. An apply is tried three times; a
+  failure is reported for that Harness alone and the other Harnesses still apply.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

@@ -14,6 +14,7 @@ import (
 	"github.com/sspross/customcode-go/internal/harnessprobe"
 	"github.com/sspross/customcode-go/internal/osupdates"
 	"github.com/sspross/customcode-go/internal/outpost"
+	"github.com/sspross/customcode-go/internal/outpostconfig"
 	"github.com/sspross/customcode-go/internal/outpostdrop"
 	"github.com/sspross/customcode-go/internal/outpostpty"
 	"github.com/sspross/customcode-go/internal/repostatus"
@@ -59,7 +60,9 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	}
 	hostname, _ := os.Hostname()
 	terminals := outpostpty.New(outpostpty.Options{HomeDirectory: homeDirectory, Logger: logger})
+	configDirs := outpostconfig.New(outpostconfig.Options{HomeDirectory: homeDirectory, Logger: logger})
 	client, err := outpost.New(config, outpost.Options{
+		Config:       configDirs.States,
 		Hostname:     hostname,
 		BinarySHA256: runningBinarySHA256(logger),
 		Terminals:    terminals.Terminals,
@@ -71,8 +74,9 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	terminals.Register(client)
 	registerUpgrades(client, logger)
 	outpostdrop.New(outpostdrop.Options{HomeDirectory: homeDirectory, Logger: logger}).Register(client)
-	tools := harnessprobe.NewReporter(harnessprobe.ReporterOptions{Logger: logger})
+	tools := harnessprobe.NewReporter(harnessprobe.ReporterOptions{Config: configDirs.States, Logger: logger})
 	tools.Register(client)
+	configDirs.Register(client, tools.Report)
 	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	osupdates.NewReporter(osupdates.ReporterOptions{Machine: osupdates.ThisMachine(), Logger: logger}).Register(client)
 	return client, terminals, nil
