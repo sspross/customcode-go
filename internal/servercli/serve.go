@@ -85,6 +85,9 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return serveFailed(stderr, err, failureExitCode)
 	}
 	_, _ = fmt.Fprintf(stdout, "listening on %s, URL %s\n", boundAddress, url)
+	if err := printSetupLinkWhileNoAccountExists(startContext, opened, url, stdout); err != nil {
+		return serveFailed(stderr, err, failureExitCode)
+	}
 	if err := serveUntilDone(ctx, listener, handler); err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}
