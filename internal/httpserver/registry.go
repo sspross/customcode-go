@@ -22,6 +22,9 @@ type Dependencies struct {
 	Outbound *http.Client
 
 	Terminals *terminal.Registry
+
+	DataDirectory string
+	DropDirectory string
 }
 
 func NewOutboundClient() (*http.Client, error) {

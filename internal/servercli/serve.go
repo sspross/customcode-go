@@ -47,6 +47,7 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	dataDir := addDataDirFlag(flags)
 	network := addNetworkFlags(flags)
 	certificateFiles := addTLSFlags(flags)
+	dropDirectory := addDropDirFlag(flags)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}
@@ -93,7 +94,9 @@ func Serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return serveFailed(stderr, err, usageExitCode)
 	}
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url, Config: config})
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{
+		Store: opened, URL: url, Config: config, DataDirectory: *dataDir, DropDirectory: *dropDirectory,
+	})
 	if err != nil {
 		return serveFailed(stderr, err, failureExitCode)
 	}

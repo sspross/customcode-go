@@ -965,25 +965,12 @@ export interface components {
         };
         /** OsUpdatesOut */
         OsUpdatesOut: {
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "ok" | "warning" | "unknown";
-            /** Reasons */
-            reasons: ("reboot_required" | "auto_updates_off" | "auto_updates_stale")[];
-            report: components["schemas"]["OsUpdatesReportOut"] | null;
-        };
-        /** OsUpdatesReportOut */
-        OsUpdatesReportOut: {
+            /** Pending Count */
+            pending_count: number;
             /** Reboot Required */
             reboot_required: boolean;
             /** Reboot Required Packages */
             reboot_required_packages: string[];
-            /** Auto Updates Enabled */
-            auto_updates_enabled: boolean | null;
-            /** Last Auto Update At */
-            last_auto_update_at: number | null;
         };
         /** ParcelStatusOut */
         ParcelStatusOut: {

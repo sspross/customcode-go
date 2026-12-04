@@ -2616,48 +2616,10 @@
       },
       "OsUpdatesOut": {
         "properties": {
-          "verdict": {
-            "enum": [
-              "ok",
-              "warning",
-              "unknown"
-            ],
-            "title": "Verdict",
-            "type": "string"
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
           },
-          "reasons": {
-            "items": {
-              "enum": [
-                "reboot_required",
-                "auto_updates_off",
-                "auto_updates_stale"
-              ],
-              "type": "string"
-            },
-            "title": "Reasons",
-            "type": "array"
-          },
-          "report": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OsUpdatesReportOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "verdict",
-          "reasons",
-          "report"
-        ],
-        "title": "OsUpdatesOut",
-        "type": "object"
-      },
-      "OsUpdatesReportOut": {
-        "properties": {
           "reboot_required": {
             "title": "Reboot Required",
             "type": "boolean"
@@ -2668,37 +2630,14 @@
             },
             "title": "Reboot Required Packages",
             "type": "array"
-          },
-          "auto_updates_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Auto Updates Enabled"
-          },
-          "last_auto_update_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Auto Update At"
           }
         },
         "required": [
+          "pending_count",
           "reboot_required",
-          "reboot_required_packages",
-          "auto_updates_enabled",
-          "last_auto_update_at"
+          "reboot_required_packages"
         ],
-        "title": "OsUpdatesReportOut",
+        "title": "OsUpdatesOut",
         "type": "object"
       },
       "ParcelStatusOut": {
