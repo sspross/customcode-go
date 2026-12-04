@@ -3,6 +3,9 @@ package repocheck_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,5 +94,127 @@ func TestTheSeededStatusLineCommandsPrintOneLineOnAMachine(t *testing.T) {
 			t.Errorf("%s, stdin %q: exit code %d, stdout %q, stderr %q; want 0, %q and no stderr",
 				testCase.harnessKey, testCase.stdin, result.exitCode, result.stdout, result.stderr, testCase.want)
 		}
+	}
+}
+
+const (
+	statuslineReportDeadlineSeconds = 10
+	statuslineLineDeadlineSeconds   = 2
+	markedLine                      = "\x1b[38;5;40m◧\x1b[0m · claude-opus-4-7 · 42% · app\n"
+	reportingPayload                = `{"model": {"id": "claude-opus-4-7"}, "cwd": "/srv/app", "effort": {"level": "high"}, "context_window": {"used_percentage": 42.9, "total_input_tokens": 85800}}`
+	reportOfThePayload              = `{"agent":"claude","model":"claude-opus-4-7","effort":"high","context":{"used_percentage":42.9,"total_input_tokens":85800},"config_hash":"abc1234"}`
+)
+
+type telemetryRequest struct {
+	method string
+	path   string
+	header http.Header
+	body   string
+}
+
+func runInTerminal(t *testing.T, home, commandLine, stdin string, variables ...string) (invocation, time.Duration) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	command := exec.Command("sh", "-c", commandLine)
+	command.Dir = home
+	command.Env = append([]string{"HOME=" + home, "PATH=" + os.Getenv("PATH")}, variables...)
+	command.Stdin = strings.NewReader(stdin)
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	started := time.Now()
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.AfterFunc(seededStatuslineDeadlineSeconds*time.Second, func() { _ = command.Process.Kill() })
+	defer deadline.Stop()
+	_ = command.Wait()
+	return invocation{stdout: stdout.String(), stderr: stderr.String(), exitCode: command.ProcessState.ExitCode()}, time.Since(started)
+}
+
+func TestTheSeededClaudeStatusLineReportsToTheServerOfItsTerminal(t *testing.T) {
+	home := homeWithInstalledOutpost(t)
+	configDir := filepath.Join(home, ".customcode", "claude")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir, "hash"), []byte("abc1234\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requests := make(chan telemetryRequest, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		body, _ := io.ReadAll(request.Body)
+		requests <- telemetryRequest{method: request.Method, path: request.URL.Path, header: request.Header.Clone(), body: string(body)}
+		writer.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(server.Close)
+
+	result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
+		"CUSTOMCODE_URL="+server.URL, "CUSTOMCODE_TERMINAL_ID=deadbeef", "CLAUDE_CONFIG_DIR="+configDir)
+
+	if result.exitCode != 0 || result.stdout != markedLine || result.stderr != "" {
+		t.Errorf("exit code %d, stdout %q, stderr %q; want 0, %q and no stderr", result.exitCode, result.stdout, result.stderr, markedLine)
+	}
+	select {
+	case request := <-requests:
+		if request.method != http.MethodPost || request.path != "/api/telemetry" || request.body != reportOfThePayload {
+			t.Errorf("request %s %s with body %s; want POST /api/telemetry with %s", request.method, request.path, request.body, reportOfThePayload)
+		}
+		if request.header.Get("X-Customcode-Terminal") != "deadbeef" || request.header.Get("Content-Type") != "application/json" {
+			t.Errorf("headers %v", request.header)
+		}
+		if request.header.Get("Origin") != "" || request.header.Get("Cookie") != "" {
+			t.Errorf("the report carries an Origin or a Cookie: %v", request.header)
+		}
+	case <-time.After(statuslineReportDeadlineSeconds * time.Second):
+		t.Fatal("the server received no report")
+	}
+}
+
+func TestTheSeededClaudeStatusLinePrintsAtOnceWhileTheServerDoesNotAnswer(t *testing.T) {
+	home := homeWithInstalledOutpost(t)
+	release := make(chan struct{})
+	reached := make(chan struct{}, 4)
+	hanging := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		reached <- struct{}{}
+		<-release
+	}))
+	t.Cleanup(hanging.Close)
+	t.Cleanup(func() { close(release) })
+	nothingListens := httptest.NewServer(http.NotFoundHandler())
+	nothingListens.Close()
+
+	for name, serverURL := range map[string]string{"a server that never answers": hanging.URL, "a closed port": nothingListens.URL, "no URL at all": "__ACTIVE_ENDPOINT__"} {
+		result, took := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
+			"CUSTOMCODE_URL="+serverURL, "CUSTOMCODE_TERMINAL_ID=deadbeef")
+		if result.exitCode != 0 || result.stdout != markedLine || result.stderr != "" {
+			t.Errorf("%s: exit code %d, stdout %q, stderr %q; want 0, %q and no stderr", name, result.exitCode, result.stdout, result.stderr, markedLine)
+		}
+		if took > statuslineLineDeadlineSeconds*time.Second {
+			t.Errorf("%s: the line took %s", name, took)
+		}
+	}
+	select {
+	case <-reached:
+	case <-time.After(statuslineReportDeadlineSeconds * time.Second):
+		t.Fatal("the report never reached the server that does not answer")
+	}
+}
+
+func TestTheSeededClaudeStatusLineSendsNothingOutsideATerminal(t *testing.T) {
+	home := homeWithInstalledOutpost(t)
+	requests := make(chan struct{}, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests <- struct{}{} }))
+	t.Cleanup(server.Close)
+
+	for _, variables := range [][]string{{"CUSTOMCODE_URL=" + server.URL}, {"CUSTOMCODE_URL=" + server.URL, "CUSTOMCODE_TERMINAL_ID="}} {
+		result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload, variables...)
+		if want := "claude-opus-4-7 · 42% · app\n"; result.exitCode != 0 || result.stdout != want || result.stderr != "" {
+			t.Errorf("variables %v: exit code %d, stdout %q, stderr %q; want 0, %q and no stderr", variables, result.exitCode, result.stdout, result.stderr, want)
+		}
+	}
+	select {
+	case <-requests:
+		t.Error("a status line outside a Terminal reached the server")
+	case <-time.After(time.Second):
 	}
 }

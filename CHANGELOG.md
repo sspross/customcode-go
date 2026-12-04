@@ -164,6 +164,11 @@ the latest release is supported.
   downloads it once from `update.code.visualstudio.com`, which redirects to
   `vscode.download.prss.microsoft.com`. The CLI's own connections to GitHub and to
   Microsoft's tunnel relay are listed in `docs/what-leaves-your-machines.md`.
+- The status line of Claude Code reports Telemetry: inside a Terminal,
+  `outpost statusline --harness claude` posts model, effort, context use, both rate
+  limit windows and the applied Config Dir hash to your own server and marks the line
+  with `◧`. The post runs in a detached process with a 3 second limit, so the line
+  prints at once when the server does not answer. Outside a Terminal nothing is sent.
 
 ## [0.1.0-rc.1] - 2026-12-04
 
