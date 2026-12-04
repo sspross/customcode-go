@@ -4,12 +4,6 @@ GET /api/parcels/{parcel_id}/download
 GET /api/parcels/{parcel_id}/pdf
 DELETE /api/parcels/{parcel_id}
 POST /api/telemetry
-GET /api/notebook
-POST /api/notebook
-POST /api/notebook/reorder
-PUT /api/notebook/{item_id}
-DELETE /api/notebook/{item_id}
-POST /api/notebook/{item_id}/toggle-done
 POST /api/rucksack/env
 PUT /api/env/{env_id}
 DELETE /api/env/{env_id}
