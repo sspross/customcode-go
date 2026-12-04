@@ -1,7 +1,9 @@
 package apitest
 
 import (
+	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -70,17 +72,30 @@ func clientReachingNoHost(t *testing.T) *http.Client {
 	return outboundtest.Client(gate, nil)
 }
 
+func NewServerWith(t *testing.T, adjust func(dependencies *httpserver.Dependencies)) Server {
+	t.Helper()
+	return newAdjustedServer(t, ServerURL, nil, clientReachingNoHost(t), adjust)
+}
+
 func newServer(t *testing.T, url string, hub *outposthub.Hub, client *http.Client) Server {
 	t.Helper()
-	opened, err := store.Open(context.Background(), filepath.Join(t.TempDir(), dataDirectory))
+	return newAdjustedServer(t, url, hub, client, func(*httpserver.Dependencies) {})
+}
+
+func newAdjustedServer(t *testing.T, url string, hub *outposthub.Hub, client *http.Client, adjust func(dependencies *httpserver.Dependencies)) Server {
+	t.Helper()
+	dataDirectoryPath := filepath.Join(t.TempDir(), dataDirectory)
+	opened, err := store.Open(context.Background(), dataDirectoryPath)
 	if err != nil {
 		t.Fatalf("open the store: %v", err)
 	}
 	t.Cleanup(func() { _ = opened.Close() })
 	config := httpserver.NewConfigStore(opened)
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{
-		Store: opened, URL: url, Hub: hub, Config: config, Outbound: client,
-	})
+	dependencies := httpserver.Dependencies{
+		Store: opened, URL: url, Hub: hub, Config: config, Outbound: client, DataDirectory: dataDirectoryPath,
+	}
+	adjust(&dependencies)
+	handler, err := httpserver.NewHandler(dependencies)
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
 	}
@@ -117,6 +132,32 @@ func (s Server) Send(method, target, body string, cookies ...*http.Cookie) Answe
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
 	}
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+		if cookie.Name == account.CSRFCookieName {
+			request.Header.Set(account.CSRFHeaderName, cookie.Value)
+		}
+	}
+	recorder := httptest.NewRecorder()
+	s.Handler.ServeHTTP(recorder, request)
+	return Answer{Status: recorder.Code, Header: recorder.Header(), Body: recorder.Body.String()}
+}
+
+func (s Server) SendFile(target, fieldName, fileName string, content []byte, cookies ...*http.Cookie) Answer {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile(fieldName, fileName)
+	if err == nil {
+		_, err = part.Write(content)
+	}
+	if err == nil {
+		err = form.Close()
+	}
+	if err != nil {
+		return Answer{Status: http.StatusInternalServerError, Body: err.Error()}
+	}
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodPost, target, &body)
+	request.Header.Set("Content-Type", form.FormDataContentType())
 	for _, cookie := range cookies {
 		request.AddCookie(cookie)
 		if cookie.Name == account.CSRFCookieName {
