@@ -15,6 +15,8 @@ import (
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/outpostcli"
 	"github.com/sspross/customcode-go/internal/outpostservice"
+	"github.com/sspross/customcode-go/internal/outposttunnel"
+	"github.com/sspross/customcode-go/internal/outposttunnel/codestub"
 )
 
 const (
@@ -556,4 +558,84 @@ func TestUninstallThatCannotRemoveAFileSaysSoExitsOneAndStillStopsTheService(t *
 	if len(fixture.calls) == 0 || fixture.calls[len(fixture.calls)-1] != stopSystemdUnit {
 		t.Errorf("calls %v", fixture.calls)
 	}
+}
+
+const tunnelTornDownLine = "Tore down the Editor Tunnel: its service, its registration and its GitHub login, and the VS Code CLI if customcode downloaded it."
+
+var tunnelCleanupInvocations = []string{"tunnel service uninstall", "tunnel unregister", "tunnel user logout"}
+
+func (fixture *uninstallFixture) withTunnel(t *testing.T, stub codestub.Stub) (logPath string) {
+	t.Helper()
+	t.Setenv("PATH", t.TempDir())
+	stub.LogPath = filepath.Join(t.TempDir(), "code-stub-argv.log")
+	stub.Plant(t, outposttunnel.CLIDirectory(fixture.home))
+	codestub.MarkRunning(t, outposttunnel.DataDirectory(fixture.home), "cc-laptop")
+	return stub.LogPath
+}
+
+func TestUninstallTearsTheEditorTunnelDownBeforeItRemovesTheFilesTheTeardownNeeds(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	logPath := fixture.withTunnel(t, codestub.Stub{})
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+	if got := codestub.Invocations(t, logPath, outposttunnel.DataDirectory(fixture.home)); !reflect.DeepEqual(got, tunnelCleanupInvocations) {
+		t.Errorf("code was called with %v, want %v", got, tunnelCleanupInvocations)
+	}
+	fixture.assertGone(t, ".customcode/outpost")
+	fixture.assertOutputHas(t, tunnelTornDownLine)
+	if got := fixture.remainingFiles(t); !reflect.DeepEqual(got, filesLeftAfterUninstall) {
+		t.Errorf("files left:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(filesLeftAfterUninstall, "\n  "))
+	}
+}
+
+func TestUninstallNeverRunsCodeOnAMachineWhereCustomcodeHoldsNoTunnelState(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	binDirectory := t.TempDir()
+	t.Setenv("PATH", binDirectory)
+	stub := codestub.Stub{LogPath: filepath.Join(t.TempDir(), "code-stub-argv.log")}
+	stub.Plant(t, binDirectory)
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+	if got := codestub.Invocations(t, stub.LogPath, outposttunnel.DataDirectory(fixture.home)); len(got) != 0 {
+		t.Errorf("code was called with %v on a Machine without a customcode tunnel", got)
+	}
+	if strings.Contains(fixture.stdout.String(), "Editor Tunnel") {
+		t.Errorf("stdout names the Editor Tunnel:\n%s", fixture.stdout.String())
+	}
+}
+
+func TestUninstallSaysWhenTheTunnelServiceMayHaveStayedAndStillRemovesAndStops(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.withTunnel(t, codestub.Stub{Uninstall: codestub.Fails})
+
+	if exitCode := fixture.uninstall(); exitCode != 1 {
+		t.Fatalf("exit code %d, want 1", exitCode)
+	}
+	for _, wanted := range []string{"the Editor Tunnel's service may still be installed", codestub.UninstallError} {
+		if !strings.Contains(fixture.stderr.String(), wanted) {
+			t.Errorf("stderr lacks %q:\n%s", wanted, fixture.stderr.String())
+		}
+	}
+	fixture.assertGone(t, ".customcode/outpost", unitInHome)
+	if len(fixture.calls) == 0 || fixture.calls[len(fixture.calls)-1] != stopSystemdUnit {
+		t.Errorf("service calls %v, want the stop last", fixture.calls)
+	}
+}
+
+func TestUninstallSaysWhenTunnelStateIsLeftButNoCodeCLICanRemoveItsService(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	t.Setenv("PATH", t.TempDir())
+	codestub.MarkRunning(t, outposttunnel.DataDirectory(fixture.home), "cc-laptop")
+
+	if exitCode := fixture.uninstall(); exitCode != 1 {
+		t.Fatalf("exit code %d, want 1", exitCode)
+	}
+	if !strings.Contains(fixture.stderr.String(), "no VS Code CLI was found") {
+		t.Errorf("stderr:\n%s", fixture.stderr.String())
+	}
+	fixture.assertGone(t, ".customcode/outpost")
 }

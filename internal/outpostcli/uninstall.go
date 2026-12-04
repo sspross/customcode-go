@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/outpostpath"
 	"github.com/sspross/customcode-go/internal/outpostservice"
+	"github.com/sspross/customcode-go/internal/outposttunnel"
 	"github.com/sspross/customcode-go/internal/outpostuninstall"
 )
 
@@ -40,6 +42,11 @@ func uninstall(thisMachine func() (outpostservice.Host, error), args []string, s
 	ctx := context.Background()
 	exitCode := 0
 
+	tunnel := outposttunnel.Uninstall(ctx, host.HomeDirectory, os.Environ())
+	if tunnel.Failure != nil {
+		_, _ = fmt.Fprintf(stderr, "outpost: the Editor Tunnel's service may still be installed; remove it with `code tunnel service uninstall`:\n%v\n", tunnel.Failure)
+		exitCode = failureExitCode
+	}
 	removal, err := outpostservice.Remove(ctx, host)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: the service file could not be removed: %v\n", err)
@@ -49,6 +56,9 @@ func uninstall(thisMachine func() (outpostservice.Host, error), args []string, s
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: not everything could be removed; run the command again after fixing the cause:\n%v\n", err)
 		exitCode = failureExitCode
+	}
+	if tunnel.HadState {
+		_, _ = fmt.Fprintln(stdout, "Tore down the Editor Tunnel: its service, its registration and its GitHub login, and the VS Code CLI if customcode downloaded it.")
 	}
 	reportRemoval(removal, report, stdout)
 	outpostservice.Stop(ctx, host, removal.Supervisor)
