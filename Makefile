@@ -1,6 +1,7 @@
 .PHONY: build test docs
 .PHONY: licenses notices
 .PHONY: test.race lint lint.golangci lint.comments lint.tidy lint.vulnerabilities format
+.PHONY: test.go test.web lint.go lint.web web.install web.build web.dev
 
 MODULE := github.com/sspross/customcode-go
 BIN_DIR ?= bin
@@ -9,6 +10,7 @@ NOTICES_FILE ?= THIRD_PARTY_NOTICES
 LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION)
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(shell cat .golangci-lint-version)
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
+AST_GREP ?= web/node_modules/.bin/ast-grep
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
@@ -34,13 +36,28 @@ dist:
 verify-reproducible:
 	VERSION=$(VERSION) sh scripts/verify-reproducible.sh
 
-test:
+test: test.go test.web
+
+test.go:
 	go test ./...
+
+test.web: | web/node_modules
+	cd web && npm run test
 
 test.race:
 	go test -race ./...
 
-lint: lint.golangci lint.comments lint.tidy lint.vulnerabilities
+lint: lint.go lint.web
+
+lint.go: lint.golangci lint.comments lint.tidy lint.vulnerabilities
+
+lint.web: | web/node_modules
+	$(AST_GREP) test --skip-snapshot-tests
+	$(AST_GREP) scan
+	bash scripts/check_no_ast_grep_ignore.sh
+	cd web && npm run lint
+	cd web && npm run lint:canaries
+	cd web && npm run typecheck
 
 lint.golangci:
 	$(GOLANGCI_LINT) run
@@ -54,13 +71,26 @@ lint.tidy:
 lint.vulnerabilities:
 	$(GOVULNCHECK) ./...
 
-format:
+format: | web/node_modules
 	$(GOLANGCI_LINT) fmt
+	cd web && npm run lint:fix
+
+web/node_modules:
+	cd web && npm ci
+
+web.install:
+	cd web && npm ci
+
+web.build: | web/node_modules
+	cd web && npm run build
+
+web.dev: | web/node_modules
+	cd web && npm run dev
 
 docs:
 	go run ./internal/docgen
 
-licenses:
+licenses: | web/node_modules
 	sh scripts/licenses.sh check
 
 notices:
