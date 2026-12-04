@@ -42,6 +42,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/osupdatewarning",
 	modulePath + "/internal/editortunnel",
 	modulePath + "/internal/filedrop",
+	modulePath + "/internal/parcel",
 	modulePath + "/internal/rucksack",
 	modulePath + "/internal/configsync",
 	modulePath + "/internal/skillimport",

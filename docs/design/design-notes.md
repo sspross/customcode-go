@@ -123,11 +123,9 @@ persisted per section.
 - **parcels**: Project-scoped (a Parcel outlives the Terminal that sent it and its
   Machine going dark), one row per waiting Parcel, newest first, `filename · size ·
   age`, count on the header. Each row is a plain anchor at the session-authenticated
-  attachment endpoint (nothing downloads on its own); the ✕ beside it, and for a
-  Markdown Parcel the PDF render button before it, are siblings, never nested, so a
-  dismiss can't also collect. The PDF render does not navigate: it fetches and saves
-  from a blob, because a render can fail and a navigation to a failing endpoint
-  would paint a raw error page over the workspace.
+  attachment endpoint (nothing downloads on its own); the ✕ beside it is a sibling,
+  never nested, so a dismiss can't also collect. A Markdown Parcel is a row like any
+  other and downloads as its `.md` source: the server renders no PDF.
 
 A section **accent** (a 10% background wash plus a 2px inset left spine) is one
 affordance every section could wear, but what earns it is each section's own business:

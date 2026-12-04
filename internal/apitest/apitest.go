@@ -156,7 +156,16 @@ func (s Server) Send(method, target, body string, cookies ...*http.Cookie) Answe
 	return Answer{Status: recorder.Code, Header: recorder.Header(), Body: recorder.Body.String()}
 }
 
+type Header struct {
+	Name  string
+	Value string
+}
+
 func (s Server) SendFile(target, fieldName, fileName string, content []byte, cookies ...*http.Cookie) Answer {
+	return s.SendFileWithHeaders(target, fieldName, fileName, content, nil, cookies...)
+}
+
+func (s Server) SendFileWithHeaders(target, fieldName, fileName string, content []byte, headers []Header, cookies ...*http.Cookie) Answer {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	part, err := form.CreateFormFile(fieldName, fileName)
@@ -171,6 +180,9 @@ func (s Server) SendFile(target, fieldName, fileName string, content []byte, coo
 	}
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodPost, target, &body)
 	request.Header.Set("Content-Type", form.FormDataContentType())
+	for _, header := range headers {
+		request.Header.Set(header.Name, header.Value)
+	}
 	for _, cookie := range cookies {
 		request.AddCookie(cookie)
 		if cookie.Name == account.CSRFCookieName {

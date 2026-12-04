@@ -1,4 +1,0 @@
-POST /api/parcels
-GET /api/parcels/{parcel_id}/download
-GET /api/parcels/{parcel_id}/pdf
-DELETE /api/parcels/{parcel_id}
