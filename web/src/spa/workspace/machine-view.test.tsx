@@ -9,7 +9,7 @@ import type {
   MachineStatus,
   OsUpdates,
 } from "@/api/types";
-import { NETWORK_DOCS_URL } from "@/lib/docs";
+import { HARNESSES_DOCS_URL, NETWORK_DOCS_URL } from "@/lib/docs";
 import { tunnelReport } from "@/workspace/editor-tunnel-fixture";
 import { MachineView } from "@/workspace/machine-view";
 
@@ -207,6 +207,47 @@ describe("the enroll checklist's editor tunnel step", () => {
     expect(view.getByTestId("enroll-connected")).toBeTruthy();
     expect(view.getAllByTestId(/^machine-tool-config-dir-/).length).toBeGreaterThan(0);
     expect(view.getByTestId("machine-tunnel").textContent).toContain("off");
+  });
+});
+
+describe("the Machine dashboard's Harness rows", () => {
+  function setTools(agents: Record<string, string | null>) {
+    setStatus(true);
+    if (!statusData) return;
+    statusData.machines[String(MACHINE_ID)].tools = { agents, gh: null, config: {} };
+  }
+
+  it("says no Harness found and links to the per-Harness table when every CLI is absent", () => {
+    machines = [machineRow()];
+    setTools({ claude: null, pi: null, opencode: null, codex: null, agy: null });
+
+    const view = renderView();
+
+    const note = view.getByTestId("machine-no-harness");
+    expect(note.textContent).toContain("no Harness found");
+    const link = note.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(HARNESSES_DOCS_URL);
+    expect(link?.getAttribute("target")).toBe("_blank");
+  });
+
+  it("shows the version of a found CLI and no note", () => {
+    machines = [machineRow()];
+    setTools({ claude: "2.1.300", pi: null, opencode: null, codex: null, agy: null });
+
+    const view = renderView();
+
+    expect(view.getByTestId("machine-tool-claude").textContent).toBe("2.1.300");
+    expect(view.getByTestId("machine-tool-pi").textContent).toBe("not installed");
+    expect(view.queryByTestId("machine-no-harness")).toBeNull();
+  });
+
+  it("shows no note while the Outpost has reported nothing", () => {
+    machines = [machineRow()];
+    setStatus(true);
+
+    const view = renderView();
+
+    expect(view.queryByTestId("machine-no-harness")).toBeNull();
   });
 });
 

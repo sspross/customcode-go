@@ -77,6 +77,16 @@ the latest release is supported.
   shell printed meanwhile (the newest 1,000,000 bytes). A shell that ended or failed
   to start can be started again from the pane; deleting a Terminal or its Project
   ends its shell.
+- The Rucksack's Config Dir in the browser: list, read, create, edit, delete and
+  override the files carried onto every Machine, per Harness section. A row the server
+  ships or a skill imported from a repository is read-only and says why.
+- Skill import in the Rucksack: name a public GitHub repository as `owner/repo` and an
+  optional ref, pick from the skills it publishes, and they land read-only in the
+  shared section. Update mirrors the tracked ref (added, changed and deleted files, and
+  a skill upstream no longer publishes is dropped); removing the source removes its
+  skills. An import or update that would collide with files already stored is refused
+  whole. New outbound connection of the server: one request to `codeload.github.com`
+  per browse, import or update, at most 64 MiB, and only when you ask for it.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

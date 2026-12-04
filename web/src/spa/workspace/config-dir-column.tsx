@@ -32,7 +32,7 @@ const IMPORTED_TITLE =
   "Imported from a GitHub repository: it belongs to its source and is mirrored from upstream.";
 
 const DEPLOY_OWNED_TITLE =
-  "customcode's own: it ships with the server and every deploy rewrites it.";
+  "customcode's own: it ships with the server and is rewritten when the server starts.";
 
 const OVERRIDE_TITLE = `This Harness receives this file instead of the ${SECTION_LABEL[SHARED_SECTION]} one of the same path. Every other Harness still receives the ${SECTION_LABEL[SHARED_SECTION]} one.`;
 

@@ -10,8 +10,11 @@ import (
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/account"
+	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/openapi"
+	"github.com/sspross/customcode-go/internal/outbound"
+	"github.com/sspross/customcode-go/internal/outbound/outboundtest"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 )
@@ -28,6 +31,7 @@ const (
 
 type Server struct {
 	Store   *store.Store
+	Config  *configstore.Store
 	Handler http.Handler
 }
 
@@ -49,16 +53,38 @@ func NewServerAt(t *testing.T, url string) Server {
 
 func NewServerWithHub(t *testing.T, url string, hub *outposthub.Hub) Server {
 	t.Helper()
+	return newServer(t, url, hub, clientReachingNoHost(t))
+}
+
+func NewServerWithOutbound(t *testing.T, client *http.Client) Server {
+	t.Helper()
+	return newServer(t, ServerURL, nil, client)
+}
+
+func clientReachingNoHost(t *testing.T) *http.Client {
+	t.Helper()
+	gate, err := outbound.NewGate(outbound.Server)
+	if err != nil {
+		t.Fatalf("build the outbound gate: %v", err)
+	}
+	return outboundtest.Client(gate, nil)
+}
+
+func newServer(t *testing.T, url string, hub *outposthub.Hub, client *http.Client) Server {
+	t.Helper()
 	opened, err := store.Open(context.Background(), filepath.Join(t.TempDir(), dataDirectory))
 	if err != nil {
 		t.Fatalf("open the store: %v", err)
 	}
 	t.Cleanup(func() { _ = opened.Close() })
-	handler, err := httpserver.NewHandler(httpserver.Dependencies{Store: opened, URL: url, Hub: hub})
+	config := httpserver.NewConfigStore(opened)
+	handler, err := httpserver.NewHandler(httpserver.Dependencies{
+		Store: opened, URL: url, Hub: hub, Config: config, Outbound: client,
+	})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
 	}
-	return Server{Store: opened, Handler: handler}
+	return Server{Store: opened, Config: config, Handler: handler}
 }
 
 func (s Server) LogIn(t *testing.T) []*http.Cookie {

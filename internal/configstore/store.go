@@ -55,6 +55,14 @@ func (s *Store) storeChanged(ctx context.Context) {
 }
 
 func (s *Store) write(ctx context.Context, change func(tx *sql.Tx) error) error {
+	if err := s.transact(ctx, change); err != nil {
+		return err
+	}
+	s.storeChanged(ctx)
+	return nil
+}
+
+func (s *Store) transact(ctx context.Context, change func(tx *sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin config store write: %w", err)
@@ -66,7 +74,6 @@ func (s *Store) write(ctx context.Context, change func(tx *sql.Tx) error) error 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit config store write: %w", err)
 	}
-	s.storeChanged(ctx)
 	return nil
 }
 
