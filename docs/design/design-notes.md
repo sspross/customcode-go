@@ -348,6 +348,17 @@ sanitized lowercase basename), so screenshot names come out prompt-safe.
 - **Reconnecting**: transient pane overlay after a network blip; auto-resync.
 - **No Projects yet**: "Add a Project" call-to-action, button only; "Enroll a
   Machine" instead while there is no Machine.
+- **Plain http**: on a page the browser does not treat as a secure context (plain
+  http on anything but localhost) a one-line amber strip sits above the whole shell:
+  "Copy is unavailable: this page is served over plain http, and browsers allow
+  clipboard access only over https or on localhost." It has the unreachable banner's
+  colours, because both say "this works less well right now", and it carries no close
+  button and no remembered dismissal: the cause lasts as long as the URL does, and a
+  copy that silently does nothing is the worse surprise. The test is the browser's
+  own `isSecureContext`, so the strip and the clipboard can never disagree; no server
+  field feeds it. It sits in the layout flow, never over content, so it costs one
+  line of height (more when it wraps on a phone) and hides nothing. The text names
+  the protocol and the browser rule, never a network product.
 
 ## Mobile
 
