@@ -62,6 +62,9 @@ func (h handlers) listMachines(writer http.ResponseWriter, request *http.Request
 		httpserver.WriteInternalError(writer, request, err)
 		return
 	}
+	for index := range machines {
+		h.overlayLiveState(&machines[index])
+	}
 	httpserver.WriteJSON(writer, http.StatusOK, machines)
 }
 
@@ -143,6 +146,7 @@ func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request)
 		writeFailure(writer, request, err)
 		return
 	}
+	h.overlayLiveState(&machine)
 	httpserver.WriteJSON(writer, http.StatusOK, machine)
 }
 
