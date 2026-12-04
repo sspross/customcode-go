@@ -103,6 +103,13 @@ the latest release is supported.
   skills. An import or update that would collide with files already stored is refused
   whole. New outbound connection of the server: one request to `codeload.github.com`
   per browse, import or update, at most 64 MiB, and only when you ask for it.
+- Repo status in the Inspector: branch, uncommitted changes and the distance to the
+  default branch of a Project's directory, read by the Outpost with `git` every 10
+  seconds while the Project is on screen, plus the pull request of the branch and the
+  open pull request and issue counts through `gh` every 60 seconds. A refresh button
+  asks for both at once. Without `gh` on the Machine the github section shows one
+  hint linking cli.github.com; nothing else warns about `gh`. On a Machine whose
+  outdated Outpost does not answer, the section reads "upgrade the Outpost".
 
 ## [0.1.0-rc.1] - 2026-12-04
 
