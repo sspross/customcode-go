@@ -11,28 +11,38 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION)
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(shell cat .golangci-lint-version)
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
 AST_GREP ?= web/node_modules/.bin/ast-grep
+SPA_TAG := spa
 
-build:
-	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
+build: web.build outpost.builds
+	go build -tags $(SERVER_TAGS) -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/customcode ./cmd/customcode
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/outpost ./cmd/outpost
 
-.PHONY: dist verify-reproducible
+.PHONY: dist verify-reproducible outpost.builds
 
 DIST_DIR ?= dist
 DIST_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 DIST_NAMES := $(addprefix outpost-,$(DIST_TARGETS)) $(addprefix customcode-,$(DIST_TARGETS))
 OUTPOST_BUILDS_DIR := internal/outpostdist/builds
-OUTPOST_BUILDS_TAG := embedoutposts
+OUTPOSTS_TAG := outposts
+SERVER_TAGS := $(SPA_TAG),$(OUTPOSTS_TAG)
 DIST_LDFLAGS := -s -w -buildid= $(LDFLAGS)
+RELEASE_BUILD = CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
+	go build -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)"
 SHA256SUM ?= $(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo shasum -a 256)
 
-dist:
-	mkdir -p $(DIST_DIR) $(OUTPOST_BUILDS_DIR)
-	set -e; for name in $(DIST_NAMES); do \
-		command=$${name%%-*}; target=$${name#*-}; \
-		CGO_ENABLED=0 GOOS=$${target%-*} GOARCH=$${target#*-} GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
-			go build -trimpath -buildvcs=false -tags $(OUTPOST_BUILDS_TAG) -ldflags "$(DIST_LDFLAGS)" -o $(DIST_DIR)/$$name ./cmd/$$command; \
-		if [ $$command = outpost ]; then cp $(DIST_DIR)/$$name $(OUTPOST_BUILDS_DIR)/$$name; fi; \
+outpost.builds:
+	mkdir -p $(OUTPOST_BUILDS_DIR)
+	set -e; for target in $(DIST_TARGETS); do \
+		GOOS=$${target%-*} GOARCH=$${target#*-} $(RELEASE_BUILD) -o $(OUTPOST_BUILDS_DIR)/outpost-$$target ./cmd/outpost; \
+	done
+
+dist: web.build outpost.builds
+	mkdir -p $(DIST_DIR)
+	set -e; for target in $(DIST_TARGETS); do \
+		cp $(OUTPOST_BUILDS_DIR)/outpost-$$target $(DIST_DIR)/outpost-$$target; \
+	done
+	set -e; for target in $(DIST_TARGETS); do \
+		GOOS=$${target%-*} GOARCH=$${target#*-} $(RELEASE_BUILD) -tags $(SERVER_TAGS) -o $(DIST_DIR)/customcode-$$target ./cmd/customcode; \
 	done
 	cd $(DIST_DIR) && $(SHA256SUM) $(DIST_NAMES) > SHA256SUMS
 

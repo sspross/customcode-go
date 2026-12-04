@@ -4,8 +4,8 @@
 #
 #   docker build --file Dockerfile --build-arg VERSION=<version> dist
 #
-# `make dist` is where every build input is produced. When the server binary embeds the
-# SPA, the Node build belongs to that recipe, not to a stage in this file.
+# `make dist` is where every build input is produced: it builds the SPA and embeds it in
+# the server binary, so the image carries the web interface with no stage in this file.
 
 FROM scratch AS empty
 

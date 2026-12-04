@@ -1,4 +1,4 @@
-//go:build embedoutposts
+//go:build outposts
 
 package outpostdist
 

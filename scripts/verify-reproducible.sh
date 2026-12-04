@@ -15,8 +15,8 @@ build_copy() {
 	build_cache=$2
 	mkdir -p "$checkout" "$build_cache"
 	(cd "$source_directory" && tar -cf - \
-		--exclude=./.git --exclude=./bin --exclude=./dist --exclude=node_modules \
-		--exclude=./internal/outpostdist/builds .) |
+		--exclude=./.git --exclude=./bin --exclude=./dist --exclude=./internal/web/dist \
+		--exclude=./internal/outpostdist/builds --exclude=node_modules .) |
 		(cd "$checkout" && tar -xf -)
 	GOCACHE=$build_cache "$make_command" -C "$checkout" dist \
 		VERSION="$version" DIST_DIR="$checkout/dist" >"$checkout.log" 2>&1 || {
