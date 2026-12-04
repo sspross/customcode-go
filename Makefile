@@ -30,7 +30,7 @@ OUTPOST_BUILDS_DIR := internal/outpostdist/builds
 OUTPOSTS_TAG := outposts
 SERVER_TAGS := $(SPA_TAG),$(OUTPOSTS_TAG)
 BUILD_LOCKS_DIR := web/node_modules/.cache
-WITH_OUTPOST_BUILDS_LOCK = mkdir -p $(BUILD_LOCKS_DIR) && sh scripts/with-lock.sh $(BUILD_LOCKS_DIR)/customcode-outpost-builds.lock
+WITH_OUTPOST_BUILDS_LOCK = mkdir -p $(BUILD_LOCKS_DIR) && go run ./internal/tools/withlock $(BUILD_LOCKS_DIR)/customcode-outpost-builds.lock
 DIST_LDFLAGS := -s -w -buildid= $(LDFLAGS)
 RELEASE_BUILD = CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 GOFLAGS=-mod=readonly \
 	go build -trimpath -buildvcs=false -ldflags "$(DIST_LDFLAGS)"
