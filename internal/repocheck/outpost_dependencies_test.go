@@ -37,6 +37,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/terminalsocket",
 	modulePath + "/internal/agentstatus",
 	modulePath + "/internal/rucksack",
+	modulePath + "/internal/configsync",
 	modulePath + "/internal/skillimport",
 	modulePath + "/internal/skillimport/skilltest",
 }
@@ -63,5 +64,14 @@ func TestOutpostBinaryDependsOnNoServerOnlyPackage(t *testing.T) {
 func TestServerBinaryDependsOnItsOwnCommandTable(t *testing.T) {
 	if !slices.Contains(dependenciesOf(t, "./cmd/customcode"), modulePath+"/internal/servercli") {
 		t.Fatal("cmd/customcode no longer depends on internal/servercli; the server-only list has gone stale")
+	}
+}
+
+func TestTheConfigDirStateRulesDependOnTheHarnessFactsAndTheWireShapesOnly(t *testing.T) {
+	allowed := []string{modulePath + "/internal/machinestate", modulePath + "/internal/harness", modulePath + "/internal/wire"}
+	for _, dependency := range dependenciesOf(t, "./internal/machinestate") {
+		if strings.HasPrefix(dependency, modulePath) && !slices.Contains(allowed, dependency) {
+			t.Errorf("internal/machinestate depends on %s; its rules take no hub, store or socket", dependency)
+		}
 	}
 }
