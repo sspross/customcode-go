@@ -21,6 +21,7 @@ type Harness struct {
 	SettingsMergeTargetTilde   string
 	HasTelemetryReporter       bool
 	ReportsAgentState          bool
+	ReceivesSharedSkills       bool
 	MinimumVersion             string
 	MinimumIsConfirmedOnly     bool
 	TrustPromptMinimumVersion  string
@@ -66,6 +67,7 @@ var ClaudeCode = Harness{
 	ConfigDirTargetTilde:   "~/.customcode/claude",
 	HasTelemetryReporter:   true,
 	ReportsAgentState:      true,
+	ReceivesSharedSkills:   true,
 	MinimumVersion:         "2.1.295",
 	SettingsPath:           "settings.json",
 	SettingsFormat:         SettingsFormatJSON,
@@ -84,6 +86,7 @@ var Pi = Harness{
 	SpawnEnvVar:                "PI_CODING_AGENT_DIR",
 	ConfigDirTargetTilde:       "~/.customcode/pi",
 	ReportsAgentState:          true,
+	ReceivesSharedSkills:       true,
 	MinimumVersion:             "1.1.0",
 	TrustPromptMinimumVersion:  "1.6.1",
 	SettingsPath:               "settings.json",
@@ -105,6 +108,7 @@ var Opencode = Harness{
 	SpawnEnvVar:            "OPENCODE_CONFIG_DIR",
 	ConfigDirTargetTilde:   "~/.customcode/opencode",
 	ReportsAgentState:      true,
+	ReceivesSharedSkills:   true,
 	MinimumVersion:         "2.2.0",
 	SettingsPath:           "opencode.json",
 	SettingsFormat:         SettingsFormatJSON,
@@ -122,6 +126,7 @@ var Codex = Harness{
 	SpawnEnvVar:            "CODEX_HOME",
 	ConfigDirTargetTilde:   "~/.customcode/codex",
 	ReportsAgentState:      true,
+	ReceivesSharedSkills:   true,
 	MinimumVersion:         "0.170.0",
 	MinimumIsConfirmedOnly: true,
 	SettingsPath:           "config.toml",
@@ -181,6 +186,7 @@ var Antigravity = Harness{
 	SettingsMergeTargetTilde:  "~/.gemini/antigravity-cli/settings.json",
 	HasTelemetryReporter:      true,
 	ReportsAgentState:         true,
+	ReceivesSharedSkills:      true,
 	MinimumVersion:            "1.5.24",
 	MinimumIsConfirmedOnly:    true,
 	SettingsPath:              "settings.json",

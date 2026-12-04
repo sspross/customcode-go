@@ -3,27 +3,36 @@ package main
 import (
 	"fmt"
 	"os"
-
-	"github.com/sspross/customcode-go/internal/outbound"
 )
 
-const outboundPagePath = "docs/what-leaves-your-machines.md"
+type page struct {
+	path       string
+	regenerate func(current string) (string, error)
+}
+
+var pages []page
+
+func register(path string, regenerate func(current string) (string, error)) {
+	pages = append(pages, page{path: path, regenerate: regenerate})
+}
 
 func main() {
-	if err := rewrite(outboundPagePath, outbound.ReplaceDocBlock); err != nil {
-		fmt.Fprintln(os.Stderr, "docgen:", err)
-		os.Exit(1)
+	for _, each := range pages {
+		if err := rewrite(each); err != nil {
+			fmt.Fprintln(os.Stderr, "docgen:", err)
+			os.Exit(1)
+		}
 	}
 }
 
-func rewrite(path string, regenerate func(page string) (string, error)) error {
-	page, err := os.ReadFile(path)
+func rewrite(each page) error {
+	current, err := os.ReadFile(each.path)
 	if err != nil {
 		return err
 	}
-	regenerated, err := regenerate(string(page))
+	regenerated, err := each.regenerate(string(current))
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s: %w", each.path, err)
 	}
-	return os.WriteFile(path, []byte(regenerated), 0o644)
+	return os.WriteFile(each.path, []byte(regenerated), 0o644)
 }
