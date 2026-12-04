@@ -3,6 +3,7 @@ package httpserver
 import (
 	"net/http"
 
+	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/web"
 )
@@ -11,6 +12,7 @@ type Dependencies struct {
 	Store *store.Store
 	URL   string
 	Web   *web.Bundle
+	Hub   *outposthub.Hub
 }
 
 type RouteSet func(routes *Routes, dependencies Dependencies)
@@ -44,6 +46,9 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 		}
 		dependencies.Web = embedded
 	}
+	if dependencies.Hub == nil {
+		dependencies.Hub = outposthub.New()
+	}
 	routes := &Routes{mux: http.NewServeMux(), origins: originPolicy{configuredOrigin: canonical}}
 	for _, routeSet := range routeSets {
 		routeSet(routes, dependencies)
@@ -54,7 +59,7 @@ func NewHandlerWith(dependencies Dependencies, routeSets ...RouteSet) (http.Hand
 func RegisteredPatterns() []string {
 	routes := &Routes{mux: http.NewServeMux()}
 	for _, routeSet := range registeredRouteSets {
-		routeSet(routes, Dependencies{})
+		routeSet(routes, Dependencies{Hub: outposthub.New()})
 	}
 	return routes.patterns
 }
