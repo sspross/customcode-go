@@ -1,0 +1,1 @@
+{"type":"upgrade_failed","version":"1.4.0","sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","error":"the self-test of the new build failed: exit status 1: no PTY on this Machine"}
