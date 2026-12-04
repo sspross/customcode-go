@@ -140,7 +140,11 @@ func TestTheImageRunsAsANumericNonRootUserAndDeclaresTheDataDirectoryAVolume(t *
 
 func waitUntilTheServerAnswers(t *testing.T, container string) {
 	t.Helper()
-	published := strings.TrimSpace(docker(t, "port", container, "8000/tcp"))
+	waitUntilTheServerAnswersOn(t, container, strings.TrimSpace(docker(t, "port", container, "8000/tcp")))
+}
+
+func waitUntilTheServerAnswersOn(t *testing.T, container, published string) {
+	t.Helper()
 	deadline := time.Now().Add(imageStartTimeout)
 	for {
 		response, err := http.Get("http://" + published + "/healthz")

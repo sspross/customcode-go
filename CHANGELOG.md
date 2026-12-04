@@ -43,6 +43,9 @@ the latest release is supported.
   `ghcr.io/sspross/customcode-go`, holding the release binary and running as a
   non-root user, with its data in the volume `/var/lib/customcode`. Tags: the exact
   version, `major.minor` and `latest`; a pre-release gets its exact tag only.
+- `docs/install.md` with the container try-out: one `docker run` with the port published
+  to `127.0.0.1`, the setup link in the container log, enrolling a Machine over
+  `localhost`, and how to remove it all.
 - Login with the one account at `/accounts/login/`, a session cookie that outlives a
   server restart, and logout that ends the session on the server.
 - The server binary carries the web interface and serves it at `/`; every script,
