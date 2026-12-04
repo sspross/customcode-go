@@ -1,6 +1,7 @@
 package outpost_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -142,4 +143,25 @@ func TestAFailedWriteLeavesTheOldConfigIntactAndTheOldListDialed(t *testing.T) {
 		t.Fatal("the Outpost dialed a list it could not save")
 	default:
 	}
+}
+
+func TestAFetchStillReachesTheActiveEndpointAfterTheListNamedAnotherOne(t *testing.T) {
+	served := make(chan struct{}, 1)
+	server := startRawStubServer(t, func(connection *stubConnection) {
+		connection.send(wire.HelloOK{MachineID: 7, Name: "laptop", ServerVersion: "1.2.3", Endpoints: []string{"https://moved.example"}})
+		connection.sendText(`{"type":"ping","ts":1}`)
+		connection.readText()
+		served <- struct{}{}
+		connection.waitUntilClosed()
+	})
+	client := newClient(t, []string{server.URL}, outpost.Options{})
+	runInBackground(t, client)
+	receive(t, served, "the connection to serve")
+
+	response, err := client.Fetch(context.Background(), "/outpost/drops/0f3c9a1b2d4e5f60718293a4b5c6d7e8")
+
+	if err != nil {
+		t.Fatalf("fetch over the connection's own endpoint: %v", err)
+	}
+	_ = response.Body.Close()
 }

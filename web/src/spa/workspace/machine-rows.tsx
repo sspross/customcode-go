@@ -1,5 +1,4 @@
 import type { EditorTunnel, Machine, OsUpdates, Tools } from "@/api/types";
-import { CommandRow } from "@/components/ui/command-row";
 import { IconButton } from "@/components/ui/icon-button";
 import { HARNESSES_DOCS_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
@@ -16,8 +15,8 @@ import {
   connectionLabel,
   type MachineLive,
   noHarnessFound,
-  osUpdatesCheck,
-  osUpdatesWarning,
+  OS_UPDATES_TIP_SOURCE,
+  osUpdatesTip,
   outpostPlatform,
   type ToolField,
   toolCheck,
@@ -162,37 +161,28 @@ export function OutpostHashRows({ live }: { live: MachineLive | null }) {
 }
 
 export function OsUpdatesRow({ osUpdates }: { osUpdates: OsUpdates | undefined }) {
-  const check = osUpdatesCheck(osUpdates);
-  const row = (
-    <Row label="os updates">
-      <span data-testid="machine-os-updates">
-        {check.kind === "warning" ? (
-          <span className="text-attention">{check.lines.join(" · ")}</span>
-        ) : check.kind === "ok" ? (
-          <span className="text-mid">ok</span>
-        ) : (
-          <span className="text-dim">unknown</span>
-        )}
+  const tip = osUpdatesTip(osUpdates);
+  if (tip === null) return null;
+  return (
+    <Row label="tip">
+      <span
+        className="text-attention"
+        title={OS_UPDATES_TIP_SOURCE}
+        data-testid="machine-os-updates"
+      >
+        {tip}
       </span>
     </Row>
-  );
-  if (check.kind !== "warning" || check.commands.length === 0) return row;
-  return (
-    <div className="flex flex-col gap-1">
-      {row}
-      {check.commands.map((command) => (
-        <CommandRow key={command} command={command} />
-      ))}
-    </div>
   );
 }
 
 export function OsUpdatesMarker({ osUpdates }: { osUpdates: OsUpdates | undefined }) {
-  if (!osUpdatesWarning(osUpdates)) return null;
+  const tip = osUpdatesTip(osUpdates);
+  if (tip === null) return null;
   return (
     <span
       className="flex-none text-[10px] leading-none text-attention"
-      title="OS updates need attention"
+      title={`Tip: ${tip}`}
       data-testid="machine-os-updates-warning"
     >
       ⚠

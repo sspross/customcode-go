@@ -59,18 +59,18 @@ type Client struct {
 	connectHooks []ConnectHook
 
 	activeEndpointLock sync.Mutex
-	activeEndpoint     string
+	activeEndpoint     endpoint
 }
 
 type dialing struct {
-	bases      []string
-	endpoints  []endpoint
-	httpClient *http.Client
+	bases     []string
+	endpoints []endpoint
 }
 
 type endpoint struct {
-	base      string
-	socketURL string
+	base       string
+	socketURL  string
+	httpClient *http.Client
 }
 
 type dialOutcome int
@@ -156,13 +156,19 @@ func (client *Client) OnConnect(hook ConnectHook) {
 func (client *Client) ActiveEndpoint() string {
 	client.activeEndpointLock.Lock()
 	defer client.activeEndpointLock.Unlock()
-	return client.activeEndpoint
+	return client.activeEndpoint.base
 }
 
-func (client *Client) setActiveEndpoint(base string) {
+func (client *Client) activeConnection() (base string, httpClient *http.Client) {
 	client.activeEndpointLock.Lock()
 	defer client.activeEndpointLock.Unlock()
-	client.activeEndpoint = base
+	return client.activeEndpoint.base, client.activeEndpoint.httpClient
+}
+
+func (client *Client) setActiveEndpoint(active endpoint) {
+	client.activeEndpointLock.Lock()
+	defer client.activeEndpointLock.Unlock()
+	client.activeEndpoint = active
 }
 
 func (client *Client) Run(ctx context.Context) error {
@@ -218,7 +224,7 @@ func (client *Client) dialCycle(ctx context.Context) dialOutcome {
 
 func (client *Client) serveUntilClosed(ctx context.Context, conn *websocket.Conn, active endpoint) dialOutcome {
 	defer func() { _ = conn.CloseNow() }()
-	client.setActiveEndpoint(active.base)
+	client.setActiveEndpoint(active)
 	closeCode := client.serve(ctx, conn)
 	client.logger.Info("disconnected", "close_code", int(closeCode))
 	if closeCode == wire.CloseSuperseded {
@@ -230,7 +236,7 @@ func (client *Client) serveUntilClosed(ctx context.Context, conn *websocket.Conn
 func (client *Client) connect(ctx context.Context, candidate endpoint) (*websocket.Conn, error) {
 	dialCtx, cancelDial := context.WithTimeout(ctx, connectTimeoutSeconds*time.Second)
 	defer cancelDial()
-	conn, _, err := websocket.Dial(dialCtx, candidate.socketURL, &websocket.DialOptions{HTTPClient: client.dialing.httpClient}) //nolint:bodyclose // the library closes the handshake body
+	conn, _, err := websocket.Dial(dialCtx, candidate.socketURL, &websocket.DialOptions{HTTPClient: candidate.httpClient}) //nolint:bodyclose // the library closes the handshake body
 	if err != nil {
 		return nil, fmt.Errorf("dial: %w", err)
 	}

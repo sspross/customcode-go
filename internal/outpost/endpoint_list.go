@@ -7,19 +7,20 @@ import (
 )
 
 func newDialing(bases []string) (dialing, error) {
+	gate, err := outbound.NewGate(outbound.Outpost, bases...)
+	if err != nil {
+		return dialing{}, err
+	}
+	httpClient := gate.HTTPClient()
 	endpoints := make([]endpoint, 0, len(bases))
 	for _, base := range bases {
 		url, err := socketURL(base)
 		if err != nil {
 			return dialing{}, err
 		}
-		endpoints = append(endpoints, endpoint{base: base, socketURL: url})
+		endpoints = append(endpoints, endpoint{base: base, socketURL: url, httpClient: httpClient})
 	}
-	gate, err := outbound.NewGate(outbound.Outpost, bases...)
-	if err != nil {
-		return dialing{}, err
-	}
-	return dialing{bases: slices.Clone(bases), endpoints: endpoints, httpClient: gate.HTTPClient()}, nil
+	return dialing{bases: slices.Clone(bases), endpoints: endpoints}, nil
 }
 
 func (client *Client) adoptEndpointList(received []string) {
