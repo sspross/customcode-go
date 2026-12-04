@@ -1,9 +1,10 @@
 import { type RefObject, useCallback, useRef, useState } from "react";
-import type { LayoutNode, Project } from "@/api/types";
+import type { AgentState, LayoutNode, Project } from "@/api/types";
 import { paneFocusLook, paneFocusState } from "@/components/terminal/pane-focus";
 import { TerminalPane } from "@/components/terminal/terminal-pane";
 import { useKeyedTimeouts } from "@/hooks/use-keyed-timeouts";
 import { cn } from "@/lib/utils";
+import { AgentStateMark } from "@/workspace/agent-state";
 import { TerminalIcon } from "@/workspace/icons";
 import { expandVisibleSizes, paneIds, type SplitDir } from "@/workspace/layout";
 import { MarkSpinner } from "@/workspace/mark-spinner";
@@ -26,6 +27,7 @@ interface SessionViewProps {
   machinesLoaded: boolean;
   hasMachine: boolean;
   focusedTerminalId: number | null;
+  terminalAgentState: (terminalId: number) => AgentState | undefined;
   onFocusTerminal: (terminalId: number) => void;
   onSplit: (terminalId: number, dir: SplitDir) => void;
   onToggleMinified: (terminalId: number) => void;
@@ -48,6 +50,7 @@ export function SessionView({
   machinesLoaded,
   hasMachine,
   focusedTerminalId,
+  terminalAgentState,
   onFocusTerminal,
   onSplit,
   onToggleMinified,
@@ -168,6 +171,7 @@ export function SessionView({
               project={project}
               terminalId={terminalId}
               focused={terminalId === focusedTerminalId}
+              agentState={terminalAgentState(terminalId)}
               minified={minified}
               onFocus={onFocusTerminal}
               onSplit={onSplit}
@@ -340,6 +344,7 @@ function Pane({
   project,
   terminalId,
   focused,
+  agentState,
   minified,
   onFocus,
   onSplit,
@@ -352,6 +357,7 @@ function Pane({
   project: Project;
   terminalId: number;
   focused: boolean;
+  agentState: AgentState | undefined;
   minified: boolean;
   onFocus: (terminalId: number) => void;
   onSplit: (terminalId: number, dir: SplitDir) => void;
@@ -375,6 +381,11 @@ function Pane({
       >
         {project.name}@{machineName}
       </span>
+      <AgentStateMark
+        state={agentState}
+        testId="pane-agent-state"
+        className="text-[9px]"
+      />
     </>
   );
   return (
