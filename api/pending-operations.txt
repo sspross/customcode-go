@@ -1,10 +1,7 @@
-GET /api/me
-GET /api/machines
 POST /api/machines
 PATCH /api/machines/{machine_id}
 DELETE /api/machines/{machine_id}
 POST /api/machines/{machine_id}/enroll-token
-GET /api/projects
 POST /api/projects
 PATCH /api/projects/{project_id}
 DELETE /api/projects/{project_id}
@@ -13,7 +10,6 @@ GET /api/projects/{project_id}/spawn-command
 POST /api/sessions/{session_id}/terminals
 DELETE /api/terminals/{terminal_id}
 PUT /api/sessions/{session_id}/layout
-GET /api/status
 POST /api/outpost/enroll
 POST /api/machines/{machine_id}/upgrade
 POST /api/parcels
