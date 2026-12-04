@@ -341,7 +341,7 @@ func TestServeRefusesAnUnusableOutpostEndpoint(t *testing.T) {
 
 	exitCode := servercli.Serve(context.Background(), []string{"--data-dir", dataDir, "--port", "0", "--outpost-url", "outposts.example"}, &stdout, &stderr)
 
-	want := "customcode serve: Outpost endpoint: URL \"outposts.example\": want http:// or https:// followed by a host and nothing after it\n"
+	want := "customcode serve: separate Outpost endpoint: URL \"outposts.example\": want http:// or https:// followed by a host and nothing after it\n"
 	if exitCode != 2 || stderr.String() != want {
 		t.Fatalf("exit code = %d, stderr = %q; want 2 and %q", exitCode, stderr.String(), want)
 	}

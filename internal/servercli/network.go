@@ -86,7 +86,7 @@ func (s networkSettings) separateOutpostURL() (string, error) {
 	}
 	canonical, err := httpserver.CanonicalURL(*s.outpostURL)
 	if err != nil {
-		return "", fmt.Errorf("Outpost endpoint: %w", err)
+		return "", fmt.Errorf("separate Outpost endpoint: %w", err)
 	}
 	return canonical, nil
 }
