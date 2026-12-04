@@ -29,6 +29,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/configstore",
 	modulePath + "/internal/agentconfig",
 	modulePath + "/internal/configpayload",
+	modulePath + "/internal/settingsguard",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
