@@ -16,12 +16,12 @@ func TestOutputWhileDisconnectedIsReplayedInOrderAfterAttachThenLiveOutputContin
 	directory := t.TempDir()
 	server.spawn(wire.Spawn{TerminalID: 7, Dir: directory, ScrollbackBytes: 1000})
 	server.silenceEcho(7)
-	server.typeInto(7, waitForGo+"echo first-$((40+2)); echo second-$((40+3)); touch done\n")
+	server.typeInto(7, waitForGo+"echo first-$((40+2)); echo second-$((40+3))\n")
 	server.assertStillServing()
 
 	server.disconnect()
 	touch(t, filepath.Join(directory, "go"))
-	waitUntilExists(t, filepath.Join(directory, "done"))
+	server.waitUntilBuffered(7, "first-42\r\nsecond-43\r\n")
 	server.reconnect()
 
 	if got, want := server.replay(7), "first-42\r\nsecond-43\r\n"; got != want {
@@ -41,12 +41,12 @@ func TestTheBufferKeepsOnlyTheNewestBytesWithinTheSpawnsScrollbackBound(t *testi
 	directory := t.TempDir()
 	server.spawn(wire.Spawn{TerminalID: 7, Dir: directory, ScrollbackBytes: 10})
 	server.silenceEcho(7)
-	server.typeInto(7, waitForGo+"echo 0123456789; echo abcdefghij; touch done\n")
+	server.typeInto(7, waitForGo+"echo 0123456789; echo abcdefghij\n")
 	server.assertStillServing()
 
 	server.disconnect()
 	touch(t, filepath.Join(directory, "go"))
-	waitUntilExists(t, filepath.Join(directory, "done"))
+	server.waitUntilBuffered(7, "cdefghij\r\n")
 	server.reconnect()
 
 	if got, want := server.replay(7), "cdefghij\r\n"; got != want {
@@ -59,11 +59,11 @@ func TestAReplayedBufferIsNotReplayedAgainByTheNextAttach(t *testing.T) {
 	directory := t.TempDir()
 	server.spawn(wire.Spawn{TerminalID: 7, Dir: directory})
 	server.silenceEcho(7)
-	server.typeInto(7, waitForGo+"echo buffered-$((40+2)); touch done\n")
+	server.typeInto(7, waitForGo+"echo buffered-$((40+2))\n")
 	server.assertStillServing()
 	server.disconnect()
 	touch(t, filepath.Join(directory, "go"))
-	waitUntilExists(t, filepath.Join(directory, "done"))
+	server.waitUntilBuffered(7, "buffered-42\r\n")
 	server.reconnect()
 	if got, want := server.replay(7), "buffered-42\r\n"; got != want {
 		t.Fatalf("replayed %q, want %q", got, want)
@@ -89,6 +89,7 @@ func TestAfterAReconnectOutputIsHeldBackUntilTheAttach(t *testing.T) {
 		t.Fatalf("before the attach the Outpost sent %#v", arrived)
 	}
 
+	server.waitUntilBuffered(7, "held-42\r\n")
 	if got, want := server.replay(7), "held-42\r\n"; got != want {
 		t.Fatalf("replayed %q, want %q", got, want)
 	}

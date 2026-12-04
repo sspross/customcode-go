@@ -351,6 +351,18 @@ func (server *stubServer) silenceEcho(terminalID uint32) {
 	server.outputUntil(terminalID, "ready-2\r\n")
 }
 
+func (server *stubServer) waitUntilBuffered(terminalID uint32, want string) {
+	server.t.Helper()
+	deadline := time.Now().Add(testWaitSeconds * time.Second)
+	for time.Now().Before(deadline) {
+		if server.manager.BufferedOutput(terminalID) == want {
+			return
+		}
+		time.Sleep(pollMilliseconds * time.Millisecond)
+	}
+	server.t.Fatalf("the Outpost buffered %q for terminal %d, want %q", server.manager.BufferedOutput(terminalID), terminalID, want)
+}
+
 func waitUntilExists(t *testing.T, path string) {
 	t.Helper()
 	deadline := time.Now().Add(testWaitSeconds * time.Second)
