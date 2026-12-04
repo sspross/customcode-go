@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"runtime"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"github.com/sspross/customcode-go/internal/outbound"
+	"github.com/sspross/customcode-go/internal/version"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -32,17 +34,21 @@ type FrameHandler func(ctx context.Context, session *Session, terminalID uint32,
 type ConnectHook func(ctx context.Context, session *Session)
 
 type Options struct {
-	Hostname  string
-	Terminals func() wire.HelloTerminals
-	Sleep     func(ctx context.Context, delay time.Duration) error
-	Jitter    func(low, high time.Duration) time.Duration
-	Logger    *slog.Logger
+	Hostname     string
+	Version      string
+	BinarySHA256 string
+	Terminals    func() wire.HelloTerminals
+	Sleep        func(ctx context.Context, delay time.Duration) error
+	Jitter       func(low, high time.Duration) time.Duration
+	Logger       *slog.Logger
 }
 
 type Client struct {
 	endpoints    []endpoint
 	credential   string
 	hostname     string
+	version      string
+	binarySHA256 string
 	terminals    func() wire.HelloTerminals
 	sleep        func(ctx context.Context, delay time.Duration) error
 	jitter       func(low, high time.Duration) time.Duration
@@ -83,15 +89,20 @@ func New(config Config, options Options) (*Client, error) {
 		return nil, err
 	}
 	client := &Client{
-		endpoints:  endpoints,
-		credential: config.Credential,
-		hostname:   options.Hostname,
-		terminals:  options.Terminals,
-		sleep:      options.Sleep,
-		jitter:     options.Jitter,
-		logger:     options.Logger,
-		httpClient: gate.HTTPClient(),
-		handlers:   map[string]Handler{},
+		endpoints:    endpoints,
+		credential:   config.Credential,
+		hostname:     options.Hostname,
+		version:      options.Version,
+		binarySHA256: options.BinarySHA256,
+		terminals:    options.Terminals,
+		sleep:        options.Sleep,
+		jitter:       options.Jitter,
+		logger:       options.Logger,
+		httpClient:   gate.HTTPClient(),
+		handlers:     map[string]Handler{},
+	}
+	if client.version == "" {
+		client.version = version.Version
 	}
 	if client.terminals == nil {
 		client.terminals = func() wire.HelloTerminals { return nil }
@@ -242,6 +253,10 @@ func (client *Client) handshake(ctx context.Context, conn *websocket.Conn) (wire
 		Credential: client.credential,
 		Hostname:   client.hostname,
 		Terminals:  client.terminals(),
+		Version:    client.version,
+		OS:         runtime.GOOS,
+		Arch:       runtime.GOARCH,
+		SHA256:     client.binarySHA256,
 	})
 	if err != nil {
 		return wire.HelloOK{}, err
