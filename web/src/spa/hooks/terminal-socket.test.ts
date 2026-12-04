@@ -132,6 +132,30 @@ it("doubles the reconnect delay per failed attempt up to five seconds and starts
   expect(network.sockets).toHaveLength(expectedDelaysMs.length + 2);
 });
 
+it.each([
+  [
+    "the 1006 a browser reports for a handshake refused with HTTP 401, 403 or 404",
+    1006,
+  ],
+  ["an unauthenticated close code", 4401],
+  ["an unknown terminal close code", 4404],
+])(
+  "retries a connection that never opened the same way after %s",
+  (_refusal, closeCode) => {
+    connected();
+
+    network.latest().serverClosesWith(closeCode);
+
+    expect(journal).toEqual(["close"]);
+    vi.advanceTimersByTime(399);
+    expect(network.sockets).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(network.sockets).toHaveLength(2);
+    network.latest().serverAccepts();
+    expect(journal).toEqual(["close", "open:first"]);
+  },
+);
+
 it("reconnects when the connection is dropped from this side", () => {
   const socket = connected();
   network.latest().serverAccepts();
