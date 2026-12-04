@@ -1,0 +1,1 @@
+{"type":"spawn","terminal_id":7,"dir":"~/code/app","env":{"CUSTOMCODE_URL":"__ACTIVE_ENDPOINT__","TERM":"xterm-256color"},"cols":80,"rows":24,"scrollback_bytes":1000000}
