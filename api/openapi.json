@@ -3539,7 +3539,6 @@
       "Type": {
         "enum": [
           "todo",
-          "note",
           "prompt"
         ],
         "title": "Type",

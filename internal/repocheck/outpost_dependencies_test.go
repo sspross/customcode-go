@@ -21,6 +21,7 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/outpostdist",
 	modulePath + "/internal/apitest",
 	modulePath + "/internal/statuspoll",
+	modulePath + "/internal/telemetry",
 	modulePath + "/internal/workspace",
 	modulePath + "/internal/layout",
 	modulePath + "/internal/notebook",
@@ -45,6 +46,8 @@ var serverOnlyPackages = []string{
 	modulePath + "/internal/configsync",
 	modulePath + "/internal/skillimport",
 	modulePath + "/internal/skillimport/skilltest",
+	modulePath + "/internal/envvars",
+	modulePath + "/internal/spawnenv",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {

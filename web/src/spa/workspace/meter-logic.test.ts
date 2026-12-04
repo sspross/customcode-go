@@ -100,7 +100,7 @@ describe("contextWindowTokens", () => {
 });
 
 describe("formatTokens", () => {
-  it("floors sub-1M counts to thousands, matching statusline.py's int()", () => {
+  it("floors sub-1M counts to thousands", () => {
     expect(formatTokens(85_000)).toBe("85k");
     expect(formatTokens(85_999)).toBe("85k");
     expect(formatTokens(500_000)).toBe("500k");
