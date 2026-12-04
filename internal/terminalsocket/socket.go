@@ -12,8 +12,10 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/sspross/customcode-go/internal/envvars"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/outposthub"
+	"github.com/sspross/customcode-go/internal/spawnenv"
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/terminal"
 	"github.com/sspross/customcode-go/internal/terminaltoken"
@@ -28,6 +30,7 @@ const (
 	resizeType          = "resize"
 	respawnType         = "respawn"
 	noTokenRefusal      = "The server could not issue this Terminal's token. Its log names the reason."
+	noVariablesRefusal  = "The server could not read this Project's environment variables. Its log names the reason."
 )
 
 type sockets struct {
@@ -39,6 +42,7 @@ type sockets struct {
 }
 
 type spawnTarget struct {
+	projectID int
 	machineID sql.NullInt64
 	remoteDir string
 }
@@ -53,10 +57,10 @@ type requestShell func(pty terminal.RemotePTY, dir string, env map[string]string
 
 func (s sockets) spawnTargetOf(ctx context.Context, terminalID uint32) (target spawnTarget, found bool, err error) {
 	err = s.store.DB().QueryRowContext(ctx,
-		`SELECT project.machine_id, project.remote_dir FROM terminal
+		`SELECT project.id, project.machine_id, project.remote_dir FROM terminal
 		 JOIN session ON session.id = terminal.session_id
 		 JOIN project ON project.id = session.project_id
-		 WHERE terminal.id = ?`, terminalID).Scan(&target.machineID, &target.remoteDir)
+		 WHERE terminal.id = ?`, terminalID).Scan(&target.projectID, &target.machineID, &target.remoteDir)
 	if errors.Is(err, sql.ErrNoRows) {
 		return spawnTarget{}, false, nil
 	}
@@ -97,8 +101,14 @@ func (s sockets) requestInMachineTurn(
 		runtime.RefuseSpawn(noTokenRefusal)
 		return
 	}
+	projectVariables, err := envvars.In(s.store).SpawnOverlay(ctx, target.projectID)
+	if err != nil {
+		slog.ErrorContext(ctx, "terminal could not be given its project's variables", "terminal_id", terminalID, "error", err)
+		runtime.RefuseSpawn(noVariablesRefusal)
+		return
+	}
 	pty := remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}
-	if shell(pty, target.remoteDir, spawnEnvironment(reported.Applied(), token)) {
+	if shell(pty, target.remoteDir, spawnenv.Compose(projectVariables, reported.Applied(), token)) {
 		s.tokens.Register(int(terminalID), token)
 	}
 }

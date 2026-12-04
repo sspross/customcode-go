@@ -30,6 +30,7 @@ func init() {
 			"PATCH " + ProjectsPath + "/{project_id}":             spine.editProject,
 			"DELETE " + ProjectsPath + "/{project_id}":            spine.deleteProject,
 			"POST " + ProjectsPath + "/{project_id}/open":         spine.openProject,
+			"GET " + ProjectsPath + "/{project_id}/spawn-command": spine.previewSpawn,
 			"POST /api/sessions/{session_id}/terminals":           spine.createTerminal,
 			"DELETE /api/terminals/{terminal_id}":                 spine.deleteTerminal,
 			"PUT /api/sessions/{session_id}/layout":               spine.saveLayout,
