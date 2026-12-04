@@ -16,6 +16,7 @@ export function machine(id: number, name: string): Machine {
       arch: "",
       hash: "",
       offered_hash: "",
+      reenroll_needed: false,
     },
     tools: null,
     last_seen_at: null,

@@ -493,6 +493,12 @@ There is no ssh in the UI: no user/host/port fields, no command-line sync modal,
   plus name. Clicking opens the Machine's own full-width view: the setup checklist
   before enrollment, the dashboard after. The ⋯ menu carries New Project…, Setup & enroll… and
   Remove Machine… (the 409 while Projects still point at it shown verbatim).
+- **The remove dialog decides what happens on the Machine.** Connected: a checkbox
+  "Also uninstall the Outpost on this Machine", on by default; the dialog closes once
+  the server says the message went out. Not connected, or the message could not be
+  sent after all: the row is removed and the dialog stays, now titled "Machine
+  removed", with the uninstall command to copy. The command comes from the server's
+  answer, never from the browser.
 - **OS updates are a tip, not a row.** A Machine with pending updates or a needed
   reboot shows one `tip` line in the Inspector's machine section and the dashboard's
   status section, in `attention`: the facts only, e.g. "12 updates pending · Reboot

@@ -178,6 +178,11 @@ type MachineOut struct {
 	ProjectsCount int        `json:"projects_count"`
 }
 
+type MachineRemovalOut struct {
+	UninstallSent    bool   `json:"uninstall_sent"`
+	UninstallCommand string `json:"uninstall_command"`
+}
+
 type MachineStatusOut struct {
 	Connected bool       `json:"connected"`
 	RttMs     *float64   `json:"rtt_ms"`
@@ -239,12 +244,13 @@ type OsUpdatesOut struct {
 }
 
 type OutpostOut struct {
-	State       string `json:"state"`
-	Version     string `json:"version"`
-	Os          string `json:"os"`
-	Arch        string `json:"arch"`
-	Hash        string `json:"hash"`
-	OfferedHash string `json:"offered_hash"`
+	State          string `json:"state"`
+	Version        string `json:"version"`
+	Os             string `json:"os"`
+	Arch           string `json:"arch"`
+	Hash           string `json:"hash"`
+	OfferedHash    string `json:"offered_hash"`
+	ReenrollNeeded bool   `json:"reenroll_needed"`
 }
 
 type OutpostUpgradeOut struct {

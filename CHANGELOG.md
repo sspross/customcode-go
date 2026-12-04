@@ -87,6 +87,11 @@ the latest release is supported.
   enroll-command` prints the same command from the server's shell (`--name`, default
   this host's name). While the URL is localhost the command is shown with a note that
   it works on this machine only. Re-enrolling replaces the Machine's credential.
+- Changing the URL: the server sends its endpoint list to an Outpost on every connect,
+  and the Outpost saves a changed list and dials it from the next connect. A Machine
+  that was offline during the change keeps the old list; its row reads "re-enroll"
+  until it is re-enrolled. `serve --outpost-url` / `CUSTOMCODE_OUTPOST_URL` is an
+  advanced setting that gives the Outposts their own URL instead of the URL setting.
 - A Terminal in the browser: opening one starts a login shell in the Project's
   directory on its Machine. Several tabs can view and type into the same Terminal,
   a closed tab leaves the shell running, and a tab opened later is shown what the
@@ -128,6 +133,12 @@ the latest release is supported.
   newer than the server is never moved down on its own, and a build an Outpost
   reported as failed is not sent to it again until the button is pressed or the
   server offers another build.
+- Removing a connected Machine offers "Also uninstall the Outpost on this Machine",
+  checked by default: the server sends the Outpost an `uninstall` message, and the
+  Outpost removes its service, itself and what customcode wrote into the applied
+  Config Dirs, as `outpost uninstall` does. Harness logins and Projects stay. The
+  removal never waits for the Machine. For a Machine that is not connected the dialog
+  shows the command to run there later.
 - The Outpost upgrades itself when its server sends a build: it downloads the build
   from its own server, compares the SHA-256 the server sent, runs the build's
   `self-test`, keeps the running binary as `outpost.previous` and replaces its process

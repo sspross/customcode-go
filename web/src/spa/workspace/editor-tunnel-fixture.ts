@@ -39,6 +39,7 @@ export function tunnelPoll({
           arch: "arm64",
           hash: "hash",
           offered_hash: "hash",
+          reenroll_needed: false,
         },
         tools: null,
       },

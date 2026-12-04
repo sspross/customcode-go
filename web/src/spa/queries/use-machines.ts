@@ -4,6 +4,7 @@ import type {
   Machine,
   MachineDraft,
   MachineEnrollment,
+  MachineRemoval,
   OutpostUpgradePreview,
 } from "@/api/types";
 
@@ -70,13 +71,18 @@ export function useEditMachine() {
 
 export function useDeleteMachine() {
   const queryClient = useQueryClient();
-  return useMutation<void, unknown, number>({
+  return useMutation<
+    MachineRemoval,
+    unknown,
+    { machineId: number; uninstall: boolean }
+  >({
     mutationKey: ["machines", "delete"],
-    mutationFn: async (machineId: number) => {
-      const { error } = await apiClient.DELETE("/api/machines/{machine_id}", {
-        params: { path: { machine_id: machineId } },
+    mutationFn: async ({ machineId, uninstall }) => {
+      const { data, error } = await apiClient.DELETE("/api/machines/{machine_id}", {
+        params: { path: { machine_id: machineId }, query: { uninstall } },
       });
       if (error) throw error;
+      return data!;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: machineKeys.all() }),
   });

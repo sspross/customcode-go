@@ -35,6 +35,8 @@ type handlers struct {
 	url   string
 	hub   *outposthub.Hub
 
+	outpostEndpoints []string
+
 	terminals *terminal.Registry
 }
 
