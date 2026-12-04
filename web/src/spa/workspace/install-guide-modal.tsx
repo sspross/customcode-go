@@ -134,44 +134,6 @@ const GUIDES: Record<InstallTool, InstallGuide> = {
       ),
     },
   },
-  gh: {
-    title: "Install gh",
-    intro: "Install the GitHub CLI on this Machine (cli.github.com):",
-    install: [
-      { label: "homebrew", command: "brew install gh" },
-      {
-        label: "debian / ubuntu",
-        command: "sudo apt update && sudo apt install gh",
-        note: (
-          <span className="text-[10px] text-dim">
-            add GitHub's apt repo first per the steps at cli.github.com
-          </span>
-        ),
-      },
-    ],
-    auth: {
-      commands: [
-        { label: "then", command: "gh auth login" },
-        { label: "and", command: "gh auth setup-git" },
-        {
-          label: "optional",
-          command:
-            'git config --global url."https://github.com/".insteadOf git@github.com:',
-        },
-      ],
-      hint: (
-        <>
-          Authenticate once on this Machine, then wire git to it:{" "}
-          <code className="text-mid">setup-git</code> points git's credential helper at
-          gh, so plain <code className="text-mid">git clone</code> /{" "}
-          <code className="text-mid">git push</code> over HTTPS use the gh token.
-          Machines have no GitHub ssh key — use HTTPS remotes; the optional rewrite
-          makes pasted <code className="text-mid">git@github.com:</code> URLs clone over
-          HTTPS too.
-        </>
-      ),
-    },
-  },
 };
 
 export function InstallGuideModal({

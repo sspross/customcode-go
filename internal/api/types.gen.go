@@ -248,6 +248,10 @@ type OutpostOut struct {
 	ReenrollNeeded bool   `json:"reenroll_needed"`
 }
 
+type OutpostUpgradeOut struct {
+	RunningTerminals int `json:"running_terminals"`
+}
+
 type PaneNode struct {
 	Type       string `json:"type"`
 	TerminalID int    `json:"terminal_id"`

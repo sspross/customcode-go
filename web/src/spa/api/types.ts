@@ -26,6 +26,7 @@ export type MachineEnrollment = components["schemas"]["MachineEnrollmentOut"];
 
 export type MachineStatus = components["schemas"]["MachineStatusOut"];
 export type Outpost = components["schemas"]["OutpostOut"];
+export type OutpostUpgradePreview = components["schemas"]["OutpostUpgradeOut"];
 
 export type EditorTunnel = components["schemas"]["EditorTunnelOut"];
 export type EditorTunnelReport = components["schemas"]["EditorTunnelReportOut"];

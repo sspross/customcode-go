@@ -108,6 +108,13 @@ the latest release is supported.
   skills. An import or update that would collide with files already stored is refused
   whole. New outbound connection of the server: one request to `codeload.github.com`
   per browse, import or update, at most 64 MiB, and only when you ask for it.
+- Repo status in the Inspector: branch, uncommitted changes and the distance to the
+  default branch of a Project's directory, read by the Outpost with `git` every 10
+  seconds while the Project is on screen, plus the pull request of the branch and the
+  open pull request and issue counts through `gh` every 60 seconds. A refresh button
+  asks for both at once. Without `gh` on the Machine the github section shows one
+  hint linking cli.github.com; nothing else warns about `gh`. On a Machine whose
+  outdated Outpost does not answer, the section reads "upgrade the Outpost".
 - A tip on a Machine with pending updates or a needed reboot. On a Machine with
   `apt-get` the Outpost counts the packages a simulated upgrade would install, without
   root and without refreshing the package lists, and reads the reboot marker file. A
@@ -119,6 +126,20 @@ the latest release is supported.
   `/tmp/customcode-drops`, changed with `--drop-dir` / `CUSTOMCODE_DROP_DIR` (`~` is
   the Machine's home directory). The server spools an upload under its data directory
   until the Machine fetched it.
+- The server upgrades an older Outpost by itself while no Terminal runs on its
+  Machine: when the Outpost connects and when the last running Terminal there
+  closes. With Terminals running, the Upgrade button on the Machine row does it, and
+  its confirmation names how many of them the server counts as running. An Outpost
+  newer than the server is never moved down on its own, and a build an Outpost
+  reported as failed is not sent to it again until the button is pressed or the
+  server offers another build.
+- The Outpost upgrades itself when its server sends a build: it downloads the build
+  from its own server, compares the SHA-256 the server sent, runs the build's
+  `self-test`, keeps the running binary as `outpost.previous` and replaces its process
+  in place, so the path `~/.customcode/outpost/outpost` and a Machine without a service
+  both keep working. A new build that gets no answer from the server within two minutes
+  puts the previous binary back and starts it. A build that failed is reported to the
+  server and not tried again until the server offers another one.
 
 ## [0.1.0-rc.1] - 2026-12-04
 

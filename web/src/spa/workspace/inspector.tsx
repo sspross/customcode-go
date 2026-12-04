@@ -13,6 +13,7 @@ import type {
 } from "@/api/types";
 import { IconButton } from "@/components/ui/icon-button";
 import { usePanelWidth } from "@/hooks/use-panel-width";
+import { GH_INSTALL_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import {
@@ -269,11 +270,6 @@ export function Inspector({
                   onShowGuide={() => setInstallGuide(agent)}
                 />
               ))}
-              <ToolRow
-                tool="gh"
-                tools={machineLive?.tools ?? null}
-                onShowGuide={() => setInstallGuide("gh")}
-              />
             </>
           )}
         </CollapsibleSection>
@@ -344,7 +340,7 @@ export function Inspector({
             collapsed={githubCollapsed}
             onToggle={onToggleGithub}
           >
-            <GithubBody view={repoView} onShowGhGuide={() => setInstallGuide("gh")} />
+            <GithubBody view={repoView} />
           </CollapsibleSection>
         )}
 
@@ -612,9 +608,9 @@ function GitBody({ view }: { view: GithubView }) {
           <span
             className="text-dim"
             data-testid="git-unsupported"
-            title="This Outpost predates repo status — upgrade it in the machine section above."
+            title="Repo status is withheld until this Machine's Outpost is upgraded, in the machine section above."
           >
-            Outpost needs upgrade
+            upgrade the Outpost
           </span>
         </Row>
       );
@@ -673,13 +669,7 @@ function GitFacts({ git, stale }: { git: RepoGit; stale: string | null }) {
   );
 }
 
-function GithubBody({
-  view,
-  onShowGhGuide,
-}: {
-  view: GithubView;
-  onShowGhGuide: () => void;
-}) {
+function GithubBody({ view }: { view: GithubView }) {
   if (view.kind !== "repo") {
     const note = githubIdleNote(view.kind);
     if (!note) return null;
@@ -689,13 +679,7 @@ function GithubBody({
       </span>
     );
   }
-  return (
-    <GithubTier
-      github={view.github}
-      githubRepo={view.git.github_repo ?? null}
-      onShowGhGuide={onShowGhGuide}
-    />
-  );
+  return <GithubTier github={view.github} githubRepo={view.git.github_repo ?? null} />;
 }
 
 function githubIdleNote(kind: Exclude<GithubView["kind"], "repo">): string | null {
@@ -707,7 +691,7 @@ function githubIdleNote(kind: Exclude<GithubView["kind"], "repo">): string | nul
     case "not-repo":
       return "no repository";
     case "unsupported":
-      return "Outpost needs upgrade";
+      return "upgrade the Outpost";
     case "error":
       return "unavailable";
     case "unlinked":
@@ -718,11 +702,9 @@ function githubIdleNote(kind: Exclude<GithubView["kind"], "repo">): string | nul
 function GithubTier({
   github,
   githubRepo,
-  onShowGhGuide,
 }: {
   github: RepoGithub | null;
   githubRepo: string | null;
-  onShowGhGuide: () => void;
 }) {
   const block = githubBlock(github);
   switch (block.kind) {
@@ -733,17 +715,21 @@ function GithubTier({
         </span>
       );
     case "gh_missing":
-      return <GhHint hint="gh not installed" onShowGhGuide={onShowGhGuide} />;
+      return (
+        <span className="text-[11px] text-dim" data-testid="github-gh-hint">
+          pull requests need gh:{" "}
+          <ExternalLink href={GH_INSTALL_URL} title="Open the install page of gh">
+            cli.github.com
+          </ExternalLink>
+        </span>
+      );
     case "gh_unauthenticated":
       return (
-        <GhHint
-          hint={
-            <>
-              run <code className="text-mid">gh auth login</code>
-            </>
-          }
-          onShowGhGuide={onShowGhGuide}
-        />
+        <Row label="github">
+          <span className="text-dim" data-testid="github-gh-signed-out">
+            run <code className="text-mid">gh auth login</code>
+          </span>
+        </Row>
       );
     case "error":
       return (
@@ -765,33 +751,6 @@ function GithubTier({
         </>
       );
   }
-}
-
-function GhHint({
-  hint,
-  onShowGhGuide,
-}: {
-  hint: ReactNode;
-  onShowGhGuide: () => void;
-}) {
-  return (
-    <Row
-      label="github"
-      buttons={
-        <IconButton
-          title="How to install and sign in to gh"
-          testId="github-gh-info"
-          onClick={onShowGhGuide}
-        >
-          ⓘ
-        </IconButton>
-      }
-    >
-      <span className="text-attention" data-testid="github-gh-hint">
-        {hint}
-      </span>
-    </Row>
-  );
 }
 
 function PrRow({ pr }: { pr: RepoPr | null | undefined }) {

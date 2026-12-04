@@ -77,14 +77,13 @@ const current: Outpost = {
 const outdated: Outpost = { ...current, state: "outdated", version: "1.3.9" };
 
 describe("the fit-for-work check list", () => {
-  it("covers every Harness's CLI, gh and every Harness's Config Dir, in row order", () => {
+  it("covers every Harness's CLI and every Harness's Config Dir, in row order, and not gh", () => {
     expect(MACHINE_CHECKS).toEqual([
       "claude",
       "pi",
       "opencode",
       "codex",
       "agy",
-      "gh",
       "config dir · claude",
       "config dir · pi",
       "config dir · opencode",
@@ -106,7 +105,6 @@ describe("the fit-for-work check list", () => {
   it("labels a CLI row with the binary to install, which Antigravity's key is not", () => {
     expect(toolLabel("antigravity")).toBe("agy");
     expect(toolLabel("claude")).toBe("claude");
-    expect(toolLabel("gh")).toBe("gh");
   });
 
   it("names the Harness in a Config Dir row's label, since the two states differ", () => {
@@ -152,15 +150,10 @@ describe("toolCheck", () => {
   it("reads a detected version as installed", () => {
     expect(toolCheck(fit, "claude")).toEqual({ kind: "installed", version: "2.1.12" });
     expect(toolCheck(fit, "pi")).toEqual({ kind: "installed", version: "0.84.3" });
-    expect(toolCheck(fit, "gh")).toEqual({ kind: "installed", version: "2.62.0" });
     expect(toolCheck(fit, "antigravity")).toEqual({
       kind: "installed",
       version: "1.5.11",
     });
-  });
-
-  it("reads a null field inside a present object as not installed", () => {
-    expect(toolCheck({ ...fit, gh: null }, "gh")).toEqual({ kind: "missing" });
   });
 
   it("reads a probed-but-absent Agent as not installed", () => {
@@ -171,7 +164,6 @@ describe("toolCheck", () => {
 
   it("reads an Agent the Outpost never probed as unknown, not missing", () => {
     expect(toolCheck(unprobed, "claude")).toEqual({ kind: "unknown" });
-    expect(toolCheck(unprobed, "gh")).toEqual({ kind: "installed", version: "2.62.0" });
   });
 
   it("reads the pi probe an older Outpost never sent as unknown", () => {
@@ -198,7 +190,6 @@ describe("toolCheck", () => {
 
   it("reads a null tools object as unknown, not missing", () => {
     expect(toolCheck(null, "claude")).toEqual({ kind: "unknown" });
-    expect(toolCheck(null, "gh")).toEqual({ kind: "unknown" });
   });
 });
 
@@ -278,7 +269,7 @@ describe("machineFitness", () => {
         },
         true,
       ),
-    ).toEqual({ failed: 2, total: 11 });
+    ).toEqual({ failed: 1, total: 10 });
   });
 
   it("ignores a missing Agent CLI while another Harness is installed", () => {
@@ -295,7 +286,7 @@ describe("machineFitness", () => {
       ...fit,
       agents: { claude: null, pi: null, opencode: null, codex: null },
     };
-    expect(machineFitness(noAgents, true)).toEqual({ failed: 1, total: 11 });
+    expect(machineFitness(noAgents, true)).toEqual({ failed: 1, total: 10 });
   });
 
   it("counts a failed reconcile, so a wedged Machine shows on a collapsed section", () => {
@@ -304,7 +295,7 @@ describe("machineFitness", () => {
         withConfig("pi", { verdict: "failed", hash: null, error: "no space" }),
         true,
       ),
-    ).toEqual({ failed: 1, total: 11 });
+    ).toEqual({ failed: 1, total: 10 });
   });
 
   it("counts each Harness's failed reconcile separately", () => {
@@ -315,7 +306,7 @@ describe("machineFitness", () => {
         pi: { verdict: "failed", hash: null, error: "no space" },
       },
     };
-    expect(machineFitness(bothBroken, true)).toEqual({ failed: 2, total: 11 });
+    expect(machineFitness(bothBroken, true)).toEqual({ failed: 2, total: 10 });
   });
 
   it("is null when every check passes", () => {
@@ -329,7 +320,7 @@ describe("machineFitness", () => {
         { ...withUnreadKey, agents: { claude: null, pi: null, retired: "0.55.0" } },
         true,
       ),
-    ).toEqual({ failed: 1, total: 11 });
+    ).toEqual({ failed: 1, total: 10 });
   });
 
   it("does not count an Agent the Outpost never probed", () => {
@@ -342,7 +333,7 @@ describe("machineFitness", () => {
         withConfig("claude", { verdict: "pending", hash: null, error: null }),
         true,
       ),
-    ).toEqual({ failed: 1, total: 11 });
+    ).toEqual({ failed: 1, total: 10 });
   });
 
   it("stays silent for a Machine still holding the hash from before a save", () => {
@@ -464,8 +455,8 @@ describe("machineAccent", () => {
     expect(machineAccent({ ...healthy, connected: false })).toBe("danger");
   });
 
-  it("is red when gh is absent", () => {
-    expect(machineAccent({ ...healthy, tools: { ...fit, gh: null } })).toBe("danger");
+  it("is silent when gh is absent", () => {
+    expect(machineAccent({ ...healthy, tools: { ...fit, gh: null } })).toBeNull();
   });
 
   it("is silent when only some Agent CLIs are absent", () => {
