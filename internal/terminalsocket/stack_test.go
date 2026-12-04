@@ -54,7 +54,11 @@ func newStack(t *testing.T) stack {
 
 func newStackOn(t *testing.T, hub *outposthub.Hub) stack {
 	t.Helper()
-	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
+	return stackOver(t, apitest.NewServerWithHub(t, apitest.ServerURL, hub))
+}
+
+func stackOver(t *testing.T, server apitest.Server) stack {
+	t.Helper()
 	servedViewers := &atomic.Int64{}
 	registered := server.Handler
 	server.Handler = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

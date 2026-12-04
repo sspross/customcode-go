@@ -206,6 +206,7 @@ func (h handlers) deleteProject(writer http.ResponseWriter, request *http.Reques
 	}
 	for _, terminalID := range deletedTerminalIDs {
 		h.terminals.Close(terminalID)
+		h.tokens.Unregister(terminalID)
 	}
 	writer.WriteHeader(http.StatusNoContent)
 }

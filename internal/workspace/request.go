@@ -17,6 +17,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/terminal"
+	"github.com/sspross/customcode-go/internal/terminaltoken"
 )
 
 const (
@@ -38,6 +39,7 @@ type handlers struct {
 	outpostEndpoints []string
 
 	terminals *terminal.Registry
+	tokens    *terminaltoken.Index
 }
 
 type refusal struct {

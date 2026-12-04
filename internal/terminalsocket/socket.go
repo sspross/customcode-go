@@ -16,6 +16,8 @@ import (
 	"github.com/sspross/customcode-go/internal/outposthub"
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/terminal"
+	"github.com/sspross/customcode-go/internal/terminaltoken"
+	"github.com/sspross/customcode-go/internal/workspace"
 )
 
 const (
@@ -25,6 +27,7 @@ const (
 	notFoundDetail      = "Not Found"
 	resizeType          = "resize"
 	respawnType         = "respawn"
+	noTokenRefusal      = "The server could not issue this Terminal's token. Its log names the reason."
 )
 
 type sockets struct {
@@ -32,6 +35,7 @@ type sockets struct {
 	hub       *outposthub.Hub
 	terminals *terminal.Registry
 	bound     *bindings
+	tokens    *terminaltoken.Index
 }
 
 type spawnTarget struct {
@@ -69,18 +73,34 @@ func (s sockets) connectionOf(target spawnTarget) (connection *outposthub.Connec
 	return s.hub.Connection(int(target.machineID.Int64))
 }
 
-func (s sockets) request(shell requestShell, terminalID uint32, target spawnTarget) {
+func (s sockets) request(ctx context.Context, runtime *terminal.Runtime, shell requestShell, terminalID uint32, target spawnTarget) {
 	s.bound.machineTurn.Lock()
 	defer s.bound.machineTurn.Unlock()
-	s.requestInMachineTurn(shell, terminalID, target)
+	s.requestInMachineTurn(ctx, runtime, shell, terminalID, target)
 }
 
-func (s sockets) requestInMachineTurn(shell requestShell, terminalID uint32, target spawnTarget) {
+func (s sockets) requestInMachineTurn(
+	ctx context.Context, runtime *terminal.Runtime, shell requestShell, terminalID uint32, target spawnTarget,
+) {
 	connection, connected := s.connectionOf(target)
 	if !connected {
 		return
 	}
-	shell(remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}, target.remoteDir, spawnEnvironment())
+	reported := workspace.ConfigStates(s.hub, connection)
+	if fitness := reported.Fitness(); !fitness.Fit() {
+		runtime.RefuseSpawn(fitness.Refusal())
+		return
+	}
+	token, err := terminaltoken.Of(ctx, s.store, int(terminalID))
+	if err != nil {
+		slog.ErrorContext(ctx, "terminal could not be given its token", "terminal_id", terminalID, "error", err)
+		runtime.RefuseSpawn(noTokenRefusal)
+		return
+	}
+	pty := remotePTY{connection: connection, terminalID: terminalID, bound: s.bound}
+	if shell(pty, target.remoteDir, spawnEnvironment(reported.Applied(), token)) {
+		s.tokens.Register(int(terminalID), token)
+	}
 }
 
 func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) {
@@ -116,8 +136,9 @@ func (s sockets) serveViewer(writer http.ResponseWriter, request *http.Request) 
 		return
 	case !found:
 		s.terminals.Close(int(terminalID))
+		s.tokens.Unregister(int(terminalID))
 	case connected:
-		s.request(runtime.Start, terminalID, target)
+		s.request(ctx, runtime, runtime.Start, terminalID, target)
 	default:
 		if target.machineID.Valid {
 			s.bound.bindUnlessBound(terminalID, int(target.machineID.Int64))
@@ -160,7 +181,7 @@ func (s sockets) obey(ctx context.Context, runtime *terminal.Runtime, terminalID
 		if err != nil || !found {
 			return
 		}
-		s.request(runtime.Respawn, terminalID, target)
+		s.request(ctx, runtime, runtime.Respawn, terminalID, target)
 	}
 }
 
