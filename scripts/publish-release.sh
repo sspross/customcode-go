@@ -6,7 +6,7 @@ DIST_DIR="${DIST_DIR:-dist}"
 CHANGELOG="${CHANGELOG:-CHANGELOG.md}"
 ASSETS="outpost-linux-amd64 outpost-linux-arm64 outpost-darwin-amd64 outpost-darwin-arm64
 customcode-linux-amd64 customcode-linux-arm64 customcode-darwin-amd64 customcode-darwin-arm64
-SHA256SUMS sbom.cdx.json THIRD_PARTY_NOTICES"
+SHA256SUMS install.sh sbom.cdx.json THIRD_PARTY_NOTICES"
 
 [ "$#" -eq 1 ] || {
 	echo "usage: publish-release.sh <tag>" >&2

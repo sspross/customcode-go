@@ -41,6 +41,7 @@ var releaseAssets = []string{
 	"customcode-darwin-amd64",
 	"customcode-darwin-arm64",
 	"SHA256SUMS",
+	"install.sh",
 	"sbom.cdx.json",
 	"THIRD_PARTY_NOTICES",
 }
@@ -179,6 +180,7 @@ var publishedAssetArguments = []string{
 	"<dist>/customcode-darwin-amd64",
 	"<dist>/customcode-darwin-arm64",
 	"<dist>/SHA256SUMS",
+	"<dist>/install.sh",
 	"<dist>/sbom.cdx.json",
 	"<dist>/THIRD_PARTY_NOTICES",
 }

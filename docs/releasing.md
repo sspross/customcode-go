@@ -4,11 +4,13 @@ Maintainer operations for a release.
 
 ## Release binaries
 
-`make dist VERSION=<version>` writes nine files into `dist/`:
+`make dist VERSION=<version>` writes ten files into `dist/`:
 
 - `outpost-linux-amd64`, `outpost-linux-arm64`, `outpost-darwin-amd64`, `outpost-darwin-arm64`
 - `customcode-linux-amd64`, `customcode-linux-arm64`, `customcode-darwin-amd64`, `customcode-darwin-arm64`
 - `SHA256SUMS`, the SHA-256 checksum of each of the eight binaries
+- `install.sh`, a copy of `scripts/install.sh`: the server install script, which the install
+  command fetches from the release
 
 `make dist` first builds the SPA (`npm ci` in `web/` when `web/node_modules` is missing,
 then `vite build` into `internal/web/dist`) and embeds that build into the four server
@@ -176,8 +178,17 @@ Steps 3 to 5 run only when 1 and 2 passed, so a tag without a changelog section
 publishes nothing. A tag with a hyphen in it (`v0.2.0-rc.1`) becomes a pre-release,
 which GitHub never reports as the latest release.
 
-A release has eleven files: the eight binaries, `SHA256SUMS`, `sbom.cdx.json` and
-`THIRD_PARTY_NOTICES`. Its text is the changelog section, unchanged.
+A release has twelve files: the eight binaries, `SHA256SUMS`, `install.sh`,
+`sbom.cdx.json` and `THIRD_PARTY_NOTICES`. Its text is the changelog section, unchanged.
+
+`install.sh` is the server install script. The install command fetches it from the
+latest stable release (`releases/latest/download/install.sh`), so a run pinned to
+another version with `--version` is still done by the latest script. The script is
+not in `SHA256SUMS`; it is the program that checks the binary against that file. It
+reaches `github.com` and, through the redirect of a release download,
+`release-assets.githubusercontent.com`, the two hosts `docs/what-leaves-your-machines.md`
+lists for it; a test fails an address in the script on any other host. `make test.install`
+runs it in throwaway containers, see `AGENTS.md`.
 
 The checks are the slow part: the race tests take about fifteen minutes on a hosted
 runner (`make test.race` allows `RACE_TEST_TIMEOUT_MINUTES`, 30 by default), so a
