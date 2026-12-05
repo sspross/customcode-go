@@ -123,7 +123,7 @@ type runner struct {
 
 func (collector *Collector) runnerIn(ctx context.Context, directory string) runner {
 	environment := collector.options.Environ()
-	path := valueOf(environment, pathVariable)
+	path := harnessprobe.EnvironmentValue(environment, pathVariable)
 	if collector.options.LoginPath != nil {
 		path = collector.options.LoginPath(ctx)
 	}
@@ -135,16 +135,6 @@ func (collector *Collector) runnerIn(ctx context.Context, directory string) runn
 		gitTimeout:    collector.options.GitTimeout,
 		githubTimeout: collector.options.GitHubTimeout,
 	}
-}
-
-func valueOf(environment []string, name string) string {
-	value := ""
-	for _, entry := range environment {
-		if entryName, entryValue, _ := strings.Cut(entry, "="); entryName == name {
-			value = entryValue
-		}
-	}
-	return value
 }
 
 type finished struct {

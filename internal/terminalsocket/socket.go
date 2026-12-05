@@ -19,13 +19,12 @@ import (
 	"github.com/sspross/customcode-go/internal/store"
 	"github.com/sspross/customcode-go/internal/terminal"
 	"github.com/sspross/customcode-go/internal/terminaltoken"
+	"github.com/sspross/customcode-go/internal/wire"
 	"github.com/sspross/customcode-go/internal/workspace"
 )
 
 const (
 	maxViewerFrameBytes = 1 << 20
-	minWindowSize       = 1
-	maxWindowSize       = 65535
 	notFoundDetail      = "Not Found"
 	resizeType          = "resize"
 	respawnType         = "respawn"
@@ -197,5 +196,5 @@ func (s sockets) obey(ctx context.Context, runtime *terminal.Runtime, terminalID
 }
 
 func clampedWindowSize(reported float64) int {
-	return int(min(max(reported, minWindowSize), maxWindowSize))
+	return int(min(max(reported, wire.MinWindowCells), wire.MaxWindowCells))
 }
