@@ -18,6 +18,12 @@ The server is assembled from registries. A feature adds itself; no central file 
   tokens, the Config Dir store and the gated HTTP client exist once per server. The Config Dir store
   carries its change hook and its content guard on the instance, so a second instance would save
   without reconciling the Machines and without the settings guard.
+- **A REST face reads and refuses through one package** (`internal/restrequest`): the path and query
+  ids, the body read field by field with every finding answered at once, and `restrequest.Refusal`, an
+  error that carries its status and sentence out of a transaction to `restrequest.WriteFailure`. The
+  wire of a refused request is part of the API contract, and three copies of it had already drifted in
+  how a finding's location is typed. A feature keeps only the fields that are its own. A transaction is
+  `Store.InTransaction` in `internal/store`, so a package that speaks no HTTP uses the same one.
 - **The API document is written by hand and the types are generated from it** (`internal/openapi`), for
   the SPA and for Go. A generator in the repository was chosen over a library because generated code
   must pass the comment ban and the server should link no runtime package for it.

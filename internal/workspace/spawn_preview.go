@@ -3,6 +3,8 @@ package workspace
 import (
 	"net/http"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/envvars"
 	"github.com/sspross/customcode-go/internal/harness"
@@ -22,13 +24,13 @@ func (h handlers) appliedHarnessesOf(machineID *int) []harness.Harness {
 }
 
 func (h handlers) previewSpawn(writer http.ResponseWriter, request *http.Request) {
-	projectID, isValid := pathID(writer, request, "project_id")
+	projectID, isValid := restrequest.PathID(writer, request, "project_id")
 	if !isValid {
 		return
 	}
 	project, err := projectByID(request.Context(), h.store.DB(), projectID)
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	maskedVariables, err := envvars.In(h.store).PreviewOverlay(request.Context(), projectID)

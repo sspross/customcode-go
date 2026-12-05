@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/store"
 )
@@ -84,7 +86,7 @@ func itemWithin(ctx context.Context, source queryer, asking caller, itemID int) 
 	restriction, arguments := asking.reach()
 	item, err := scanItem(source.QueryRowContext(ctx, itemColumns+" WHERE id = ?"+restriction, append([]any{itemID}, arguments...)...))
 	if errors.Is(err, sql.ErrNoRows) {
-		return storedItem{}, errNotFound
+		return storedItem{}, restrequest.ErrNotFound
 	}
 	if err != nil {
 		return storedItem{}, fmt.Errorf("read notebook item: %w", err)

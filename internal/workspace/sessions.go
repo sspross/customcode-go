@@ -10,6 +10,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/layout"
@@ -23,7 +25,7 @@ const (
 	layoutField           = "layout"
 )
 
-var errNoMachine = refusal{status: http.StatusConflict, detail: NoMachineDetail}
+var errNoMachine = restrequest.Refusal{Status: http.StatusConflict, Detail: NoMachineDetail}
 
 func terminalIDs(ctx context.Context, transaction *sql.Tx, sessionID int) ([]int, error) {
 	rows, err := transaction.QueryContext(ctx, "SELECT id FROM terminal WHERE session_id = ? ORDER BY created_at, id", sessionID)
@@ -63,12 +65,12 @@ func reconciledSession(sessionID, projectID int, storedLayout string, ids []int)
 }
 
 func (h handlers) openProject(writer http.ResponseWriter, request *http.Request) {
-	projectID, isValid := pathID(writer, request, "project_id")
+	projectID, isValid := restrequest.PathID(writer, request, "project_id")
 	if !isValid {
 		return
 	}
 	var out api.OpenProjectOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		project, err := projectByID(ctx, transaction, projectID)
 		if err != nil {
@@ -103,7 +105,7 @@ func (h handlers) openProject(writer http.ResponseWriter, request *http.Request)
 		return storeLayout(ctx, transaction, sessionID, reconciledLayout)
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusOK, out)
@@ -117,19 +119,19 @@ func storeLayout(ctx context.Context, transaction *sql.Tx, sessionID int, encode
 }
 
 func (h handlers) createTerminal(writer http.ResponseWriter, request *http.Request) {
-	sessionID, isValid := pathID(writer, request, "session_id")
+	sessionID, isValid := restrequest.PathID(writer, request, "session_id")
 	if !isValid {
 		return
 	}
 	var terminalID int64
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		var machineID sql.NullInt64
 		err := transaction.QueryRowContext(ctx,
 			"SELECT project.machine_id FROM session JOIN project ON project.id = session.project_id WHERE session.id = ?", sessionID).
 			Scan(&machineID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return errNotFound
+			return restrequest.ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("read session: %w", err)
@@ -139,7 +141,7 @@ func (h handlers) createTerminal(writer http.ResponseWriter, request *http.Reque
 		}
 		if connection, connected := h.hub.Connection(int(machineID.Int64)); connected {
 			if fitness := ConfigStates(h.hub, connection).Fitness(); !fitness.Fit() {
-				return refusal{status: http.StatusConflict, detail: fitness.Refusal()}
+				return restrequest.Refusal{Status: http.StatusConflict, Detail: fitness.Refusal()}
 			}
 		}
 		inserted, err := transaction.ExecContext(ctx, "INSERT INTO terminal (session_id, created_at) VALUES (?, ?)",
@@ -154,14 +156,14 @@ func (h handlers) createTerminal(writer http.ResponseWriter, request *http.Reque
 		return nil
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusCreated, api.TerminalOut{ID: int(terminalID)})
 }
 
 func (h handlers) deleteTerminal(writer http.ResponseWriter, request *http.Request) {
-	terminalID, isValid := pathID(writer, request, "terminal_id")
+	terminalID, isValid := restrequest.PathID(writer, request, "terminal_id")
 	if !isValid {
 		return
 	}
@@ -172,7 +174,7 @@ func (h handlers) deleteTerminal(writer http.ResponseWriter, request *http.Reque
 }
 
 func (h handlers) saveLayout(writer http.ResponseWriter, request *http.Request) {
-	sessionID, isValid := pathID(writer, request, "session_id")
+	sessionID, isValid := restrequest.PathID(writer, request, "session_id")
 	if !isValid {
 		return
 	}
@@ -181,23 +183,23 @@ func (h handlers) saveLayout(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	var node *layout.Node
-	if raw, sent := body.required(layoutField); sent {
+	if raw, sent := body.Required(layoutField); sent {
 		parsed, err := layout.Parse(raw)
 		if err != nil {
-			body.found(layoutField, "value_error", "Value error, "+err.Error())
+			body.Found("value_error", "Value error, "+err.Error(), layoutField)
 		}
 		node = parsed
 	}
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var out api.OpenProjectOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		var projectID int
 		err := transaction.QueryRowContext(ctx, "SELECT project_id FROM session WHERE id = ?", sessionID).Scan(&projectID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return errNotFound
+			return restrequest.ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("read session: %w", err)
@@ -208,7 +210,7 @@ func (h handlers) saveLayout(writer http.ResponseWriter, request *http.Request) 
 		}
 		for _, paneID := range node.PaneIDs() {
 			if !slices.Contains(ids, paneID) {
-				return refusal{status: http.StatusUnprocessableEntity, detail: foreignTerminalDetail}
+				return restrequest.Refusal{Status: http.StatusUnprocessableEntity, Detail: foreignTerminalDetail}
 			}
 		}
 		encoded, err := json.Marshal(node)
@@ -222,7 +224,7 @@ func (h handlers) saveLayout(writer http.ResponseWriter, request *http.Request) 
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusOK, out)

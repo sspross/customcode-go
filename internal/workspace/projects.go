@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/store"
@@ -36,7 +38,7 @@ func scanProject(row rowScanner) (api.ProjectOut, error) {
 func projectByID(ctx context.Context, source queryer, projectID int) (api.ProjectOut, error) {
 	project, err := scanProject(source.QueryRowContext(ctx, projectColumns+" WHERE project.id = ?", projectID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return api.ProjectOut{}, errNotFound
+		return api.ProjectOut{}, restrequest.ErrNotFound
 	}
 	if err != nil {
 		return api.ProjectOut{}, fmt.Errorf("read project: %w", err)
@@ -50,7 +52,7 @@ func requireMachine(ctx context.Context, source queryer, machineID int) error {
 		return fmt.Errorf("look up machine: %w", err)
 	}
 	if !exists {
-		return errNotFound
+		return restrequest.ErrNotFound
 	}
 	return nil
 }
@@ -92,11 +94,11 @@ func (h handlers) createProject(writer http.ResponseWriter, request *http.Reques
 	name := body.requiredText("name", maxNameCharacters)
 	machineID, _ := body.machineID()
 	remoteDir := body.requiredText("remote_dir", maxRemoteDirCharacter)
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var project api.ProjectOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		if machineID != nil {
 			if err := requireMachine(request.Context(), transaction, *machineID); err != nil {
 				return err
@@ -116,14 +118,14 @@ func (h handlers) createProject(writer http.ResponseWriter, request *http.Reques
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusCreated, project)
 }
 
 func (h handlers) editProject(writer http.ResponseWriter, request *http.Request) {
-	projectID, isValid := pathID(writer, request, "project_id")
+	projectID, isValid := restrequest.PathID(writer, request, "project_id")
 	if !isValid {
 		return
 	}
@@ -134,11 +136,11 @@ func (h handlers) editProject(writer http.ResponseWriter, request *http.Request)
 	machineID, machineSent := body.machineID()
 	color, colorSent := body.color()
 	pinned, pinnedSent := body.pinned()
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var project api.ProjectOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		if _, err := projectByID(ctx, transaction, projectID); err != nil {
 			return err
@@ -168,19 +170,19 @@ func (h handlers) editProject(writer http.ResponseWriter, request *http.Request)
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusOK, project)
 }
 
 func (h handlers) deleteProject(writer http.ResponseWriter, request *http.Request) {
-	projectID, isValid := pathID(writer, request, "project_id")
+	projectID, isValid := restrequest.PathID(writer, request, "project_id")
 	if !isValid {
 		return
 	}
 	var deletedTerminalIDs []int
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		var err error
 		deletedTerminalIDs, err = terminalIDsOfProject(ctx, transaction, projectID)
@@ -196,12 +198,12 @@ func (h handlers) deleteProject(writer http.ResponseWriter, request *http.Reques
 			return fmt.Errorf("delete project: %w", err)
 		}
 		if count == 0 {
-			return errNotFound
+			return restrequest.ErrNotFound
 		}
 		return nil
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	for _, terminalID := range deletedTerminalIDs {
@@ -245,7 +247,7 @@ func (h handlers) deleteRow(writer http.ResponseWriter, request *http.Request, s
 		return false
 	}
 	if count == 0 {
-		writeFailure(writer, request, errNotFound)
+		restrequest.WriteFailure(writer, request, restrequest.ErrNotFound)
 		return false
 	}
 	writer.WriteHeader(http.StatusNoContent)

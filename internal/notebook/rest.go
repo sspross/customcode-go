@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/store"
@@ -28,23 +30,8 @@ type handlers struct {
 	changes *changes
 }
 
-func (h handlers) inTransaction(ctx context.Context, work func(transaction *sql.Tx) error) error {
-	transaction, err := h.store.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	if err := work(transaction); err != nil {
-		_ = transaction.Rollback()
-		return err
-	}
-	if err := transaction.Commit(); err != nil {
-		return fmt.Errorf("commit transaction: %w", err)
-	}
-	return nil
-}
-
 func (h handlers) list(writer http.ResponseWriter, request *http.Request, asking caller) {
-	projectID, isValid := queryID(writer, request, projectIDParameter)
+	projectID, isValid := restrequest.QueryID(writer, request, projectIDParameter)
 	if !isValid {
 		return
 	}
@@ -70,14 +57,14 @@ func (h handlers) create(writer http.ResponseWriter, request *http.Request, aski
 		return
 	}
 	itemType := body.itemType()
-	title := body.text("title", true, 1, maxTitleCharacters)
-	text := body.text("body", false, 0, maxBodyCharacters)
+	title := body.BoundedText("title", true, 1, maxTitleCharacters)
+	text := body.BoundedText("body", false, 0, maxBodyCharacters)
 	projectID, scope := body.projectID(), body.scope()
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var created storedItem
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		targetProjectID, err := asking.targetProjectID(ctx, transaction, scope, projectID, true)
 		if err != nil {
@@ -91,7 +78,7 @@ func (h handlers) create(writer http.ResponseWriter, request *http.Request, aski
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	h.changes.publish(created.ProjectID)
@@ -105,12 +92,12 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 	}
 	todoIDs := body.todoIDs()
 	projectID, scope := body.projectID(), body.scope()
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var reordered []api.NotebookItemOut
 	var targetProjectID *int
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		var err error
 		targetProjectID, err = asking.targetProjectID(ctx, transaction, scope, projectID, false)
@@ -119,7 +106,7 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 		}
 		submitted := slices.Sorted(slices.Values(todoIDs))
 		if len(slices.Compact(slices.Clone(submitted))) != len(submitted) {
-			return refusal{status: http.StatusBadRequest, detail: duplicateTodosDetail}
+			return restrequest.Refusal{Status: http.StatusBadRequest, Detail: duplicateTodosDetail}
 		}
 		current, err := todosOfScope(ctx, transaction, targetProjectID)
 		if err != nil {
@@ -131,7 +118,7 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 		}
 		slices.Sort(currentIDs)
 		if !slices.Equal(currentIDs, submitted) {
-			return refusal{status: http.StatusConflict, detail: staleTodosDetail}
+			return restrequest.Refusal{Status: http.StatusConflict, Detail: staleTodosDetail}
 		}
 		if err := placeTodos(ctx, transaction, todoIDs); err != nil {
 			return err
@@ -140,7 +127,7 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	h.changes.publish(targetProjectID)
@@ -148,7 +135,7 @@ func (h handlers) reorder(writer http.ResponseWriter, request *http.Request, ask
 }
 
 func (h handlers) update(writer http.ResponseWriter, request *http.Request, asking caller) {
-	itemID, isValid := pathID(writer, request, itemIDParameter)
+	itemID, isValid := restrequest.PathID(writer, request, itemIDParameter)
 	if !isValid {
 		return
 	}
@@ -157,9 +144,9 @@ func (h handlers) update(writer http.ResponseWriter, request *http.Request, aski
 		return
 	}
 	itemType := body.itemType()
-	title := body.text("title", true, 1, maxTitleCharacters)
-	text := body.text("body", false, 0, maxBodyCharacters)
-	if body.refused(writer) {
+	title := body.BoundedText("title", true, 1, maxTitleCharacters)
+	text := body.BoundedText("body", false, 0, maxBodyCharacters)
+	if body.Refused(writer) {
 		return
 	}
 	h.changeItem(writer, request, asking, itemID, func(ctx context.Context, transaction *sql.Tx, item storedItem) error {
@@ -168,7 +155,7 @@ func (h handlers) update(writer http.ResponseWriter, request *http.Request, aski
 }
 
 func (h handlers) toggleDone(writer http.ResponseWriter, request *http.Request, asking caller) {
-	itemID, isValid := pathID(writer, request, itemIDParameter)
+	itemID, isValid := restrequest.PathID(writer, request, itemIDParameter)
 	if !isValid {
 		return
 	}
@@ -186,7 +173,7 @@ func (h handlers) changeItem(
 	change func(ctx context.Context, transaction *sql.Tx, item storedItem) error,
 ) {
 	var changed storedItem
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		item, err := itemWithin(ctx, transaction, asking, itemID)
 		if err != nil {
@@ -199,7 +186,7 @@ func (h handlers) changeItem(
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	h.changes.publish(changed.ProjectID)
@@ -207,12 +194,12 @@ func (h handlers) changeItem(
 }
 
 func (h handlers) remove(writer http.ResponseWriter, request *http.Request, asking caller) {
-	itemID, isValid := pathID(writer, request, itemIDParameter)
+	itemID, isValid := restrequest.PathID(writer, request, itemIDParameter)
 	if !isValid {
 		return
 	}
 	var removed storedItem
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		ctx := request.Context()
 		item, err := itemWithin(ctx, transaction, asking, itemID)
 		if err != nil {
@@ -225,7 +212,7 @@ func (h handlers) remove(writer http.ResponseWriter, request *http.Request, aski
 		return nil
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	h.changes.publish(removed.ProjectID)

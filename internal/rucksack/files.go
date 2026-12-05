@@ -1,13 +1,13 @@
 package rucksack
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/sspross/customcode-go/internal/restrequest"
 
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/configpath"
@@ -16,46 +16,16 @@ import (
 )
 
 const (
-	maxBodyBytes         = 8 << 20
-	unparsableBodyDetail = "Cannot parse request body"
-	pathField            = "path"
-	sectionField         = "section"
-	textField            = "text"
-	unitField            = "unit"
-	queryLocation        = "query"
-	bodyLocation         = "body"
+	maxBodyBytes = 8 << 20
+	pathField    = "path"
+	sectionField = "section"
+	textField    = "text"
+	unitField    = "unit"
 )
 
-type validationFinding struct {
-	Type     string   `json:"type"`
-	Location []string `json:"loc"`
-	Message  string   `json:"msg"`
-}
-
-type validationBody struct {
-	Detail []validationFinding `json:"detail"`
-}
-
-type input struct {
-	location string
-	findings []validationFinding
-}
-
-func (i *input) found(name, findingType, message string) {
-	i.findings = append(i.findings, validationFinding{Type: findingType, Location: []string{i.location, name}, Message: message})
-}
-
-func (i *input) refused(writer http.ResponseWriter) bool {
-	if len(i.findings) == 0 {
-		return false
-	}
-	httpserver.WriteJSON(writer, http.StatusUnprocessableEntity, validationBody{Detail: i.findings})
-	return true
-}
-
-func (i *input) section(name string) {
+func foundUnknownSection(given *restrequest.Input, name string) {
 	if !configstore.IsSection(name) {
-		i.found(sectionField, "literal_error", fmt.Sprintf("'%s' is not a section of the Config Dir", name))
+		given.Found("literal_error", fmt.Sprintf("'%s' is not a section of the Config Dir", name), sectionField)
 	}
 }
 
@@ -66,76 +36,56 @@ type entryQuery struct {
 
 func readEntryQuery(writer http.ResponseWriter, request *http.Request) (entryQuery, bool) {
 	query := request.URL.Query()
-	given := &input{location: queryLocation}
+	given := restrequest.NewInput(restrequest.QueryLocation)
 	for _, name := range []string{pathField, sectionField} {
 		if !query.Has(name) {
-			given.found(name, "missing", "Field required")
+			given.Found("missing", "Field required", name)
 		}
 	}
 	if query.Has(sectionField) {
-		given.section(query.Get(sectionField))
+		foundUnknownSection(given, query.Get(sectionField))
 	}
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return entryQuery{}, false
 	}
 	return entryQuery{path: query.Get(pathField), section: query.Get(sectionField)}, true
 }
 
 type body struct {
-	input
-	fields map[string]json.RawMessage
+	*restrequest.Body
 }
 
 func readBody(writer http.ResponseWriter, request *http.Request) (*body, bool) {
-	raw, err := io.ReadAll(http.MaxBytesReader(writer, request.Body, maxBodyBytes))
-	if err != nil || !json.Valid(raw) {
-		httpserver.WriteDetail(writer, http.StatusBadRequest, unparsableBodyDetail)
+	read, isValid := restrequest.ReadBody(writer, request, maxBodyBytes, restrequest.BodyLocation)
+	if !isValid {
 		return nil, false
 	}
-	read := &body{input: input{location: bodyLocation}}
-	if err := json.Unmarshal(raw, &read.fields); err != nil || read.fields == nil {
-		read.found("payload", "model_attributes_type", "Input should be a valid dictionary or object to extract fields from")
-		read.refused(writer)
-		return nil, false
-	}
-	return read, true
+	return &body{Body: read}, true
 }
 
 func (b *body) text(name string, isRequired bool) string {
-	raw, sent := b.fields[name]
-	if !sent {
-		if isRequired {
-			b.found(name, "missing", "Field required")
-		}
-		return ""
-	}
-	var text *string
-	if err := json.Unmarshal(raw, &text); err != nil || text == nil {
-		b.found(name, "string_type", "Input should be a valid string")
-		return ""
-	}
-	return *text
+	text, _ := b.Text(name, isRequired)
+	return text
 }
 
 func (b *body) storePath() string {
 	path := b.text(pathField, true)
-	if _, sent := b.fields[pathField]; !sent {
+	if _, sent := b.Field(pathField); !sent {
 		return ""
 	}
 	switch length := utf8.RuneCountInString(path); {
 	case length < 1:
-		b.found(pathField, "string_too_short", "String should have at least 1 character")
+		b.Found("string_too_short", "String should have at least 1 character", pathField)
 	case length > configpath.MaxPathLength:
-		b.found(pathField, "string_too_long",
-			fmt.Sprintf("String should have at most %d characters", configpath.MaxPathLength))
+		b.Found("string_too_long", fmt.Sprintf("String should have at most %d characters", configpath.MaxPathLength), pathField)
 	}
 	return path
 }
 
 func (b *body) sectionName() string {
 	name := b.text(sectionField, true)
-	if _, sent := b.fields[sectionField]; sent {
-		b.section(name)
+	if _, sent := b.Field(sectionField); sent {
+		foundUnknownSection(&b.Input, name)
 	}
 	return name
 }
@@ -192,7 +142,7 @@ func (h handlers) saveFile(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	text := given.text(textField, true)
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return
 	}
 	if err := h.config.Save(request.Context(), entry.path, text, entry.section); err != nil {
@@ -210,7 +160,7 @@ func (h handlers) createFile(writer http.ResponseWriter, request *http.Request) 
 	path := strings.TrimSpace(given.storePath())
 	section := given.sectionName()
 	text := given.text(textField, false)
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return
 	}
 	if err := h.config.Create(request.Context(), path, text, section); err != nil {
@@ -252,11 +202,10 @@ func (h handlers) override(writer http.ResponseWriter, request *http.Request) {
 	path := given.storePath()
 	section := given.sectionName()
 	unit := configstore.OverrideUnit(given.text(unitField, true))
-	if _, sent := given.fields[unitField]; sent && unit != configstore.UnitFile && unit != configstore.UnitSkill {
-		given.found(unitField, "literal_error",
-			fmt.Sprintf("Input should be '%s' or '%s'", configstore.UnitFile, configstore.UnitSkill))
+	if _, sent := given.Field(unitField); sent && unit != configstore.UnitFile && unit != configstore.UnitSkill {
+		given.Found("literal_error", fmt.Sprintf("Input should be '%s' or '%s'", configstore.UnitFile, configstore.UnitSkill), unitField)
 	}
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return
 	}
 	overridden, err := h.config.Override(request.Context(), path, unit, section)

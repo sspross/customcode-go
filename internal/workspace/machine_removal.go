@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/outposthub"
@@ -50,18 +52,18 @@ func uninstallWanted(writer http.ResponseWriter, request *http.Request) (wanted,
 	}
 	wanted, err := strconv.ParseBool(raw)
 	if err != nil {
-		writeFindings(writer, []validationFinding{{
+		restrequest.WriteFindings(writer, restrequest.Finding{
 			Type:     "bool_parsing",
-			Location: []string{"query", uninstallParameter},
+			Location: []any{restrequest.QueryLocation, uninstallParameter},
 			Message:  "Input should be a valid boolean, unable to interpret input",
-		}})
+		})
 		return false, false
 	}
 	return wanted, true
 }
 
 func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Request) {
-	machineID, isValid := pathID(writer, request, "machine_id")
+	machineID, isValid := restrequest.PathID(writer, request, "machine_id")
 	if !isValid {
 		return
 	}
@@ -72,13 +74,13 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 	removed := api.MachineRemovalOut{UninstallCommand: outpostpath.UninstallCommand}
 	var answered <-chan struct{}
 	stopExpectingTheAnswer := func() {}
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		machine, err := machineByID(request.Context(), transaction, machineID)
 		if err != nil {
 			return err
 		}
 		if machine.ProjectsCount > 0 {
-			return refusal{status: http.StatusConflict, detail: fmt.Sprintf(
+			return restrequest.Refusal{Status: http.StatusConflict, Detail: fmt.Sprintf(
 				"Machine '%s' still has %d Project(s) pointing at it — move or delete them first.", machine.Name, machine.ProjectsCount)}
 		}
 		removal := h.removalOf(transaction, machine)
@@ -96,7 +98,7 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 	})
 	defer stopExpectingTheAnswer()
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	removed.UninstallAcknowledged = removed.UninstallSent && answeredInTime(request.Context(), answered)

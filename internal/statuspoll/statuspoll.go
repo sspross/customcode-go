@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strconv"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/version"
@@ -25,16 +27,6 @@ type Contributor func(ctx context.Context, query Query, status *api.StatusOut) e
 
 type Source func(dependencies httpserver.Dependencies) Contributor
 
-type validationFinding struct {
-	Type     string   `json:"type"`
-	Location []string `json:"loc"`
-	Message  string   `json:"msg"`
-}
-
-type validationBody struct {
-	Detail []validationFinding `json:"detail"`
-}
-
 var registeredSources []Source
 
 func Register(source Source) {
@@ -49,11 +41,7 @@ func NewHandler(dependencies httpserver.Dependencies, sources ...Source) http.Ha
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		query, isValid := queryOf(request)
 		if !isValid {
-			httpserver.WriteJSON(writer, http.StatusUnprocessableEntity, validationBody{Detail: []validationFinding{{
-				Type:     "int_parsing",
-				Location: []string{"query", repoProjectParameter},
-				Message:  "Input should be a valid integer, unable to parse string as an integer",
-			}}})
+			restrequest.WriteFindings(writer, restrequest.UnparsableInteger(restrequest.QueryLocation, repoProjectParameter))
 			return
 		}
 		status := api.StatusOut{Version: version.Version}
