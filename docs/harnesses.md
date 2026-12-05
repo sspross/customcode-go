@@ -51,9 +51,10 @@ not checked.
   what the sandbox refuses, Codex fails the command and never shows blocked.
 - **Codex's "Task is still running" dialog** (Ctrl-C during a turn) does not report
   blocked. The Terminal stays at working.
-- **Pi** was checked against a local stand-in model, because no provider key on the
-  Machine was accepted. A turn that runs to its end goes from working to idle, and
-  Escape during a turn shows idle at once. A turn the provider refuses shows idle.
+- **Pi** was checked against a real model of a hosted provider, after a first check
+  against a local stand-in model. Both gave the same result: a turn that runs to its
+  end goes from working to idle, and Escape during a turn shows idle at once. A turn
+  that runs a tool showed no blocked. A turn the provider refuses shows idle.
 - **A state shorter than the browser's status poll may never be drawn.** A turn that
   ends within about a second can pass without working on the tab.
 - **A killed Harness shows nothing**, whatever it reported last.
