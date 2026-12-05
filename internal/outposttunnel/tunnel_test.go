@@ -474,3 +474,27 @@ func TestARememberedFailureIsKeptUntilAProbeFindsTheTunnelRunning(t *testing.T) 
 	onMachine.probeAgain()
 	onMachine.expectReports(running)
 }
+
+func TestClosingTheTunnelEndsALoginInFlightAndStartsNoLaterStep(t *testing.T) {
+	onMachine := newMachine(t).withCodeOnThePath(codestub.Stub{Login: codestub.WaitsForApproval})
+	onMachine.connect()
+	onMachine.expectReports(tunnelOff)
+	onMachine.tunnel.Apply(enable)
+	onMachine.expectReports(installing, awaitingLogin)
+
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		onMachine.tunnel.Close()
+	}()
+	select {
+	case <-closed:
+	case <-time.After(reportWaitSeconds * time.Second):
+		t.Fatal("the tunnel was not closed while its login waited; the login would run until its own timeout")
+	}
+
+	codestub.ApproveLogin(t, onMachine.dataDirectory())
+	onMachine.tunnel.Apply(restart)
+	onMachine.expectNoReport()
+	onMachine.expectInvocations(loginInvocation)
+}

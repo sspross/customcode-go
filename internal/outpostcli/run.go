@@ -50,7 +50,7 @@ func runCommand() cli.Command {
 
 func run(_ []string, _, stderr io.Writer) int {
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelSetting.EnvVar))}))
-	client, terminals, err := newClient(logger)
+	client, terminals, tunnel, err := newClient(logger)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)
 		return failureExitCode
@@ -60,19 +60,20 @@ func run(_ []string, _, stderr io.Writer) int {
 	UninstallOnRequest(client, outpostservice.ThisMachine, logger, stopListening)
 	_ = client.Run(ctx)
 	terminals.Close()
+	tunnel.Close()
 	logger.Info("stopped")
 	return 0
 }
 
-func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error) {
+func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, *outposttunnel.Tunnel, error) {
 	homeDirectory, _ := os.UserHomeDir()
 	configPath, err := outpost.ConfigPath(os.Getenv, homeDirectory)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	config, err := outpost.LoadConfig(configPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	hostname, _ := os.Hostname()
 	terminals := outpostpty.New(outpostpty.Options{HomeDirectory: homeDirectory, Logger: logger})
@@ -86,7 +87,7 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 		Logger:       logger,
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	terminals.Register(client)
 	registerUpgrades(client, logger)
@@ -96,8 +97,9 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, error
 	configDirs.Register(client, tools.Report)
 	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
 	osupdates.NewReporter(osupdates.ReporterOptions{Machine: osupdates.ThisMachine(), Logger: logger}).Register(client)
-	outposttunnel.New(outposttunnel.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
-	return client, terminals, nil
+	tunnel := outposttunnel.New(outposttunnel.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger})
+	tunnel.Register(client)
+	return client, terminals, tunnel, nil
 }
 
 func runningBinarySHA256(logger *slog.Logger) string {

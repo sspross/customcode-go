@@ -19,6 +19,8 @@ the latest release is supported.
 
 ### Fixed
 
+- Stopping an Outpost that runs in the foreground ends an Editor Tunnel login that is
+  still waiting. Before, the `code` process stayed until its 15 minute limit.
 - The enroll command, in the dialog and from `customcode enroll-command`, fails when
   the install script cannot be downloaded, and runs nothing of a script that arrived
   in part. The `curl ... | sh` form exited 0 in both cases. An enroll command printed
