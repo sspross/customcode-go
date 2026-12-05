@@ -719,8 +719,9 @@ is the DOM.
 ### Editor
 
 CodeMirror 6 (the named `@codemirror/*` packages, never the meta-package): line
-numbers, highlighting for the three languages the store holds (`.md`, `.json`, `.py`),
-bracket matching, active line, ⌘F search.
+numbers, highlighting for Markdown, JSON and Python (`.md`, `.json`, `.py`), bracket
+matching, active line, ⌘F search. The seeded store holds `.md`, `.json` and one `.toml`
+(Codex's `config.toml`), which opens as plain text.
 
 - **Lazily loaded, degrading to a textarea**: one file imports CodeMirror behind
   `React.lazy`; `Suspense` fallback and an error boundary both render the textarea, so

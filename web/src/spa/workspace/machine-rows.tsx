@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { HARNESSES_DOCS_URL, OUTBOUND_DOCS_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
 import { HARNESS_SECTIONS, type HarnessSection } from "@/workspace/config-section";
+import { DocsLink } from "@/workspace/docs-link";
 import {
   type TunnelAction,
   tunnelActions,
@@ -260,15 +261,8 @@ export function NoHarnessNote({ tools }: { tools: Tools | null }) {
       data-testid="machine-no-harness"
     >
       no Harness found: a Terminal opens as a plain shell. See{" "}
-      <a
-        href={HARNESSES_DOCS_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="underline decoration-edge underline-offset-2 hover:text-bright"
-      >
-        the per-Harness table
-      </a>{" "}
-      for what to install.
+      <DocsLink href={HARNESSES_DOCS_URL}>the per-Harness table</DocsLink> for what to
+      install.
     </span>
   );
 }
@@ -433,15 +427,7 @@ export function EditorTunnelRows({
           this Machine from update.code.visualstudio.com, unless the Machine already has
           it, and asks you to log in with GitHub once. Nothing is fetched before you
           press enable. See{" "}
-          <a
-            href={OUTBOUND_DOCS_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="underline decoration-edge underline-offset-2 hover:text-bright"
-          >
-            what leaves your machines
-          </a>
-          .
+          <DocsLink href={OUTBOUND_DOCS_URL}>what leaves your machines</DocsLink>.
         </span>
       )}
       {actions.length > 0 && (

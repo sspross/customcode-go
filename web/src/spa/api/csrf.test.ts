@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { csrfFetch } from "@/api/csrf";
+import {
+  CSRF_COOKIE_NAME,
+  CSRF_FORM_FIELD_NAME,
+  CSRF_HEADER_NAME,
+  csrfFetch,
+} from "@/api/csrf";
+import serverCsrf from "../../../../internal/account/csrf.go?raw";
 
 function stubFetch() {
   const fetchSpy = vi.fn<typeof fetch>(async () => new Response(null));
@@ -47,5 +53,18 @@ describe("csrfFetch called the way openapi-fetch calls it: a Request and no init
     await csrfFetch(original, { cookieJar: "" });
 
     expect(fetchSpy.mock.calls[0][0]).toBe(original);
+  });
+});
+
+describe("the CSRF contract the SPA shares with the server", () => {
+  it.each([
+    ["CSRFCookieName", CSRF_COOKIE_NAME],
+    ["CSRFHeaderName", CSRF_HEADER_NAME],
+    ["CSRFFormFieldName", CSRF_FORM_FIELD_NAME],
+  ])("names %s as internal/account/csrf.go does", (goName, spaValue) => {
+    const declared = new RegExp(`^\\s*${goName}\\s*=\\s*"([^"]*)"$`, "m").exec(
+      serverCsrf,
+    );
+    expect(declared?.[1]).toBe(spaValue);
   });
 });
