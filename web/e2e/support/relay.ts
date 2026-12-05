@@ -9,10 +9,13 @@ import {
 
 const LOOPBACK = "127.0.0.1";
 const OUTPOST_SOCKET_REQUEST = "GET /ws/outpost/";
+const CONFIG_DIR_FETCH_REQUEST = "GET /outpost/config/";
 
 export class Relay {
   private serverPort = 0;
   private outpostsAreCutOff = false;
+  private configDirFetchesAreHeld = false;
+  private readonly heldConfigDirFetches: (() => void)[] = [];
   private readonly connections = new Set<Socket>();
   private readonly outpostConnections = new Set<Socket>();
 
@@ -44,6 +47,19 @@ export class Relay {
     this.outpostsAreCutOff = false;
   }
 
+  holdConfigDirFetches() {
+    this.configDirFetchesAreHeld = true;
+  }
+
+  get heldConfigDirFetchCount(): number {
+    return this.heldConfigDirFetches.length;
+  }
+
+  letConfigDirFetchesThrough() {
+    this.configDirFetchesAreHeld = false;
+    for (const forward of this.heldConfigDirFetches.splice(0)) forward();
+  }
+
   async close(): Promise<void> {
     const closed = once(this.listener, "close");
     this.listener.close();
@@ -61,18 +77,32 @@ export class Relay {
         incoming.destroy();
         return;
       }
-      const outgoing = connect(this.serverPort, LOOPBACK);
-      this.track(outgoing, this.connections);
-      if (fromAnOutpost) {
-        this.track(incoming, this.outpostConnections);
-        this.track(outgoing, this.outpostConnections);
+      const forward = () => this.forward(incoming, firstBytes, fromAnOutpost);
+      const fetchesAConfigDir = firstBytes
+        .toString("latin1")
+        .startsWith(CONFIG_DIR_FETCH_REQUEST);
+      if (fetchesAConfigDir && this.configDirFetchesAreHeld) {
+        incoming.pause();
+        this.heldConfigDirFetches.push(forward);
+        return;
       }
-      incoming.on("close", () => outgoing.destroy());
-      outgoing.on("close", () => incoming.destroy());
-      outgoing.write(firstBytes);
-      incoming.pipe(outgoing);
-      outgoing.pipe(incoming);
+      forward();
     });
+  }
+
+  private forward(incoming: Socket, firstBytes: Buffer, fromAnOutpost: boolean) {
+    const outgoing = connect(this.serverPort, LOOPBACK);
+    this.track(outgoing, this.connections);
+    if (fromAnOutpost) {
+      this.track(incoming, this.outpostConnections);
+      this.track(outgoing, this.outpostConnections);
+    }
+    incoming.on("close", () => outgoing.destroy());
+    outgoing.on("close", () => incoming.destroy());
+    outgoing.write(firstBytes);
+    incoming.pipe(outgoing);
+    outgoing.pipe(incoming);
+    incoming.resume();
   }
 
   private track(connection: Socket, among: Set<Socket>) {

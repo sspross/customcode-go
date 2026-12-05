@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sspross/customcode-go/internal/apitest"
+	"github.com/sspross/customcode-go/internal/fakeoutpost"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outposthub"
@@ -73,8 +74,8 @@ func TestTheRealOutpostSavesTheNewListWhenItReconnectsAfterAURLChange(t *testing
 	hub := outposthub.NewWithTiming(outposthub.Timing{})
 	server := apitest.NewServerWithHub(t, oldName.URL, hub)
 	oldName.serve(server.Handler)
-	before := stack{t: t, server: server, cookies: server.LogIn(t), hub: hub, endpoint: oldName.URL}
-	machine := before.enroll("laptop")
+	before := stack{Stack: fakeoutpost.Stack{T: t, Server: server, Cookies: server.LogIn(t), Endpoint: oldName.URL}, hub: hub}
+	machine := before.Enroll("laptop")
 	configPath := filepath.Join(t.TempDir(), "outpost", "config.json")
 	config := outpost.Config{Endpoints: []string{oldName.URL}, Credential: machine.Credential}
 	if err := outpost.WriteConfig(configPath, config); err != nil {
@@ -85,18 +86,18 @@ func TestTheRealOutpostSavesTheNewListWhenItReconnectsAfterAURLChange(t *testing
 		t.Fatal(err)
 	}
 	before.run(realOutpost{client: client})
-	before.waitUntil("the Outpost connected through the old URL", func() bool { return before.listedMachine(machine.ID).Connected })
+	before.WaitUntil("the Outpost connected through the old URL", func() bool { return before.listedMachine(machine.ID).Connected })
 
 	after := before.restartedWith(httpserver.Dependencies{URL: newName.URL})
-	oldName.serve(after.server.Handler)
-	newName.serve(after.server.Handler)
+	oldName.serve(after.Server.Handler)
+	newName.serve(after.Server.Handler)
 	oldName.dropSockets()
 
-	after.waitUntil("the Outpost's config holds the new list", func() bool {
+	after.WaitUntil("the Outpost's config holds the new list", func() bool {
 		saved, err := outpost.LoadConfig(configPath)
 		return err == nil && reflect.DeepEqual(saved, outpost.Config{Endpoints: []string{newName.URL}, Credential: machine.Credential})
 	})
-	after.waitUntil("the Outpost connected again", func() bool { return after.listedMachine(machine.ID).Connected })
+	after.WaitUntil("the Outpost connected again", func() bool { return after.listedMachine(machine.ID).Connected })
 	if after.reenrollNeeded(machine.ID) {
 		t.Fatal("a Machine that reconnected after the URL change reads reenroll_needed")
 	}

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { LayoutNode, Project } from "@/api/types";
 import { minimizeOthers, type SplitDir, toggleMinified } from "@/workspace/layout";
 import { DOCK_ROW_HEIGHT_PX, SessionView } from "@/workspace/session-view";
+import { TERMINAL_OFFERED, type TerminalOffer } from "@/workspace/terminal-offer";
 
 vi.mock("@/components/terminal/terminal-pane", () => ({
   TerminalPane: () => <div data-testid="terminal-pane-stub" />,
@@ -44,7 +45,15 @@ interface Spies {
   onMinimizeOthers: PaneSpy;
 }
 
-function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
+function Session({
+  layout,
+  spies,
+  terminalOffer = TERMINAL_OFFERED,
+}: {
+  layout: LayoutNode;
+  spies: Spies;
+  terminalOffer?: TerminalOffer;
+}) {
   const [current, setCurrent] = useState(layout);
   return (
     <SessionView
@@ -54,6 +63,7 @@ function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
       sessionLoaded={true}
       machinesLoaded={true}
       hasMachine={true}
+      terminalOffer={terminalOffer}
       focusedTerminalId={7}
       terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
@@ -78,14 +88,19 @@ function Session({ layout, spies }: { layout: LayoutNode; spies: Spies }) {
   );
 }
 
-function renderSession(layout: LayoutNode): { container: HTMLElement; spies: Spies } {
+function renderSession(
+  layout: LayoutNode,
+  terminalOffer: TerminalOffer = TERMINAL_OFFERED,
+): { container: HTMLElement; spies: Spies } {
   const spies: Spies = {
     onSplit: vi.fn<(terminalId: number, dir: SplitDir) => void>(),
     onClose: vi.fn<(terminalId: number) => void>(),
     onToggleMinified: vi.fn<(terminalId: number) => void>(),
     onMinimizeOthers: vi.fn<(terminalId: number) => void>(),
   };
-  const { container } = render(<Session layout={layout} spies={spies} />);
+  const { container } = render(
+    <Session layout={layout} spies={spies} terminalOffer={terminalOffer} />,
+  );
   return { container, spies };
 }
 
@@ -127,6 +142,19 @@ describe("SessionView pane header", () => {
     expect(
       within(pane(container, false)).queryByTestId("pane-split-horizontal"),
     ).not.toBeNull();
+  });
+
+  it("holds the split back, saying why, while the Machine applies its config", () => {
+    const { container, spies } = renderSession(LIVE_PANE, {
+      kind: "applying",
+      notice: "orbit is applying its config",
+    });
+
+    const split = within(pane(container, false)).getByTestId("pane-split-horizontal");
+    expect(split).toHaveProperty("disabled", true);
+    expect(split).toHaveProperty("title", "orbit is applying its config");
+    fireEvent.click(split);
+    expect(spies.onSplit).not.toHaveBeenCalled();
   });
 
   it("splits the pane stacked, and nothing else, on click", () => {
@@ -231,6 +259,7 @@ it("drops a pending single restore when its Terminal leaves the layout", () => {
       sessionLoaded={true}
       machinesLoaded={true}
       hasMachine={true}
+      terminalOffer={TERMINAL_OFFERED}
       focusedTerminalId={8}
       terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
@@ -272,6 +301,7 @@ function renderEmptyState({
   onAddMachine = () => {},
   onNewProject = () => {},
   onOpenTerminal = () => {},
+  terminalOffer = TERMINAL_OFFERED,
 }: {
   project: Project | null;
   machinesLoaded?: boolean;
@@ -279,6 +309,7 @@ function renderEmptyState({
   onAddMachine?: () => void;
   onNewProject?: () => void;
   onOpenTerminal?: () => void;
+  terminalOffer?: TerminalOffer;
 }): HTMLElement {
   return render(
     <SessionView
@@ -288,6 +319,7 @@ function renderEmptyState({
       sessionLoaded={true}
       machinesLoaded={machinesLoaded}
       hasMachine={hasMachine}
+      terminalOffer={terminalOffer}
       focusedTerminalId={null}
       terminalAgentState={() => undefined}
       onFocusTerminal={() => {}}
@@ -350,6 +382,55 @@ describe("SessionView empty states", () => {
     expect(buttonLabels(container)).toEqual(["Open a Terminal"]);
     fireEvent.click(within(container).getByRole("button"));
     expect(onOpenTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds Open a Terminal back, saying why, while the Machine applies its config", () => {
+    const onOpenTerminal = vi.fn();
+    const container = renderEmptyState({
+      project: PROJECT,
+      hasMachine: true,
+      onOpenTerminal,
+      terminalOffer: { kind: "applying", notice: "orbit is applying its config" },
+    });
+
+    const waiting = within(container).getByTestId("session-terminal-waits");
+    expect(waiting.textContent).toContain("orbit is applying its config");
+    expect(waiting.getAttribute("data-waits-for")).toBe("applying");
+    const open = within(container).getByTestId("session-open-terminal");
+    expect(open).toHaveProperty("disabled", true);
+    fireEvent.click(open);
+    expect(onOpenTerminal).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's sentence instead of a spinner after a failed apply", () => {
+    const container = renderEmptyState({
+      project: PROJECT,
+      hasMachine: true,
+      terminalOffer: {
+        kind: "failed",
+        notice: "This Machine's Config Dir did not land. Pi: disk full",
+      },
+    });
+
+    const waiting = within(container).getByTestId("session-terminal-waits");
+    expect(waiting.textContent).toBe(
+      "This Machine's Config Dir did not land. Pi: disk full",
+    );
+    expect(waiting.getAttribute("data-waits-for")).toBe("failed");
+    expect(within(container).getByTestId("session-open-terminal")).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("says nothing beside Open a Terminal on a Machine that is fit", () => {
+    const container = renderEmptyState({ project: PROJECT, hasMachine: true });
+
+    expect(within(container).queryByTestId("session-terminal-waits")).toBeNull();
+    expect(within(container).getByTestId("session-open-terminal")).toHaveProperty(
+      "disabled",
+      false,
+    );
   });
 
   it("names no next action before the Machines are known", () => {

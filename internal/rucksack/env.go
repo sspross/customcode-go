@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/envvars"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -69,41 +71,41 @@ func writeEnvFailure(writer http.ResponseWriter, request *http.Request, err erro
 func readEnvID(writer http.ResponseWriter, request *http.Request) (int, bool) {
 	id, err := strconv.Atoi(request.PathValue(envIDSegment))
 	if err != nil {
-		given := &input{location: pathLocation}
-		given.found(envIDSegment, integerFindingType, integerFindingText)
-		given.refused(writer)
+		given := restrequest.NewInput(restrequest.PathLocation)
+		given.Found(integerFindingType, integerFindingText, envIDSegment)
+		given.Refused(writer)
 		return 0, false
 	}
 	return id, true
 }
 
 func (b *body) flag(name string) bool {
-	raw, sent := b.fields[name]
+	raw, sent := b.Field(name)
 	if !sent {
 		return false
 	}
 	var flag *bool
 	if err := json.Unmarshal(raw, &flag); err != nil || flag == nil {
-		b.found(name, "bool_type", "Input should be a valid boolean")
+		b.Found("bool_type", "Input should be a valid boolean", name)
 		return false
 	}
 	return *flag
 }
 
 func (b *body) integers(name string) []int {
-	raw, sent := b.fields[name]
+	raw, sent := b.Field(name)
 	if !sent {
 		return nil
 	}
 	var numbers []*int
 	if err := json.Unmarshal(raw, &numbers); err != nil || numbers == nil {
-		b.found(name, "list_type", "Input should be a valid list of integers")
+		b.Found("list_type", "Input should be a valid list of integers", name)
 		return nil
 	}
 	integers := make([]int, 0, len(numbers))
 	for _, number := range numbers {
 		if number == nil {
-			b.found(name, "int_type", "Input should be a valid integer")
+			b.Found("int_type", "Input should be a valid integer", name)
 			return nil
 		}
 		integers = append(integers, *number)
@@ -117,18 +119,18 @@ func readEnvDraft(writer http.ResponseWriter, request *http.Request) (envvars.Dr
 		return envvars.Draft{}, false
 	}
 	draft := envvars.Draft{Name: sent.text(nameField, true), Value: sent.text(valueField, false), Secret: sent.flag(secretField)}
-	if _, hasName := sent.fields[nameField]; hasName {
+	if _, hasName := sent.Field(nameField); hasName {
 		switch length := utf8.RuneCountInString(draft.Name); {
 		case length < 1:
-			sent.found(nameField, tooShortFindingType, "String should have at least 1 character")
+			sent.Found(tooShortFindingType, "String should have at least 1 character", nameField)
 		case length > envvars.MaxNameCharacters:
-			sent.found(nameField, tooLongFindingType, fmt.Sprintf("String should have at most %d characters", envvars.MaxNameCharacters))
+			sent.Found(tooLongFindingType, fmt.Sprintf("String should have at most %d characters", envvars.MaxNameCharacters), nameField)
 		}
 	}
 	if utf8.RuneCountInString(draft.Value) > envvars.MaxValueCharacters {
-		sent.found(valueField, tooLongFindingType, fmt.Sprintf("String should have at most %d characters", envvars.MaxValueCharacters))
+		sent.Found(tooLongFindingType, fmt.Sprintf("String should have at most %d characters", envvars.MaxValueCharacters), valueField)
 	}
-	return draft, !sent.refused(writer)
+	return draft, !sent.Refused(writer)
 }
 
 func (h handlers) createEnvVariable(writer http.ResponseWriter, request *http.Request) {
@@ -175,7 +177,7 @@ func (h handlers) setEnvVariableProjects(writer http.ResponseWriter, request *ht
 		return
 	}
 	projectIDs := sent.integers(projectIDsField)
-	if sent.refused(writer) {
+	if sent.Refused(writer) {
 		return
 	}
 	reaching, err := h.env.SetProjects(request.Context(), id, projectIDs)

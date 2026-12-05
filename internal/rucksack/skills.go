@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/configstore"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -19,7 +21,6 @@ const (
 	refField            = "ref"
 	forSourceIDField    = "for_source_id"
 	skillNamesField     = "skill_names"
-	pathLocation        = "path"
 	maxRepoFieldLength  = 200
 	integerFindingType  = "int_parsing"
 	integerFindingText  = "Input should be a valid integer, unable to parse string as an integer"
@@ -32,37 +33,37 @@ const (
 
 func (b *body) boundedText(name string, isRequired bool, minLength int) string {
 	text := b.text(name, isRequired)
-	if _, sent := b.fields[name]; !sent {
+	if _, sent := b.Field(name); !sent {
 		return text
 	}
 	switch length := utf8.RuneCountInString(text); {
 	case length < minLength:
-		b.found(name, tooShortFindingType, fmt.Sprintf("String should have at least %d character", minLength))
+		b.Found(tooShortFindingType, fmt.Sprintf("String should have at least %d character", minLength), name)
 	case length > maxRepoFieldLength:
-		b.found(name, tooLongFindingType, fmt.Sprintf("String should have at most %d characters", maxRepoFieldLength))
+		b.Found(tooLongFindingType, fmt.Sprintf("String should have at most %d characters", maxRepoFieldLength), name)
 	}
 	return text
 }
 
 func (b *body) skillNames() []string {
-	raw, sent := b.fields[skillNamesField]
+	raw, sent := b.Field(skillNamesField)
 	if !sent {
-		b.found(skillNamesField, "missing", "Field required")
+		b.Found("missing", "Field required", skillNamesField)
 		return nil
 	}
 	var names []*string
 	if err := json.Unmarshal(raw, &names); err != nil || names == nil {
-		b.found(skillNamesField, "list_type", "Input should be a valid list")
+		b.Found("list_type", "Input should be a valid list", skillNamesField)
 		return nil
 	}
 	if len(names) == 0 {
-		b.found(skillNamesField, "too_short", "List should have at least 1 item after validation, not 0")
+		b.Found("too_short", "List should have at least 1 item after validation, not 0", skillNamesField)
 		return nil
 	}
 	texts := make([]string, 0, len(names))
 	for _, name := range names {
 		if name == nil {
-			b.found(skillNamesField, "string_type", "Input should be a valid string")
+			b.Found("string_type", "Input should be a valid string", skillNamesField)
 			return nil
 		}
 		texts = append(texts, *name)
@@ -78,9 +79,9 @@ func parsedSourceID(text string) (int64, bool) {
 func readSourceID(writer http.ResponseWriter, request *http.Request) (int64, bool) {
 	id, isInteger := parsedSourceID(request.PathValue(sourceIDSegment))
 	if !isInteger {
-		given := &input{location: pathLocation}
-		given.found(sourceIDSegment, integerFindingType, integerFindingText)
-		given.refused(writer)
+		given := restrequest.NewInput(restrequest.PathLocation)
+		given.Found(integerFindingType, integerFindingText, sourceIDSegment)
+		given.Refused(writer)
 		return 0, false
 	}
 	return id, true
@@ -94,19 +95,19 @@ type offerQuery struct {
 
 func readOfferQuery(writer http.ResponseWriter, request *http.Request) (offerQuery, bool) {
 	query := request.URL.Query()
-	given := &input{location: queryLocation}
+	given := restrequest.NewInput(restrequest.QueryLocation)
 	asked := offerQuery{ownerRepo: query.Get(ownerRepoField), ref: query.Get(refField), askingSourceID: noAskingSource}
 	if !query.Has(ownerRepoField) {
-		given.found(ownerRepoField, "missing", "Field required")
+		given.Found("missing", "Field required", ownerRepoField)
 	}
 	if query.Has(forSourceIDField) {
 		id, isInteger := parsedSourceID(query.Get(forSourceIDField))
 		if !isInteger {
-			given.found(forSourceIDField, integerFindingType, integerFindingText)
+			given.Found(integerFindingType, integerFindingText, forSourceIDField)
 		}
 		asked.askingSourceID = id
 	}
-	return asked, !given.refused(writer)
+	return asked, !given.Refused(writer)
 }
 
 func (h handlers) skillSourcesOut(ctx context.Context) ([]api.SkillSourceOut, error) {
@@ -204,7 +205,7 @@ func (h handlers) importSkills(writer http.ResponseWriter, request *http.Request
 	ownerRepo := given.boundedText(ownerRepoField, true, 1)
 	ref := given.boundedText(refField, false, 0)
 	skillNames := given.skillNames()
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return
 	}
 	archive, err := h.fetchArchive(request.Context(), ownerRepo, ref)
@@ -239,7 +240,7 @@ func (h handlers) updateSkillSource(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	skillNames := given.skillNames()
-	if given.refused(writer) {
+	if given.Refused(writer) {
 		return
 	}
 	source, found, err := h.config.SkillSource(request.Context(), sourceID)

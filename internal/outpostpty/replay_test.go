@@ -1,11 +1,12 @@
 package outpostpty_test
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
-	"time"
 
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -128,16 +129,14 @@ func TestAnExitWhileDisconnectedIsAnnouncedWithItsCodeInTheNextHelloOnly(t *test
 
 func waitUntilTerminalExited(t *testing.T, server *stubServer, terminalID uint32) {
 	t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
+	waittest.Until(t, fmt.Sprintf("terminal %d exited", terminalID), func() bool {
 		for _, announced := range server.manager.Terminals() {
 			if announced.TerminalID == terminalID && !announced.Alive {
-				return
+				return true
 			}
 		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	t.Fatalf("terminal %d did not exit", terminalID)
+		return false
+	})
 }
 
 func TestAnExitBetweenTheHelloAndTheAttachIsReportedBehindTheReplay(t *testing.T) {
@@ -170,14 +169,9 @@ func TestAnExitBetweenTheHelloAndTheAttachIsReportedBehindTheReplay(t *testing.T
 
 func waitUntilNoTerminalIsLeft(t *testing.T, server *stubServer) {
 	t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if len(server.manager.Terminals()) == 0 {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
+	if !waittest.HoldsWithin(waittest.DefaultWait, func() bool { return len(server.manager.Terminals()) == 0 }) {
+		t.Fatalf("terminals after the exit: %#v", server.manager.Terminals())
 	}
-	t.Fatalf("terminals after the exit: %#v", server.manager.Terminals())
 }
 
 func TestAttachForAnUnknownTerminalIsIgnored(t *testing.T) {

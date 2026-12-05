@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useOpenedProject } from "@/queries/use-projects";
+import { useCreateTerminal, useOpenedProject } from "@/queries/use-projects";
 
 type OpenCall = (
   path: string,
@@ -192,4 +192,35 @@ it("reports a refused open as failed, without a retry", async () => {
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(post).toHaveBeenCalledOnce();
+});
+
+it("asks for the status again when the server refuses a Terminal", async () => {
+  post.mockResolvedValue({
+    error: { detail: "This Machine has not reported an applied Config Dir yet." },
+  });
+  const queryClient = new QueryClient();
+  let statusFetches = 0;
+  await queryClient.fetchQuery({
+    queryKey: ["status", null],
+    queryFn: () => ++statusFetches,
+  });
+  const invalidated = vi.spyOn(queryClient, "invalidateQueries");
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useCreateTerminal(10), { wrapper });
+
+  const refusals: string[] = [];
+  act(() => {
+    result.current.mutate(undefined, {
+      onError: (error) => refusals.push(error.message),
+    });
+  });
+
+  await waitFor(() =>
+    expect(refusals).toEqual([
+      "This Machine has not reported an applied Config Dir yet.",
+    ]),
+  );
+  expect(invalidated).toHaveBeenCalledWith({ queryKey: ["status"] });
 });

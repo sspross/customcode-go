@@ -369,6 +369,25 @@ Terminal**. The Sidebar's header + buttons stay, as the way to add a second one.
 the Machine list has loaded the main area shows no button, so the first paint never
 names the wrong step.
 
+**A next action the server would refuse waits, and says what it waits for.** Right
+after a Machine connects its Config Dirs are still being applied, and the server
+refuses a Terminal until they landed. The button stays where it is, disabled, with one
+dim line above it, so the next step is still named and nothing moves when it becomes
+available:
+
+- applies pending: the mark spinner and "`<machine>` is applying its config";
+- applies pending behind an outdated Outpost (nothing is applied until it is upgraded):
+  "`<machine>`'s Outpost is outdated. Its config applies once it is upgraded on the
+  Machine's page.";
+- an apply failed: the server's own sentence with the Harness and its error, in
+  `danger`.
+
+A pane's split button is disabled in the same states with that line as its title, and
+the split shortcut shows it as a toast. The state is the server's verdict (`fitness`
+on the Machine and in the status poll), never derived in the browser. This is the one
+place an empty state carries copy above its button: the label alone cannot say why it
+does not react.
+
 ## File drops
 
 A file dragged or ⌘V-pasted onto a pane is uploaded to the server, fetched by the
@@ -700,8 +719,9 @@ is the DOM.
 ### Editor
 
 CodeMirror 6 (the named `@codemirror/*` packages, never the meta-package): line
-numbers, highlighting for the three languages the store holds (`.md`, `.json`, `.py`),
-bracket matching, active line, ⌘F search.
+numbers, highlighting for Markdown, JSON and Python (`.md`, `.json`, `.py`), bracket
+matching, active line, ⌘F search. The seeded store holds `.md`, `.json` and one `.toml`
+(Codex's `config.toml`), which opens as plain text.
 
 - **Lazily loaded, degrading to a textarea**: one file imports CodeMirror behind
   `React.lazy`; `Suspense` fallback and an error boundary both render the textarea, so

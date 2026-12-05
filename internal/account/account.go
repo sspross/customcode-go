@@ -118,36 +118,31 @@ func CreateWithSetupToken(ctx context.Context, opened *store.Store, token, usern
 	if err != nil {
 		return "", err
 	}
-	transaction, err := opened.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return "", fmt.Errorf("create account: %w", err)
-	}
-	defer func() { _ = transaction.Rollback() }()
-	valid, err = setupTokenIsStored(ctx, transaction, token)
+	err = opened.InTransaction(ctx, func(transaction *sql.Tx) error {
+		valid, err := setupTokenIsStored(ctx, transaction, token)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return ErrSetupLinkInvalid
+		}
+		now := store.Timestamp(time.Now())
+		if _, err := transaction.ExecContext(ctx, "DELETE FROM web_session"); err != nil {
+			return fmt.Errorf("end sessions: %w", err)
+		}
+		if _, err := transaction.ExecContext(ctx,
+			`INSERT INTO account (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)
+			 ON CONFLICT (id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash`,
+			onlyAccountID, username, passwordHash, now); err != nil {
+			return fmt.Errorf("store account: %w", err)
+		}
+		if _, err := transaction.ExecContext(ctx, "DELETE FROM setup_token"); err != nil {
+			return fmt.Errorf("consume setup token: %w", err)
+		}
+		return insertSession(ctx, transaction, sessionToken, now)
+	})
 	if err != nil {
 		return "", err
-	}
-	if !valid {
-		return "", ErrSetupLinkInvalid
-	}
-	now := store.Timestamp(time.Now())
-	if _, err := transaction.ExecContext(ctx, "DELETE FROM web_session"); err != nil {
-		return "", fmt.Errorf("end sessions: %w", err)
-	}
-	if _, err := transaction.ExecContext(ctx,
-		`INSERT INTO account (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)
-		 ON CONFLICT (id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash`,
-		onlyAccountID, username, passwordHash, now); err != nil {
-		return "", fmt.Errorf("store account: %w", err)
-	}
-	if _, err := transaction.ExecContext(ctx, "DELETE FROM setup_token"); err != nil {
-		return "", fmt.Errorf("consume setup token: %w", err)
-	}
-	if err := insertSession(ctx, transaction, sessionToken, now); err != nil {
-		return "", err
-	}
-	if err := transaction.Commit(); err != nil {
-		return "", fmt.Errorf("create account: %w", err)
 	}
 	return sessionToken, nil
 }

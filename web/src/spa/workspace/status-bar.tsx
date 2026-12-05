@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { readCsrfCookie } from "@/api/csrf";
+import { CSRF_FORM_FIELD_NAME, readCsrfCookie } from "@/api/csrf";
 import { NotebookIcon } from "@/workspace/icons";
 import { ShortcutsModal } from "@/workspace/shortcuts-modal";
 import type { SidebarView } from "@/workspace/sidebar-view";
@@ -173,7 +173,7 @@ function LogoutForm() {
   const csrfToken = readCsrfCookie() ?? "";
   return (
     <form method="post" action="/accounts/logout/">
-      <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken} />
+      <input type="hidden" name={CSRF_FORM_FIELD_NAME} value={csrfToken} />
       <button type="submit" className="hover:text-mid">
         log out
       </button>

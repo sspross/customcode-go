@@ -32,9 +32,9 @@ func (clock *movedClock) advanceSeconds(seconds int) {
 func TestAPendingDropLeavesTheLedgerAndTheSpoolAfterAnHour(t *testing.T) {
 	clock := moveTheClock(t)
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	stack.connect(laptop)
+	stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 
 	clock.advanceSeconds(3600)
@@ -57,9 +57,9 @@ func TestAPendingDropLeavesTheLedgerAndTheSpoolAfterAnHour(t *testing.T) {
 func TestASettledDropLeavesTheLedgerAfterFiveMinutes(t *testing.T) {
 	clock := moveTheClock(t)
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 	clock.advanceSeconds(3000)
 	outpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), OK: true, Path: "/tmp/shot.png"})

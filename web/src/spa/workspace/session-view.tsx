@@ -14,6 +14,7 @@ import {
   OPEN_A_TERMINAL,
 } from "@/workspace/next-action";
 import { type PlacedDivider, placeLayout, type Rect } from "@/workspace/place-layout";
+import type { TerminalOffer } from "@/workspace/terminal-offer";
 import { useSplitDrag } from "@/workspace/use-split-drag";
 
 export const DOCK_ROW_HEIGHT_PX = 23;
@@ -26,6 +27,7 @@ interface SessionViewProps {
   sessionLoaded: boolean;
   machinesLoaded: boolean;
   hasMachine: boolean;
+  terminalOffer: TerminalOffer;
   focusedTerminalId: number | null;
   terminalAgentState: (terminalId: number) => AgentState | undefined;
   onFocusTerminal: (terminalId: number) => void;
@@ -49,6 +51,7 @@ export function SessionView({
   sessionLoaded,
   machinesLoaded,
   hasMachine,
+  terminalOffer,
   focusedTerminalId,
   terminalAgentState,
   onFocusTerminal,
@@ -133,7 +136,9 @@ export function SessionView({
   }
   if (!layout) {
     if (sessionLoaded) {
-      return <EmptySession onOpenTerminal={onOpenTerminal} />;
+      return (
+        <EmptySession terminalOffer={terminalOffer} onOpenTerminal={onOpenTerminal} />
+      );
     }
     return (
       <div className="flex flex-1 items-center justify-center">
@@ -169,6 +174,7 @@ export function SessionView({
           <div key={terminalId} className="absolute overflow-hidden" style={style}>
             <Pane
               project={project}
+              terminalOffer={terminalOffer}
               terminalId={terminalId}
               focused={terminalId === focusedTerminalId}
               agentState={terminalAgentState(terminalId)}
@@ -208,17 +214,41 @@ export function SessionView({
   );
 }
 
-function EmptySession({ onOpenTerminal }: { onOpenTerminal: () => void }) {
+function EmptySession({
+  terminalOffer,
+  onOpenTerminal,
+}: {
+  terminalOffer: TerminalOffer;
+  onOpenTerminal: () => void;
+}) {
+  const waits = terminalOffer.kind !== "open";
   return (
     <div
-      className="flex flex-1 items-center justify-center"
+      className="flex flex-1 flex-col items-center justify-center gap-2.5"
       data-testid="session-empty"
     >
+      {terminalOffer.kind !== "open" && (
+        <p
+          data-testid="session-terminal-waits"
+          data-waits-for={terminalOffer.kind}
+          className={cn(
+            "flex max-w-[420px] items-center gap-1.5 px-4 text-center text-[11px]",
+            terminalOffer.kind === "failed" ? "text-danger" : "text-dim",
+          )}
+        >
+          {terminalOffer.kind === "applying" && <MarkSpinner />}
+          <span>{terminalOffer.notice}</span>
+        </p>
+      )}
       <button
         type="button"
         onClick={onOpenTerminal}
+        disabled={waits}
         data-testid="session-open-terminal"
-        className="rounded-[7px] border border-primary-edge bg-primary px-3.5 py-1.5 text-xs text-primary-foreground hover:bg-primary-hover"
+        className={cn(
+          "rounded-[7px] border border-primary-edge bg-primary px-3.5 py-1.5 text-xs text-primary-foreground",
+          waits ? "cursor-not-allowed opacity-40" : "hover:bg-primary-hover",
+        )}
       >
         {OPEN_A_TERMINAL}
       </button>
@@ -342,6 +372,7 @@ function DividerHandle({
 
 function Pane({
   project,
+  terminalOffer,
   terminalId,
   focused,
   agentState,
@@ -355,6 +386,7 @@ function Pane({
   onDropFiles,
 }: {
   project: Project;
+  terminalOffer: TerminalOffer;
   terminalId: number;
   focused: boolean;
   agentState: AgentState | undefined;
@@ -430,8 +462,13 @@ function Pane({
             {label}
             <div className="flex-1" />
             <PaneButton
-              title="Split horizontal ⇧⌘D"
+              title={
+                terminalOffer.kind === "open"
+                  ? "Split horizontal ⇧⌘D"
+                  : terminalOffer.notice
+              }
               testId="pane-split-horizontal"
+              disabled={terminalOffer.kind !== "open"}
               onClick={() => onSplit(terminalId, "col")}
             >
               ⊟

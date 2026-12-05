@@ -69,21 +69,6 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func (v Variables) inTransaction(ctx context.Context, work func(transaction *sql.Tx) error) error {
-	transaction, err := v.store.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	if err := work(transaction); err != nil {
-		_ = transaction.Rollback()
-		return err
-	}
-	if err := transaction.Commit(); err != nil {
-		return fmt.Errorf("commit transaction: %w", err)
-	}
-	return nil
-}
-
 func reach(ctx context.Context, source queryer) (map[int][]int, error) {
 	rows, err := source.QueryContext(ctx, "SELECT env_var_id, project_id FROM env_var_project ORDER BY project_id")
 	if err != nil {
@@ -178,7 +163,7 @@ func (v Variables) Create(ctx context.Context, draft Draft) error {
 	if spawnenv.IsReserved(draft.Name) {
 		return ReservedNameError{Name: draft.Name}
 	}
-	return v.inTransaction(ctx, func(transaction *sql.Tx) error {
+	return v.store.InTransaction(ctx, func(transaction *sql.Tx) error {
 		if err := refuseATakenName(ctx, transaction, draft.Name, idOfNoVariable); err != nil {
 			return err
 		}
@@ -196,7 +181,7 @@ func (v Variables) Update(ctx context.Context, id int, draft Draft) (Variable, e
 		return Variable{}, ReservedNameError{Name: draft.Name}
 	}
 	var updated Variable
-	err := v.inTransaction(ctx, func(transaction *sql.Tx) error {
+	err := v.store.InTransaction(ctx, func(transaction *sql.Tx) error {
 		stored, err := byID(ctx, transaction, id)
 		if err != nil {
 			return err
@@ -236,7 +221,7 @@ func (v Variables) Delete(ctx context.Context, id int) error {
 func (v Variables) SetProjects(ctx context.Context, id int, projectIDs []int) (Variable, error) {
 	wanted := slices.Compact(slices.Sorted(slices.Values(projectIDs)))
 	var reaching Variable
-	err := v.inTransaction(ctx, func(transaction *sql.Tx) error {
+	err := v.store.InTransaction(ctx, func(transaction *sql.Tx) error {
 		if _, err := byID(ctx, transaction, id); err != nil {
 			return err
 		}

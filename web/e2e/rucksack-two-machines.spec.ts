@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createAccount } from "./support/account";
 import type { Machine } from "./support/machine";
 import { enrollCommandFor, type RunningServer } from "./support/server";
+import { openTheFirstTerminal } from "./support/terminal";
 import { expect, test } from "./support/test";
 
 const HEALTHY_MACHINE = "laptop";
@@ -164,7 +165,7 @@ async function openATerminalOn(page: Page, machineName: string): Promise<void> {
     .selectOption({ label: machineName });
   await page.getByLabel("Remote directory").fill("~");
   await page.getByRole("button", { name: "Add Project" }).click();
-  await page.getByTestId("session-open-terminal").click();
+  await openTheFirstTerminal(page);
   await expect(page.getByTestId("terminal-pane")).toBeVisible();
 }
 

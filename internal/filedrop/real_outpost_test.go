@@ -2,12 +2,10 @@ package filedrop_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
 	"github.com/sspross/customcode-go/internal/outpost"
@@ -15,13 +13,13 @@ import (
 )
 
 func (s stack) runRealOutpost(machine fakeoutpost.Machine, homeDirectory string) {
-	s.t.Helper()
+	s.T.Helper()
 	client, err := outpost.New(
-		outpost.Config{Endpoints: []string{s.endpoint}, Credential: machine.Credential},
+		outpost.Config{Endpoints: []string{s.Endpoint}, Credential: machine.Credential},
 		outpost.Options{Hostname: machine.Name},
 	)
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	outpostdrop.New(outpostdrop.Options{HomeDirectory: homeDirectory}).Register(client)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -30,32 +28,16 @@ func (s stack) runRealOutpost(machine fakeoutpost.Machine, homeDirectory string)
 		defer close(stopped)
 		_ = client.Run(ctx)
 	}()
-	s.t.Cleanup(func() {
+	s.T.Cleanup(func() {
 		cancel()
 		<-stopped
 	})
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		var machines []struct {
-			ID        int  `json:"id"`
-			Connected bool `json:"connected"`
-		}
-		if err := json.Unmarshal([]byte(s.server.Get("/api/machines", s.cookies...).Body), &machines); err != nil {
-			s.t.Fatal(err)
-		}
-		for _, listed := range machines {
-			if listed.ID == machine.ID && listed.Connected {
-				return
-			}
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	s.t.Fatalf("timed out waiting until machine %d is connected", machine.ID)
+	s.WaitUntilConnected(machine)
 }
 
 func TestTheRealOutpostFetchesADropWritesItAndItsPathIsTyped(t *testing.T) {
 	stack := newStackDroppingInto(t, "~/dropped")
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
 	homeDirectory := t.TempDir()

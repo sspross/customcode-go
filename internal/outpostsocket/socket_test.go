@@ -16,8 +16,8 @@ import (
 
 func TestHelloOKIsTheFirstFrameAndCarriesTheServerVersionAndTheEndpointList(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
-	outpost := fakeoutpost.Dial(t, stack.endpoint)
+	machine := stack.Enroll("laptop")
+	outpost := fakeoutpost.Dial(t, stack.Endpoint)
 
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: "laptop"})
 
@@ -29,13 +29,13 @@ func TestHelloOKIsTheFirstFrameAndCarriesTheServerVersionAndTheEndpointList(t *t
 
 func TestAnAcceptedHelloMarksTheMachineConnectedAndStampsLastSeen(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	if listed := stack.listedMachine(machine.ID); listed.Connected || listed.LastSeenAt != nil {
 		t.Fatalf("before the hello: connected = %v, last_seen_at = %v; want false and none", listed.Connected, listed.LastSeenAt)
 	}
 	connectedAfter := time.Now().Add(-time.Second)
 
-	stack.connect(machine)
+	stack.Connect(machine)
 
 	listed := stack.listedMachine(machine.ID)
 	if !listed.Connected || listed.RttMs != nil {
@@ -52,7 +52,7 @@ func TestAnAcceptedHelloMarksTheMachineConnectedAndStampsLastSeen(t *testing.T) 
 
 func TestAMachineWithoutAnOutpostReadsDisconnectedInTheStatusPoll(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	stack.enroll("server")
+	stack.Enroll("server")
 
 	polled, isPolled := stack.polledMachines()["1"]
 
@@ -76,8 +76,8 @@ func TestARefusedHandshakeIsClosed4401(t *testing.T) {
 	for name, sendFirstFrame := range refusedFirstFrames {
 		t.Run(name, func(t *testing.T) {
 			stack := newStack(t, outposthub.Timing{})
-			machine := stack.enroll("laptop")
-			outpost := fakeoutpost.Dial(t, stack.endpoint)
+			machine := stack.Enroll("laptop")
+			outpost := fakeoutpost.Dial(t, stack.Endpoint)
 
 			sendFirstFrame(outpost)
 
@@ -95,7 +95,7 @@ func TestSilencePastTheHelloDeadlineIsClosed4401(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{HelloDeadline: quickHelloDeadline})
 	dialedAt := time.Now()
 
-	outpost := fakeoutpost.Dial(t, stack.endpoint)
+	outpost := fakeoutpost.Dial(t, stack.Endpoint)
 
 	if code := outpost.CloseCode(); code != closeUnauthorized {
 		t.Fatalf("close code = %d; want 4401", code)
@@ -107,8 +107,8 @@ func TestSilencePastTheHelloDeadlineIsClosed4401(t *testing.T) {
 
 func TestAHelloAfterTheCloseOfARefusedOneIsNotProcessed(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
-	outpost := fakeoutpost.Dial(t, stack.endpoint)
+	machine := stack.Enroll("laptop")
+	outpost := fakeoutpost.Dial(t, stack.Endpoint)
 
 	outpost.Send(wire.SpawnResult{TerminalID: 7, OK: true})
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: "laptop"})
@@ -123,10 +123,10 @@ func TestAHelloAfterTheCloseOfARefusedOneIsNotProcessed(t *testing.T) {
 
 func TestASecondSocketOfTheSameMachineClosesTheFirstWith4409(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
-	first := stack.connect(machine)
+	machine := stack.Enroll("laptop")
+	first := stack.Connect(machine)
 
-	second := stack.connect(machine)
+	second := stack.Connect(machine)
 
 	if code := first.CloseCode(); code != closeSuperseded {
 		t.Fatalf("close code of the first socket = %d; want 4409", code)
@@ -148,10 +148,10 @@ func TestASecondSocketOfTheSameMachineClosesTheFirstWith4409(t *testing.T) {
 
 func TestSocketsOfDifferentMachinesDoNotSupersedeEachOther(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	laptop, vm := stack.enroll("laptop"), stack.enroll("vm")
+	laptop, vm := stack.Enroll("laptop"), stack.Enroll("vm")
 
-	stack.connect(laptop)
-	stack.connect(vm)
+	stack.Connect(laptop)
+	stack.Connect(vm)
 
 	if !stack.listedMachine(laptop.ID).Connected || !stack.listedMachine(vm.ID).Connected {
 		t.Fatal("want both Machines connected")
@@ -160,7 +160,7 @@ func TestSocketsOfDifferentMachinesDoNotSupersedeEachOther(t *testing.T) {
 
 func TestAFrameFromASupersededConnectionIsDropped(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var handled recorded[uint32]
 	var frames recorded[string]
 	firstEntered, releaseFirst := make(chan struct{}), make(chan struct{})
@@ -176,13 +176,13 @@ func TestAFrameFromASupersededConnectionIsDropped(t *testing.T) {
 		frames.add(string(payload))
 		return nil
 	})
-	first := stack.connect(machine)
+	first := stack.Connect(machine)
 	first.Send(wire.SpawnResult{TerminalID: 1, OK: true})
 	<-firstEntered
 	first.SendFrame(7, []byte("late output"))
 	first.Send(wire.SpawnResult{TerminalID: 2, OK: true})
 
-	second := stack.connect(machine)
+	second := stack.Connect(machine)
 	close(releaseFirst)
 
 	if code := first.CloseCode(); code != closeSuperseded {
@@ -190,7 +190,7 @@ func TestAFrameFromASupersededConnectionIsDropped(t *testing.T) {
 	}
 	second.SendFrame(7, []byte("live output"))
 	second.Send(wire.SpawnResult{TerminalID: 3, OK: true})
-	stack.waitUntil("the current connection's message is handled", func() bool { return slices.Contains(handled.all(), 3) })
+	stack.WaitUntil("the current connection's message is handled", func() bool { return slices.Contains(handled.all(), 3) })
 	if got := handled.all(); !reflect.DeepEqual(got, []uint32{1, 3}) {
 		t.Fatalf("handled spawn results of terminals %v; want [1 3]", got)
 	}
@@ -201,13 +201,13 @@ func TestAFrameFromASupersededConnectionIsDropped(t *testing.T) {
 
 func TestRTTIsMeasuredFromThePongs(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{PingInterval: quickPingInterval})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
-	stack.connect(machine)
+	stack.Connect(machine)
 
-	stack.waitUntil("the Machine list carries an RTT", func() bool { return stack.listedMachine(machine.ID).RttMs != nil })
+	stack.WaitUntil("the Machine list carries an RTT", func() bool { return stack.listedMachine(machine.ID).RttMs != nil })
 	listed := stack.listedMachine(machine.ID)
-	if !listed.Connected || *listed.RttMs < 0 || *listed.RttMs > waitSeconds*1000 {
+	if !listed.Connected || *listed.RttMs < 0 || *listed.RttMs > plausibleRTTMilliseconds {
 		t.Fatalf("connected = %v, rtt_ms = %v; want a connected Machine with a plausible RTT", listed.Connected, *listed.RttMs)
 	}
 	polled := stack.polledMachines()["1"]
@@ -218,8 +218,8 @@ func TestRTTIsMeasuredFromThePongs(t *testing.T) {
 
 func TestAnOutpostThatAnswersItsPingsStaysConnected(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{PingInterval: quickPingInterval})
-	machine := stack.enroll("laptop")
-	stack.connect(machine)
+	machine := stack.Enroll("laptop")
+	stack.Connect(machine)
 
 	time.Sleep(6 * quickPingInterval)
 
@@ -230,10 +230,10 @@ func TestAnOutpostThatAnswersItsPingsStaysConnected(t *testing.T) {
 
 func TestTwoMissedPongsDisconnect(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{PingInterval: quickPingInterval})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var disconnected recorded[int]
 	stack.hub.OnDisconnect(func(connection *outposthub.Connection) { disconnected.add(connection.MachineID()) })
-	outpost := fakeoutpost.Dial(t, stack.endpoint)
+	outpost := fakeoutpost.Dial(t, stack.Endpoint)
 	outpost.IgnorePings()
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: "laptop"})
 	outpost.Next()
@@ -244,7 +244,7 @@ func TestTwoMissedPongsDisconnect(t *testing.T) {
 	if lasted := time.Since(connectedAt); lasted < 2*quickPingInterval {
 		t.Fatalf("disconnected after %s; want two pings of %s to go unanswered first", lasted, quickPingInterval)
 	}
-	stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
 	if got := disconnected.all(); !reflect.DeepEqual(got, []int{1}) {
 		t.Fatalf("disconnect hooks ran for machines %v; want [1]", got)
 	}
@@ -254,22 +254,22 @@ func TestMalformedControlJSONClosesTheConnection(t *testing.T) {
 	for name, frame := range map[string]string{"cut-off JSON": malformedFrame, "JSON that is no object": nonObjectFrame} {
 		t.Run(name, func(t *testing.T) {
 			stack := newStack(t, outposthub.Timing{})
-			machine := stack.enroll("laptop")
-			outpost := stack.connect(machine)
+			machine := stack.Enroll("laptop")
+			outpost := stack.Connect(machine)
 
 			outpost.SendText(frame)
 
 			if code := outpost.CloseCode(); code != unsupportedData {
 				t.Fatalf("close code = %d; want 1003", code)
 			}
-			stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+			stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
 		})
 	}
 }
 
 func TestTheConnectionSurvivesWhatAHandlerCannotUse(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var handled recorded[uint32]
 	outposthub.Handle(stack.hub, func(_ context.Context, _ *outposthub.Connection, result wire.SpawnResult) error {
 		handled.add(result.TerminalID)
@@ -281,7 +281,7 @@ func TestTheConnectionSurvivesWhatAHandlerCannotUse(t *testing.T) {
 		}
 		return nil
 	})
-	outpost := stack.connect(machine)
+	outpost := stack.Connect(machine)
 
 	outpost.SendText(unknownTypeFrame)
 	outpost.SendText(misfitSpawnResult)
@@ -291,7 +291,7 @@ func TestTheConnectionSurvivesWhatAHandlerCannotUse(t *testing.T) {
 	outpost.Send(wire.SpawnResult{TerminalID: 2, OK: true})
 	outpost.Send(wire.SpawnResult{TerminalID: 3, OK: true})
 
-	stack.waitUntil("the last message is handled", func() bool { return len(handled.all()) == 3 })
+	stack.WaitUntil("the last message is handled", func() bool { return len(handled.all()) == 3 })
 	if got := handled.all(); !reflect.DeepEqual(got, []uint32{1, 2, 3}) {
 		t.Fatalf("handled spawn results of terminals %v; want [1 2 3] in order", got)
 	}
@@ -302,8 +302,8 @@ func TestTheConnectionSurvivesWhatAHandlerCannotUse(t *testing.T) {
 
 func TestARegisteredHandlerGetsTheMessageAndTheMachineItCameFrom(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	stack.enroll("laptop")
-	vm := stack.enroll("vm")
+	stack.Enroll("laptop")
+	vm := stack.Enroll("vm")
 	type exitOfMachine struct {
 		machineID   int
 		machineName string
@@ -314,7 +314,7 @@ func TestARegisteredHandlerGetsTheMessageAndTheMachineItCameFrom(t *testing.T) {
 		exits.add(exitOfMachine{machineID: connection.MachineID(), machineName: connection.MachineName(), exit: exit})
 		return connection.Send(wire.Kill{TerminalID: exit.TerminalID})
 	})
-	outpost := stack.connect(vm)
+	outpost := stack.Connect(vm)
 
 	outpost.Send(wire.Exit{TerminalID: 7})
 
@@ -329,11 +329,11 @@ func TestARegisteredHandlerGetsTheMessageAndTheMachineItCameFrom(t *testing.T) {
 
 func TestBinaryFramesReachTheFrameHandlerAndTheOutpostInOrderWithControl(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	stack.hub.HandleFrames(func(_ context.Context, connection *outposthub.Connection, terminalID uint32, payload []byte) error {
 		return connection.SendFrame(terminalID+1, append([]byte("echo "), payload...))
 	})
-	outpost := stack.connect(machine)
+	outpost := stack.Connect(machine)
 
 	outpost.SendFrame(7, []byte("ls\n"))
 
@@ -359,7 +359,7 @@ func TestATypeTakesOneHandler(t *testing.T) {
 
 func TestConnectAndDisconnectHooksSeeTheHelloAndTheMachine(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var connects recorded[wire.HelloTerminals]
 	var disconnects recorded[int]
 	stack.hub.OnConnect(func(_ context.Context, connection *outposthub.Connection, hello wire.Hello) {
@@ -369,7 +369,7 @@ func TestConnectAndDisconnectHooksSeeTheHelloAndTheMachine(t *testing.T) {
 	stack.hub.OnDisconnect(func(connection *outposthub.Connection) { disconnects.add(connection.MachineID()) })
 	announced := wire.HelloTerminal{TerminalID: 7, Alive: true}
 
-	outpost := fakeoutpost.Connect(t, stack.endpoint, machine, announced)
+	outpost := fakeoutpost.Connect(t, stack.Endpoint, machine, announced)
 
 	if got := outpost.Next(); got != (wire.Attach{TerminalID: 7}) {
 		t.Fatalf("after hello_ok the Outpost received %#v; want the hook's attach", got)
@@ -378,8 +378,8 @@ func TestConnectAndDisconnectHooksSeeTheHelloAndTheMachine(t *testing.T) {
 		t.Fatalf("connect hooks saw %+v; want the announced terminal", got)
 	}
 	outpost.Disconnect()
-	stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
-	stack.waitUntil("the disconnect hook ran", func() bool { return len(disconnects.all()) == 1 })
+	stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the disconnect hook ran", func() bool { return len(disconnects.all()) == 1 })
 	connection, connected := stack.hub.Connection(machine.ID)
 	if connected || connection != nil {
 		t.Fatal("the hub still holds the connection")
@@ -388,17 +388,17 @@ func TestConnectAndDisconnectHooksSeeTheHelloAndTheMachine(t *testing.T) {
 
 func TestASupersededConnectionRunsNoDisconnectHook(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var disconnects recorded[int]
 	stack.hub.OnDisconnect(func(connection *outposthub.Connection) { disconnects.add(connection.MachineID()) })
-	first := stack.connect(machine)
+	first := stack.Connect(machine)
 
-	second := stack.connect(machine)
+	second := stack.Connect(machine)
 
 	first.CloseCode()
 	second.Disconnect()
-	stack.waitUntil("the disconnect hook ran", func() bool { return len(disconnects.all()) > 0 })
-	time.Sleep(10 * pollEvery)
+	stack.WaitUntil("the disconnect hook ran", func() bool { return len(disconnects.all()) > 0 })
+	time.Sleep(quietPeriod)
 	if got := disconnects.all(); !reflect.DeepEqual(got, []int{1}) {
 		t.Fatalf("disconnect hooks ran for %v; want once, for the connection that was current", got)
 	}
@@ -406,13 +406,13 @@ func TestASupersededConnectionRunsNoDisconnectHook(t *testing.T) {
 
 func TestSendingToAnEndedConnectionReportsIt(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
-	outpost := stack.connect(machine)
+	machine := stack.Enroll("laptop")
+	outpost := stack.Connect(machine)
 	connection, _ := stack.hub.Connection(machine.ID)
 
 	outpost.Disconnect()
 
-	stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
 	if err := connection.Send(wire.Kill{TerminalID: 7}); !errors.Is(err, outposthub.ErrDisconnected) {
 		t.Fatalf("Send = %v; want ErrDisconnected", err)
 	}

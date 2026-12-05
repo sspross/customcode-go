@@ -135,16 +135,11 @@ func startSessionFor(ctx context.Context, opened *store.Store, username, passwor
 	if err != nil {
 		return "", err
 	}
-	transaction, err := opened.DB().BeginTx(ctx, nil)
+	err = opened.InTransaction(ctx, func(transaction *sql.Tx) error {
+		return insertSession(ctx, transaction, sessionToken, store.Timestamp(time.Now()))
+	})
 	if err != nil {
-		return "", fmt.Errorf("start session: %w", err)
-	}
-	defer func() { _ = transaction.Rollback() }()
-	if err := insertSession(ctx, transaction, sessionToken, store.Timestamp(time.Now())); err != nil {
 		return "", err
-	}
-	if err := transaction.Commit(); err != nil {
-		return "", fmt.Errorf("start session: %w", err)
 	}
 	return sessionToken, nil
 }

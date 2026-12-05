@@ -20,42 +20,42 @@ const (
 )
 
 func (s stack) put(path, body string) apitest.Answer {
-	s.t.Helper()
-	answer := s.server.Send(http.MethodPut, path, body, s.cookies...)
+	s.T.Helper()
+	answer := s.Server.Send(http.MethodPut, path, body, s.Cookies...)
 	if answer.Status != http.StatusOK {
-		s.t.Fatalf("PUT %s %s: status = %d, body = %s; want 200", path, body, answer.Status, answer.Body)
+		s.T.Fatalf("PUT %s %s: status = %d, body = %s; want 200", path, body, answer.Status, answer.Body)
 	}
 	return answer
 }
 
 func (s stack) variable(body string, projectIDs ...int) int {
-	s.t.Helper()
+	s.T.Helper()
 	var listed struct {
 		Env []struct {
 			ID int `json:"id"`
 		} `json:"env"`
 	}
-	s.post(http.StatusCreated, "/api/rucksack/env", body, &listed)
+	s.Post(http.StatusCreated, "/api/rucksack/env", body, &listed)
 	id := listed.Env[len(listed.Env)-1].ID
 	reach, err := json.Marshal(map[string][]int{"project_ids": append([]int{}, projectIDs...)})
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	s.put(fmt.Sprintf("/api/env/%d/projects", id), string(reach))
 	return id
 }
 
 func (s stack) secondProjectOn(place workplace) workplace {
-	s.t.Helper()
+	s.T.Helper()
 	var project struct {
 		ID int `json:"id"`
 	}
-	s.post(http.StatusCreated, "/api/projects",
+	s.Post(http.StatusCreated, "/api/projects",
 		fmt.Sprintf(`{"name":"notes","machine_id":%d,"remote_dir":"~/notes"}`, place.machine.ID), &project)
 	var opened struct {
 		SessionID int `json:"session_id"`
 	}
-	s.post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
+	s.Post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
 	return workplace{machine: place.machine, projectID: project.ID, sessionID: opened.SessionID, terminalID: s.newTerminal(opened.SessionID)}
 }
 
@@ -66,25 +66,25 @@ type spawnPreview struct {
 }
 
 func (s stack) preview(projectID int) spawnPreview {
-	s.t.Helper()
-	answer := s.server.Get(fmt.Sprintf("/api/projects/%d/spawn-command", projectID), s.cookies...)
+	s.T.Helper()
+	answer := s.Server.Get(fmt.Sprintf("/api/projects/%d/spawn-command", projectID), s.Cookies...)
 	if answer.Status != http.StatusOK {
-		s.t.Fatalf("spawn preview of project %d: status = %d, body = %s", projectID, answer.Status, answer.Body)
+		s.T.Fatalf("spawn preview of project %d: status = %d, body = %s", projectID, answer.Status, answer.Body)
 	}
-	apitest.AssertFitsDocument(s.t, http.MethodGet, spawnCommandPath, answer)
+	apitest.AssertFitsDocument(s.T, http.MethodGet, spawnCommandPath, answer)
 	var preview spawnPreview
 	if err := json.Unmarshal([]byte(answer.Body), &preview); err != nil {
-		s.t.Fatalf("spawn preview %s: %v", answer.Body, err)
+		s.T.Fatalf("spawn preview %s: %v", answer.Body, err)
 	}
 	return preview
 }
 
 func (s stack) environmentSpawnedFor(place workplace, outpost interface{ Next() wire.Message }) map[string]string {
-	s.t.Helper()
+	s.T.Helper()
 	s.view(place.terminalID)
 	spawn, isSpawn := outpost.Next().(wire.Spawn)
 	if !isSpawn || spawn.TerminalID != uint32(place.terminalID) {
-		s.t.Fatalf("the Outpost got %#v; want the spawn of terminal %d", spawn, place.terminalID)
+		s.T.Fatalf("the Outpost got %#v; want the spawn of terminal %d", spawn, place.terminalID)
 	}
 	return spawn.Env
 }
@@ -172,10 +172,10 @@ func TestThePreviewNeedsASessionAndAnExistingProject(t *testing.T) {
 	place := stack.workplace()
 	target := fmt.Sprintf("/api/projects/%d/spawn-command", place.projectID)
 
-	if answer := stack.server.Get(target); answer.Status != http.StatusUnauthorized {
+	if answer := stack.Server.Get(target); answer.Status != http.StatusUnauthorized {
 		t.Errorf("without a session: status = %d; want 401", answer.Status)
 	}
-	if answer := stack.server.Get(fmt.Sprintf("/api/projects/%d/spawn-command", place.projectID+1), stack.cookies...); answer.Status != http.StatusNotFound {
+	if answer := stack.Server.Get(fmt.Sprintf("/api/projects/%d/spawn-command", place.projectID+1), stack.Cookies...); answer.Status != http.StatusNotFound {
 		t.Errorf("unknown project: status = %d, body = %s; want 404", answer.Status, answer.Body)
 	}
 }

@@ -3,6 +3,7 @@ package outposttunnel_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,11 +11,11 @@ import (
 	"time"
 
 	"github.com/sspross/customcode-go/internal/outposttunnel"
+	"github.com/sspross/customcode-go/internal/waittest"
 )
 
 const (
-	stepWaitSeconds   = 10
-	orphanWaitSeconds = 5
+	stepWaitSeconds = 10
 )
 
 func shellStep(script string) outposttunnel.Step {
@@ -65,14 +66,10 @@ func waitUntilGone(t *testing.T, pidFile string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(orphanWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(filepath.Join("/proc", strings.TrimSpace(string(pid)))); os.IsNotExist(err) {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("the step's child process %s is still running", strings.TrimSpace(string(pid)))
+	waittest.Until(t, fmt.Sprintf("the step's child process %s is gone", strings.TrimSpace(string(pid))), func() bool {
+		_, err := os.Stat(filepath.Join("/proc", strings.TrimSpace(string(pid))))
+		return os.IsNotExist(err)
+	})
 }
 
 func TestAStepThatOutlivesItsTimeoutIsKilledWithItsChildren(t *testing.T) {

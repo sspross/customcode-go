@@ -4,6 +4,7 @@ import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentState, LayoutNode, Project } from "@/api/types";
 import { SessionView } from "@/workspace/session-view";
+import { TERMINAL_OFFERED } from "@/workspace/terminal-offer";
 
 vi.mock("@/components/terminal/terminal-pane", () => ({
   TerminalPane: () => <div data-testid="terminal-pane-stub" />,
@@ -42,6 +43,7 @@ function renderTabs(states: Record<number, AgentState>): {
       sessionLoaded={true}
       machinesLoaded={true}
       hasMachine={true}
+      terminalOffer={TERMINAL_OFFERED}
       focusedTerminalId={8}
       terminalAgentState={(terminalId) => states[terminalId]}
       onFocusTerminal={() => {}}

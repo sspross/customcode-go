@@ -18,6 +18,7 @@ import {
 } from "@/queries/use-machines";
 import { useProjects } from "@/queries/use-projects";
 import { useStatus } from "@/queries/use-status";
+import { DocsLink } from "@/workspace/docs-link";
 import { tunnelView } from "@/workspace/editor-tunnel";
 import { MachineIcon } from "@/workspace/icons";
 import { InstallGuideModal, type InstallTool } from "@/workspace/install-guide-modal";
@@ -335,14 +336,9 @@ function InstallCommand({ enrollment }: { enrollment: MachineEnrollment }) {
         >
           The server's URL is localhost, so this command works on this machine only. For
           a Machine elsewhere, give the server a URL it can reach:{" "}
-          <a
-            href={NETWORK_DOCS_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="text-mid underline decoration-edge underline-offset-2 hover:text-bright"
-          >
+          <DocsLink href={NETWORK_DOCS_URL}>
             the three ways to reach the server
-          </a>
+          </DocsLink>
           .
         </span>
       )}

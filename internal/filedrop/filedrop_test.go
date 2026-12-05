@@ -16,9 +16,9 @@ var stampedScreenShot = regexp.MustCompile(`^\d{8}-\d{6}-[0-9a-f]{6}-screen-shot
 
 func TestADroppedFileIsAnnouncedToTheMachineOfItsTerminal(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 
 	dropID := stack.drop(terminalID)
 
@@ -44,9 +44,9 @@ func TestADroppedFileIsAnnouncedToTheMachineOfItsTerminal(t *testing.T) {
 
 func TestTheDropDirectoryIsTheConfiguredOne(t *testing.T) {
 	stack := newStackDroppingInto(t, "~/dropped")
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 
 	stack.drop(terminalID)
 
@@ -57,10 +57,10 @@ func TestTheDropDirectoryIsTheConfiguredOne(t *testing.T) {
 
 func TestTheMachineFetchesItsDropOnceWithItsCredential(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
-	server := stack.enroll("server")
+	laptop := stack.Enroll("laptop")
+	server := stack.Enroll("server")
 	terminalID := stack.terminalOn(laptop)
-	stack.connect(laptop)
+	stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 	if spooled := stack.spooledFiles(); len(spooled) != 1 {
 		t.Fatalf("the data directory spools %q; want the one upload", spooled)
@@ -104,10 +104,10 @@ func TestTheMachineFetchesItsDropOnceWithItsCredential(t *testing.T) {
 
 func TestALandedDropTypesItsPathAndASpaceIntoTheTerminal(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 	announced := nextDrop(t, outpost)
 	landedAt := "/tmp/customcode-drops/" + announced.Name
@@ -128,10 +128,10 @@ func TestALandedDropTypesItsPathAndASpaceIntoTheTerminal(t *testing.T) {
 
 func TestAFailedDropShowsItsErrorAndTypesNothing(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 
 	outpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), Error: "no space left on device"})
@@ -147,10 +147,10 @@ func TestAFailedDropShowsItsErrorAndTypesNothing(t *testing.T) {
 
 func TestALandedPathThatWouldPressAKeyIsNotTyped(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 
 	outpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), OK: true, Path: "/tmp/shot.png\nreboot\n"})
@@ -165,16 +165,16 @@ func TestALandedPathThatWouldPressAKeyIsNotTyped(t *testing.T) {
 
 func TestAResultFromAnotherMachineIsIgnored(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
-	server := stack.enroll("server")
+	laptop := stack.Enroll("laptop")
+	server := stack.Enroll("server")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
-	stack.connect(laptop)
-	otherOutpost := stack.connect(server)
+	stack.Connect(laptop)
+	otherOutpost := stack.Connect(server)
 	dropID := stack.drop(terminalID)
 
 	otherOutpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), OK: true, Path: "/tmp/planted.png"})
-	stack.waitUntilItsPongWasHandled(server, otherOutpost)
+	stack.WaitUntilItsPongWasHandled(server, otherOutpost)
 
 	if polled := stack.polledDrops()[dropID]; polled.State != "pending" || polled.Path != "" {
 		t.Fatalf("polled %+v; want the drop still pending", polled)
@@ -189,16 +189,16 @@ func TestAResultFromAnotherMachineIsIgnored(t *testing.T) {
 
 func TestASecondResultForASettledDropChangesNothing(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 	shell := stack.liveShellOf(terminalID)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 	dropID := stack.drop(terminalID)
 	outpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), OK: true, Path: "/tmp/first.png"})
 	stack.waitUntilDrop(dropID, "landed")
 
 	outpost.Send(wire.DropResult{DropID: dropID, TerminalID: uint32(terminalID), OK: true, Path: "/tmp/second.png"})
-	stack.waitUntilItsPongWasHandled(laptop, outpost)
+	stack.WaitUntilItsPongWasHandled(laptop, outpost)
 
 	if polled := stack.polledDrops()[dropID]; polled.Path != "/tmp/first.png" {
 		t.Fatalf("polled %+v; want the first result kept", polled)
@@ -221,7 +221,7 @@ func assertRefused(t *testing.T, answer apitest.Answer, wantStatus int, wantDeta
 
 func TestADropOntoADisconnectedMachineIsRefused(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
 
 	answer := stack.upload(terminalID, uploadedName, []byte(uploadedContent))
@@ -235,8 +235,8 @@ func TestADropOntoADisconnectedMachineIsRefused(t *testing.T) {
 
 func TestADropOntoAProjectWithoutAMachineIsRefused(t *testing.T) {
 	stack := newStack(t)
-	terminalID := stack.terminalOn(stack.enroll("laptop"))
-	unlinked := stack.server.Send(http.MethodPatch, "/api/projects/1", `{"machine_id":null}`, stack.cookies...)
+	terminalID := stack.terminalOn(stack.Enroll("laptop"))
+	unlinked := stack.Server.Send(http.MethodPatch, "/api/projects/1", `{"machine_id":null}`, stack.Cookies...)
 	if unlinked.Status != http.StatusOK {
 		t.Fatalf("unlink the Machine: status = %d, body = %s", unlinked.Status, unlinked.Body)
 	}
@@ -250,23 +250,23 @@ func TestADropOntoAnUnknownTerminalIsNotFound(t *testing.T) {
 	stack := newStack(t)
 
 	for _, target := range []string{"/api/terminals/999/drop", "/api/terminals/first/drop"} {
-		answer := stack.server.SendFile(target, "file", uploadedName, []byte(uploadedContent), stack.cookies...)
+		answer := stack.Server.SendFile(target, "file", uploadedName, []byte(uploadedContent), stack.Cookies...)
 		assertRefused(t, answer, http.StatusNotFound, "Not Found")
 	}
 }
 
 func TestADropWithoutASessionIsRefused(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	outpost := stack.connect(laptop)
+	outpost := stack.Connect(laptop)
 
-	answer := stack.server.SendFile(dropPath(terminalID), "file", uploadedName, []byte(uploadedContent))
+	answer := stack.Server.SendFile(dropPath(terminalID), "file", uploadedName, []byte(uploadedContent))
 
 	if answer.Status != http.StatusUnauthorized {
 		t.Fatalf("status = %d; want 401", answer.Status)
 	}
-	stack.waitUntilItsPongWasHandled(laptop, outpost)
+	stack.WaitUntilItsPongWasHandled(laptop, outpost)
 	if len(stack.polledDrops()) != 0 {
 		t.Fatalf("the poll holds %+v; want no drop", stack.polledDrops())
 	}
@@ -274,9 +274,9 @@ func TestADropWithoutASessionIsRefused(t *testing.T) {
 
 func TestAFileOverTheLimitIsRefusedAndNothingIsKept(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	stack.connect(laptop)
+	stack.Connect(laptop)
 	const megabyte = 1024 * 1024
 
 	oneByteOver := stack.upload(terminalID, "big dump.bin", bytes.Repeat([]byte{'x'}, 25*megabyte+1))
@@ -294,11 +294,11 @@ func TestAFileOverTheLimitIsRefusedAndNothingIsKept(t *testing.T) {
 
 func TestAnUploadWithoutTheFileFieldIsRefused(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	stack.connect(laptop)
+	stack.Connect(laptop)
 
-	answer := stack.server.SendFile(dropPath(terminalID), "attachment", uploadedName, []byte(uploadedContent), stack.cookies...)
+	answer := stack.Server.SendFile(dropPath(terminalID), "attachment", uploadedName, []byte(uploadedContent), stack.Cookies...)
 
 	if answer.Status != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, body = %s; want 422", answer.Status, answer.Body)
@@ -310,9 +310,9 @@ func TestAnUploadWithoutTheFileFieldIsRefused(t *testing.T) {
 
 func TestThePollGivesTheTimeOfTheLastChange(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	terminalID := stack.terminalOn(laptop)
-	stack.connect(laptop)
+	stack.Connect(laptop)
 	before := time.Now().Add(-time.Second)
 
 	dropID := stack.drop(terminalID)

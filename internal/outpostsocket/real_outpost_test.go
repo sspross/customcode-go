@@ -9,6 +9,7 @@ import (
 	"github.com/sspross/customcode-go/internal/fakeoutpost"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outposthub"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -20,9 +21,9 @@ type realOutpost struct {
 }
 
 func (s stack) realOutpost(machine fakeoutpost.Machine, terminals ...wire.HelloTerminal) realOutpost {
-	s.t.Helper()
+	s.T.Helper()
 	sleeps := make(chan time.Duration, 16)
-	client, err := outpost.New(outpost.Config{Endpoints: []string{s.endpoint}, Credential: machine.Credential}, outpost.Options{
+	client, err := outpost.New(outpost.Config{Endpoints: []string{s.Endpoint}, Credential: machine.Credential}, outpost.Options{
 		Hostname:  machine.Name,
 		Terminals: func() wire.HelloTerminals { return terminals },
 		Sleep: func(ctx context.Context, delay time.Duration) error {
@@ -32,20 +33,20 @@ func (s stack) realOutpost(machine fakeoutpost.Machine, terminals ...wire.HelloT
 		},
 	})
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	return realOutpost{client: client, sleeps: sleeps}
 }
 
 func (s stack) run(real realOutpost) {
-	s.t.Helper()
+	s.T.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
 		_ = real.client.Run(ctx)
 	}()
-	s.t.Cleanup(func() {
+	s.T.Cleanup(func() {
 		cancel()
 		<-finished
 	})
@@ -53,7 +54,7 @@ func (s stack) run(real realOutpost) {
 
 func TestTheRealOutpostConnectsAnswersPingsAndExchangesMessages(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{PingInterval: quickPingInterval})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	var announced recorded[wire.HelloTerminals]
 	stack.hub.OnConnect(func(_ context.Context, _ *outposthub.Connection, hello wire.Hello) { announced.add(hello.Terminals) })
 	var exits recorded[wire.Exit]
@@ -73,7 +74,7 @@ func TestTheRealOutpostConnectsAnswersPingsAndExchangesMessages(t *testing.T) {
 
 	stack.run(real)
 
-	stack.waitUntil("the server's answer reached the Outpost", func() bool { return len(kills.all()) == 1 })
+	stack.WaitUntil("the server's answer reached the Outpost", func() bool { return len(kills.all()) == 1 })
 	if got := kills.all(); !reflect.DeepEqual(got, []wire.Message{wire.Kill{TerminalID: 7}}) {
 		t.Fatalf("the Outpost handled %#v; want the kill of terminal 7", got)
 	}
@@ -83,10 +84,10 @@ func TestTheRealOutpostConnectsAnswersPingsAndExchangesMessages(t *testing.T) {
 	if got := announced.all(); !reflect.DeepEqual(got, []wire.HelloTerminals{{{TerminalID: 7, Alive: true}}}) {
 		t.Fatalf("the hello announced %+v; want terminal 7 alive", got)
 	}
-	if got := real.client.ActiveEndpoint(); got != stack.endpoint {
-		t.Fatalf("active endpoint = %q; want %q", got, stack.endpoint)
+	if got := real.client.ActiveEndpoint(); got != stack.Endpoint {
+		t.Fatalf("active endpoint = %q; want %q", got, stack.Endpoint)
 	}
-	stack.waitUntil("the Machine list carries an RTT", func() bool { return stack.listedMachine(machine.ID).RttMs != nil })
+	stack.WaitUntil("the Machine list carries an RTT", func() bool { return stack.listedMachine(machine.ID).RttMs != nil })
 	time.Sleep(6 * quickPingInterval)
 	if listed := stack.listedMachine(machine.ID); !listed.Connected || listed.LastSeenAt == nil {
 		t.Fatalf("connected = %v, last_seen_at = %v; want a connected Machine that was seen", listed.Connected, listed.LastSeenAt)
@@ -95,19 +96,19 @@ func TestTheRealOutpostConnectsAnswersPingsAndExchangesMessages(t *testing.T) {
 
 func TestTheRealOutpostBacksOffForHalfAMinuteWhenSuperseded(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	real := stack.realOutpost(machine)
 	stack.run(real)
-	stack.waitUntil("the Machine reads connected", func() bool { return stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads connected", func() bool { return stack.listedMachine(machine.ID).Connected })
 
-	stack.connect(machine)
+	stack.Connect(machine)
 
 	select {
 	case delay := <-real.sleeps:
 		if delay != supersededRedialDelay {
 			t.Fatalf("the superseded Outpost redials after %s; want %s", delay, supersededRedialDelay)
 		}
-	case <-time.After(waitSeconds * time.Second):
+	case <-time.After(waittest.DefaultWait):
 		t.Fatal("the superseded Outpost never backed off")
 	}
 	if !stack.listedMachine(machine.ID).Connected {
@@ -117,14 +118,14 @@ func TestTheRealOutpostBacksOffForHalfAMinuteWhenSuperseded(t *testing.T) {
 
 func TestTheRealOutpostIsRefusedWithAnUnknownCredential(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	real := stack.realOutpost(fakeoutpost.Machine{Name: "laptop", Credential: "not-the-credential-of-any-machine"})
 
 	stack.run(real)
 
 	select {
 	case <-real.sleeps:
-	case <-time.After(waitSeconds * time.Second):
+	case <-time.After(waittest.DefaultWait):
 		t.Fatal("the refused Outpost never gave up its dial cycle")
 	}
 	if stack.listedMachine(machine.ID).Connected {

@@ -41,7 +41,7 @@ type LoginPath struct {
 }
 
 func ResolveLoginPath(ctx context.Context, shell LoginShell) LoginPath {
-	processPath := valueOf(shell.Environment, pathVariable)
+	processPath := EnvironmentValue(shell.Environment, pathVariable)
 	path, err := askLoginShell(ctx, shell)
 	if err != nil {
 		return LoginPath{Path: processPath, Err: err}
@@ -60,7 +60,7 @@ func askLoginShell(ctx context.Context, shell LoginShell) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	binary := valueOf(shell.Environment, shellVariable)
+	binary := EnvironmentValue(shell.Environment, shellVariable)
 	if binary == "" {
 		binary = fallbackShell
 	}
@@ -118,7 +118,7 @@ func markedPath(printed, nonce string) (string, error) {
 	return value, nil
 }
 
-func valueOf(environment []string, name string) string {
+func EnvironmentValue(environment []string, name string) string {
 	value := ""
 	for _, entry := range environment {
 		if entryName, entryValue, _ := strings.Cut(entry, "="); entryName == name {

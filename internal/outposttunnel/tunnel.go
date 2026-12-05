@@ -205,9 +205,9 @@ func (tunnel *Tunnel) bringUp(ctx context.Context, action string, steps func(env
 		return
 	}
 	tunnel.setInFlight(true)
-	defer tunnel.setInFlight(false)
 	tunnel.report(wire.EditorTunnelStatus{State: wire.EditorTunnelInstalling})
 	err := steps(tunnel.environment(ctx))
+	tunnel.setInFlight(false)
 	switch {
 	case ctx.Err() != nil:
 		logger.Info("editor tunnel: superseded by a later frame", "action", action)
@@ -251,7 +251,7 @@ func (tunnel *Tunnel) reinstall(ctx context.Context, environment []string, name 
 	if name == "" {
 		return errNoTunnelName
 	}
-	cli, found := FindCLI(tunnel.options.HomeDirectory, valueOf(environment, pathVariable))
+	cli, found := FindCLI(tunnel.options.HomeDirectory, harnessprobe.EnvironmentValue(environment, pathVariable))
 	if !found {
 		return errNoCLIForRestart
 	}
@@ -266,7 +266,7 @@ func (tunnel *Tunnel) reinstall(ctx context.Context, environment []string, name 
 }
 
 func (tunnel *Tunnel) ensureCLI(ctx context.Context, environment []string) (string, error) {
-	if cli, found := FindCLI(tunnel.options.HomeDirectory, valueOf(environment, pathVariable)); found {
+	if cli, found := FindCLI(tunnel.options.HomeDirectory, harnessprobe.EnvironmentValue(environment, pathVariable)); found {
 		return cli, nil
 	}
 	client, err := tunnel.options.HTTPClient()
@@ -289,7 +289,7 @@ func (tunnel *Tunnel) disable() {
 
 func (tunnel *Tunnel) environment(ctx context.Context) []string {
 	environment := tunnel.options.Environ()
-	path := valueOf(environment, pathVariable)
+	path := harnessprobe.EnvironmentValue(environment, pathVariable)
 	if tunnel.options.LoginPath != nil {
 		path = tunnel.options.LoginPath(ctx)
 	}
@@ -298,16 +298,6 @@ func (tunnel *Tunnel) environment(ctx context.Context) []string {
 
 func withFileKeychain(environment []string) []string {
 	return append(environment[:len(environment):len(environment)], fileKeychainSetting)
-}
-
-func valueOf(environment []string, name string) string {
-	value := ""
-	for _, entry := range environment {
-		if entryName, entryValue, _ := strings.Cut(entry, "="); entryName == name {
-			value = entryValue
-		}
-	}
-	return value
 }
 
 func (tunnel *Tunnel) step(cli string, environment []string, timeoutSeconds int, arguments ...string) Step {
@@ -406,7 +396,7 @@ func (tunnel *Tunnel) probeStatus(ctx context.Context) wire.EditorTunnelStatus {
 		return off
 	}
 	environment := tunnel.environment(ctx)
-	cli, found := FindCLI(tunnel.options.HomeDirectory, valueOf(environment, pathVariable))
+	cli, found := FindCLI(tunnel.options.HomeDirectory, harnessprobe.EnvironmentValue(environment, pathVariable))
 	if !found {
 		return off
 	}

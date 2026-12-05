@@ -1,29 +1,21 @@
 package parcel_test
 
 import (
-	"context"
 	"encoding/json"
-	"io/fs"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/sspross/customcode-go/internal/agentconfig"
 	"github.com/sspross/customcode-go/internal/parcel"
+	"github.com/sspross/customcode-go/internal/skillcommandstest"
 )
 
 const (
-	skillPath            = "shared/skills/customcode-parcel/SKILL.md"
-	skillExampleFile     = "/tmp/build.log"
-	skillCommandsSeconds = 30
+	parcelSkill      = "customcode-parcel"
+	skillExampleFile = "/tmp/build.log"
 )
-
-var shellBlock = regexp.MustCompile("(?s)```sh\n(.*?)```")
 
 type skillCommands struct {
 	upload           string
@@ -32,13 +24,8 @@ type skillCommands struct {
 
 func commandsOfTheSkill(t *testing.T) skillCommands {
 	t.Helper()
-	text, err := fs.ReadFile(agentconfig.Tree(), skillPath)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var found skillCommands
-	for _, block := range shellBlock.FindAllStringSubmatch(string(text), -1) {
-		command := block[1]
+	for _, command := range skillcommandstest.Documented(t, parcelSkill) {
 		switch {
 		case strings.HasPrefix(command, "curl -sS -X POST"):
 			found.upload = command
@@ -47,7 +34,7 @@ func commandsOfTheSkill(t *testing.T) skillCommands {
 		}
 	}
 	if found.upload == "" || found.uploadWithStatus == "" {
-		t.Fatalf("%s no longer documents both upload commands; found %+v", skillPath, found)
+		t.Fatalf("%s no longer documents both upload commands; found %+v", skillcommandstest.SkillPath(parcelSkill), found)
 	}
 	for _, command := range []string{found.upload, found.uploadWithStatus} {
 		if strings.Count(command, skillExampleFile) != 1 {
@@ -55,22 +42,6 @@ func commandsOfTheSkill(t *testing.T) skillCommands {
 		}
 	}
 	return found
-}
-
-func runInATerminalEnvironment(t *testing.T, command, serverURL, token string) string {
-	t.Helper()
-	if _, err := exec.LookPath("curl"); err != nil {
-		t.Fatalf("this test runs the skill's documented command and needs curl on PATH: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), skillCommandsSeconds*time.Second)
-	defer cancel()
-	shell := exec.CommandContext(ctx, "sh", "-c", command)
-	shell.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "CUSTOMCODE_URL=" + serverURL, "CUSTOMCODE_TERMINAL_ID=" + token}
-	output, err := shell.CombinedOutput()
-	if err != nil {
-		t.Fatalf("the documented command failed: %v\n%s\n%s", err, command, output)
-	}
-	return string(output)
 }
 
 func mailedFile(t *testing.T, name string, content []byte) string {
@@ -90,11 +61,11 @@ func TestTheUploadCommandOfTheSkillMailsAParcel(t *testing.T) {
 	commands := commandsOfTheSkill(t)
 	stack := newStack(t)
 	website := stack.spawnedTerminal("website")
-	listening := httptest.NewServer(stack.server.Handler)
+	listening := httptest.NewServer(stack.Server.Handler)
 	t.Cleanup(listening.Close)
 	file := mailedFile(t, "Build Log.TXT", []byte(uploadedText))
 
-	output := runInATerminalEnvironment(t, aboutFile(commands.upload, file), listening.URL, website.token)
+	output := skillcommandstest.RunInTerminal(t, aboutFile(commands.upload, file), listening.URL, website.token)
 
 	var answered map[string]any
 	if err := json.Unmarshal([]byte(output), &answered); err != nil {
@@ -114,14 +85,14 @@ func TestTheStatusVariantOfTheSkillCommandShowsEachDocumentedAnswer(t *testing.T
 	commands := commandsOfTheSkill(t)
 	stack := newStack(t)
 	website := stack.spawnedTerminal("website")
-	listening := httptest.NewServer(stack.server.Handler)
+	listening := httptest.NewServer(stack.Server.Handler)
 	t.Cleanup(listening.Close)
 	small := mailedFile(t, "build.log", []byte(uploadedText))
 	large := mailedFile(t, "core.dump", make([]byte, 8*1024*1024))
 
-	accepted := runInATerminalEnvironment(t, aboutFile(commands.uploadWithStatus, small), listening.URL, website.token)
-	withoutToken := runInATerminalEnvironment(t, aboutFile(commands.uploadWithStatus, small), listening.URL, "")
-	overTheLimit := runInATerminalEnvironment(t, aboutFile(commands.uploadWithStatus, large), listening.URL, website.token)
+	accepted := skillcommandstest.RunInTerminal(t, aboutFile(commands.uploadWithStatus, small), listening.URL, website.token)
+	withoutToken := skillcommandstest.RunInTerminal(t, aboutFile(commands.uploadWithStatus, small), listening.URL, "")
+	overTheLimit := skillcommandstest.RunInTerminal(t, aboutFile(commands.uploadWithStatus, large), listening.URL, website.token)
 
 	if !strings.HasSuffix(accepted, "\n201\n") || !strings.Contains(accepted, `"filename":"build.log"`) {
 		t.Errorf("an accepted upload printed %q; want the JSON and 201", accepted)
@@ -135,14 +106,11 @@ func TestTheStatusVariantOfTheSkillCommandShowsEachDocumentedAnswer(t *testing.T
 }
 
 func TestTheSkillPromisesNoRenderedFormOfAParcel(t *testing.T) {
-	text, err := fs.ReadFile(agentconfig.Tree(), skillPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := skillcommandstest.SkillText(t, parcelSkill)
 
 	for _, promise := range []string{"pdf", "print", "preview", "render"} {
-		if strings.Contains(strings.ToLower(string(text)), promise) {
-			t.Errorf("%s mentions %q; a Parcel reaches the user as the file that was mailed, a Markdown file as its .md source", skillPath, promise)
+		if strings.Contains(strings.ToLower(text), promise) {
+			t.Errorf("%s mentions %q; a Parcel reaches the user as the file that was mailed, a Markdown file as its .md source", skillcommandstest.SkillPath(parcelSkill), promise)
 		}
 	}
 }

@@ -19,8 +19,6 @@ import (
 
 const (
 	readChunkBytes      = 65536
-	minWindowCells      = 1
-	maxWindowCells      = 65535
 	defaultCols         = 80
 	defaultRows         = 24
 	hangUpGraceSeconds  = 2
@@ -58,7 +56,7 @@ func windowSize(cols, rows int) *pty.Winsize {
 }
 
 func windowCells(cells int) uint16 {
-	return uint16(min(max(cells, minWindowCells), maxWindowCells))
+	return uint16(min(max(cells, wire.MinWindowCells), wire.MaxWindowCells))
 }
 
 func (manager *Manager) start(session *outpost.Session, spawn wire.Spawn, directory string) (*terminal, error) {

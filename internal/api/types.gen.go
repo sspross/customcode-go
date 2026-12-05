@@ -137,6 +137,11 @@ type FileDropOut struct {
 	DropID string `json:"drop_id"`
 }
 
+type FitnessOut struct {
+	Verdict string  `json:"verdict"`
+	Refusal *string `json:"refusal"`
+}
+
 type LayoutIn struct {
 	Layout json.RawMessage `json:"layout"`
 }
@@ -174,6 +179,7 @@ type MachineOut struct {
 	RttMs         *float64   `json:"rtt_ms"`
 	Outpost       OutpostOut `json:"outpost"`
 	Tools         *ToolsOut  `json:"tools"`
+	Fitness       FitnessOut `json:"fitness"`
 	LastSeenAt    *time.Time `json:"last_seen_at"`
 	ProjectsCount int        `json:"projects_count"`
 }
@@ -189,6 +195,7 @@ type MachineStatusOut struct {
 	RttMs     *float64   `json:"rtt_ms"`
 	Outpost   OutpostOut `json:"outpost"`
 	Tools     *ToolsOut  `json:"tools"`
+	Fitness   FitnessOut `json:"fitness"`
 }
 
 type MeOut struct {

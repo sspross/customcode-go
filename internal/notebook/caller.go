@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/terminaltoken"
@@ -75,11 +77,11 @@ func (c caller) targetProjectID(
 			return nil, fmt.Errorf("look up project: %w", err)
 		}
 		if !exists {
-			return nil, errNotFound
+			return nil, restrequest.ErrNotFound
 		}
 		return projectID, nil
 	case unspecifiedMeansGlobal:
 		return nil, nil
 	}
-	return nil, refusal{status: http.StatusBadRequest, detail: reorderNeedsScopeDetail}
+	return nil, restrequest.Refusal{Status: http.StatusBadRequest, Detail: reorderNeedsScopeDetail}
 }

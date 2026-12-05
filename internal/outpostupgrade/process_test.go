@@ -19,6 +19,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpath"
 	"github.com/sspross/customcode-go/internal/outpostupgrade"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -223,16 +224,10 @@ func TestAnOutpostWithoutASupervisorUpgradesInPlaceAndSaysHelloAsTheNewVersion(t
 	installed.assertSameProcessStillRuns(t)
 	assertFileHasHashOf(t, installed.binaryPath, newBuild)
 	assertFileHasHashOf(t, installed.binaryPath+outpostupgrade.PreviousSuffix, oldBuild)
-	deadline := time.Now().Add(processWaitSecond * time.Second)
-	for {
-		if _, err := os.Stat(filepath.Join(filepath.Dir(installed.binaryPath), outpostupgrade.StateFileName)); err != nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the upgrade was never confirmed")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waittest.UntilWithin(t, processWaitSecond*time.Second, "the upgrade is confirmed", func() bool {
+		_, err := os.Stat(filepath.Join(filepath.Dir(installed.binaryPath), outpostupgrade.StateFileName))
+		return err != nil
+	})
 }
 
 func TestANewBuildTheServerNeverAnswersGivesWayToThePreviousBuildWhichReportsTheTarget(t *testing.T) {

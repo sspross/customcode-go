@@ -11,11 +11,11 @@ import (
 
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/wire"
 )
 
 const (
 	SocketPath               = "/ws/notebook/"
-	UnauthenticatedCloseCode = 4401
 	unauthenticatedReason    = "authentication required"
 	frameWriteTimeoutSeconds = 30
 )
@@ -34,7 +34,7 @@ func (h handlers) serveSocket(writer http.ResponseWriter, request *http.Request)
 	}
 	defer func() { _ = connection.CloseNow() }()
 	if !hasSession {
-		_ = connection.Close(UnauthenticatedCloseCode, unauthenticatedReason)
+		_ = connection.Close(wire.CloseUnauthenticated, unauthenticatedReason)
 		return
 	}
 	browserGone := ignoringWhatTheBrowserSends(request.Context(), connection)

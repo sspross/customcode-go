@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"os"
+
+	"github.com/sspross/customcode-go/internal/harnessprobe"
 )
 
 var ErrNoCLIForTeardown = errors.New("no VS Code CLI was found, so a tunnel service it registered could not be removed")
@@ -26,7 +28,7 @@ func (removed removal) failures() []error {
 
 func remove(ctx context.Context, homeDirectory string, environment []string) removal {
 	var removed removal
-	cli, found := FindCLI(homeDirectory, valueOf(environment, pathVariable))
+	cli, found := FindCLI(homeDirectory, harnessprobe.EnvironmentValue(environment, pathVariable))
 	removed.cliFound = found
 	if found {
 		for _, arguments := range cleanupStepsInOrder {

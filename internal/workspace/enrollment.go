@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -15,6 +14,8 @@ import (
 	"net/url"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sspross/customcode-go/internal/restrequest"
 
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -35,7 +36,7 @@ const (
 		`") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll %[1]s %[2]s`
 )
 
-var errRefusedEnrollToken = refusal{status: http.StatusForbidden, detail: RefusedEnrollTokenDetail}
+var errRefusedEnrollToken = restrequest.Refusal{Status: http.StatusForbidden, Detail: RefusedEnrollTokenDetail}
 
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
@@ -118,7 +119,7 @@ func EnrollmentForMachineNamed(ctx context.Context, opened *store.Store, serverU
 		return api.MachineEnrollmentOut{}, fmt.Errorf("machine name %q: want 1 to %d characters", name, maxNameCharacters)
 	}
 	var enrollment api.MachineEnrollmentOut
-	err := handlers{store: opened, url: serverURL}.inTransaction(ctx, func(transaction *sql.Tx) error {
+	err := opened.InTransaction(ctx, func(transaction *sql.Tx) error {
 		machineID, found, err := machineIDByName(ctx, transaction, name)
 		if err != nil {
 			return err
@@ -135,12 +136,12 @@ func EnrollmentForMachineNamed(ctx context.Context, opened *store.Store, serverU
 }
 
 func (h handlers) mintEnrollToken(writer http.ResponseWriter, request *http.Request) {
-	machineID, isValid := pathID(writer, request, "machine_id")
+	machineID, isValid := restrequest.PathID(writer, request, "machine_id")
 	if !isValid {
 		return
 	}
 	var enrollment api.MachineEnrollmentOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		machine, err := machineByID(request.Context(), transaction, machineID)
 		if err != nil {
 			return err
@@ -149,7 +150,7 @@ func (h handlers) mintEnrollToken(writer http.ResponseWriter, request *http.Requ
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusCreated, enrollment)
@@ -157,19 +158,7 @@ func (h handlers) mintEnrollToken(writer http.ResponseWriter, request *http.Requ
 
 func (b *bodyFields) hostname() string {
 	const name = "hostname"
-	raw, sent := b.fields[name]
-	if !sent {
-		return ""
-	}
-	var hostname string
-	if err := json.Unmarshal(raw, &hostname); err != nil || isNull(raw) {
-		b.found(name, "string_type", "Input should be a valid string")
-		return ""
-	}
-	if utf8.RuneCountInString(hostname) > maxHostnameCharacters {
-		b.found(name, "string_too_long", fmt.Sprintf("String should have at most %d characters", maxHostnameCharacters))
-	}
-	return hostname
+	return b.BoundedText(name, false, 0, maxHostnameCharacters)
 }
 
 func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
@@ -179,7 +168,7 @@ func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
 	}
 	token := body.requiredText("token", maxTokenCharacters)
 	hostname := body.hostname()
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	credential, err := newSecret()
@@ -188,7 +177,7 @@ func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	enrolled := api.EnrollOut{Credential: credential, Endpoints: h.outpostEndpoints}
-	err = h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err = h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		now := time.Now()
 		err := transaction.QueryRowContext(request.Context(),
 			`UPDATE enrollment_token SET used_at = ?
@@ -211,7 +200,7 @@ func (h handlers) enroll(writer http.ResponseWriter, request *http.Request) {
 		return nil
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	writer.Header().Set("Cache-Control", "no-store")

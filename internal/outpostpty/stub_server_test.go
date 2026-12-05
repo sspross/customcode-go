@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpty"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -315,14 +317,7 @@ func (server *stubServer) shellPID(terminalID uint32) int {
 
 func waitUntilReaped(t *testing.T, pid int) {
 	t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	t.Fatalf("process %d is still there", pid)
+	waittest.Until(t, fmt.Sprintf("process %d is reaped", pid), func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
 }
 
 func (server *stubServer) replay(terminalID uint32) string {
@@ -353,26 +348,15 @@ func (server *stubServer) silenceEcho(terminalID uint32) {
 
 func (server *stubServer) waitUntilBuffered(terminalID uint32, want string) {
 	server.t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if server.manager.BufferedOutput(terminalID) == want {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	server.t.Fatalf("the Outpost buffered %q for terminal %d, want %q", server.manager.BufferedOutput(terminalID), terminalID, want)
+	waittest.UntilEqual(server.t, fmt.Sprintf("the Outpost's buffer of terminal %d", terminalID), want, func() string { return server.manager.BufferedOutput(terminalID) })
 }
 
 func waitUntilExists(t *testing.T, path string) {
 	t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	t.Fatalf("%s did not appear", path)
+	waittest.Until(t, path+" appears", func() bool {
+		_, err := os.Stat(path)
+		return err == nil
+	})
 }
 
 func touch(t *testing.T, path string) {

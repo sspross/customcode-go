@@ -1864,6 +1864,37 @@
         "title": "ConfigStateOut",
         "type": "object"
       },
+      "FitnessOut": {
+        "description": "Whether the server opens a Terminal on a Machine now, from the Config Dir states its Outpost reported: `not_yet` while an apply is pending, `unfit` after a failed one, each with the sentence a refused Terminal is answered with. A Machine that is not connected reads `fit`, because nothing is refused there.",
+        "properties": {
+          "verdict": {
+            "enum": [
+              "fit",
+              "not_yet",
+              "unfit"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          }
+        },
+        "required": [
+          "verdict",
+          "refusal"
+        ],
+        "title": "FitnessOut",
+        "type": "object"
+      },
       "MachineOut": {
         "properties": {
           "id": {
@@ -1914,6 +1945,9 @@
               }
             ]
           },
+          "fitness": {
+            "$ref": "#/components/schemas/FitnessOut"
+          },
           "last_seen_at": {
             "anyOf": [
               {
@@ -1941,6 +1975,7 @@
           "rtt_ms",
           "outpost",
           "tools",
+          "fitness",
           "last_seen_at",
           "projects_count"
         ],
@@ -2641,13 +2676,17 @@
                 "type": "null"
               }
             ]
+          },
+          "fitness": {
+            "$ref": "#/components/schemas/FitnessOut"
           }
         },
         "required": [
           "connected",
           "rtt_ms",
           "outpost",
-          "tools"
+          "tools",
+          "fitness"
         ],
         "title": "MachineStatusOut",
         "type": "object"

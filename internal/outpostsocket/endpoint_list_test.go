@@ -18,53 +18,53 @@ const (
 )
 
 func (s stack) restartedWith(dependencies httpserver.Dependencies) stack {
-	s.t.Helper()
+	s.T.Helper()
 	dependencies.Hub = outposthub.NewWithTiming(outposthub.Timing{})
-	server := s.server.RestartedWith(s.t, dependencies)
-	return stack{t: s.t, server: server, cookies: s.cookies, hub: dependencies.Hub, endpoint: fakeoutpost.Listen(s.t, server)}
+	server := s.Server.RestartedWith(s.T, dependencies)
+	return stack{Stack: s.RestartedAs(server), hub: dependencies.Hub}
 }
 
 func (s stack) helloOKFor(machine fakeoutpost.Machine) wire.HelloOK {
-	s.t.Helper()
-	outpost := fakeoutpost.Dial(s.t, s.endpoint)
+	s.T.Helper()
+	outpost := fakeoutpost.Dial(s.T, s.Endpoint)
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: machine.Name})
 	helloOK, isHelloOK := outpost.Next().(wire.HelloOK)
 	if !isHelloOK {
-		s.t.Fatalf("first frame is not hello_ok")
+		s.T.Fatalf("first frame is not hello_ok")
 	}
 	outpost.Disconnect()
-	s.waitUntil("the Machine reads disconnected", func() bool { return !s.listedMachine(machine.ID).Connected })
+	s.WaitUntil("the Machine reads disconnected", func() bool { return !s.listedMachine(machine.ID).Connected })
 	return helloOK
 }
 
 func (s stack) reenrollNeeded(machineID int) bool {
-	s.t.Helper()
+	s.T.Helper()
 	listed := s.listedMachine(machineID).Outpost.ReenrollNeeded
 	polled := s.polledMachines()[strconv.Itoa(machineID)].Outpost.ReenrollNeeded
 	if listed != polled {
-		s.t.Fatalf("machine %d: the list says reenroll_needed = %v, the status poll %v", machineID, listed, polled)
+		s.T.Fatalf("machine %d: the list says reenroll_needed = %v, the status poll %v", machineID, listed, polled)
 	}
 	return listed
 }
 
 func (s stack) reenroll(machine fakeoutpost.Machine) (endpoints []string) {
-	s.t.Helper()
+	s.T.Helper()
 	var minted struct {
 		EnrollToken string `json:"enroll_token"`
 	}
-	answer := s.server.Send(http.MethodPost, machinesPath+"/"+strconv.Itoa(machine.ID)+"/enroll-token", "", s.cookies...)
-	apitestDecode(s.t, answer.Body, &minted)
+	answer := s.Server.Send(http.MethodPost, machinesPath+"/"+strconv.Itoa(machine.ID)+"/enroll-token", "", s.Cookies...)
+	apitestDecode(s.T, answer.Body, &minted)
 	var enrolled struct {
 		Endpoints []string `json:"endpoints"`
 	}
-	answer = s.server.Send(http.MethodPost, "/api/outpost/enroll", `{"token":"`+minted.EnrollToken+`","hostname":"laptop"}`)
-	apitestDecode(s.t, answer.Body, &enrolled)
+	answer = s.Server.Send(http.MethodPost, "/api/outpost/enroll", `{"token":"`+minted.EnrollToken+`","hostname":"laptop"}`)
+	apitestDecode(s.T, answer.Body, &enrolled)
 	return enrolled.Endpoints
 }
 
 func TestAMachineOfflineDuringAURLChangeReadsReenrollUntilItIsReenrolled(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	stack.helloOKFor(machine)
 	if stack.reenrollNeeded(machine.ID) {
 		t.Fatal("a disconnected Machine holding the current list reads reenroll_needed")
@@ -85,7 +85,7 @@ func TestAMachineOfflineDuringAURLChangeReadsReenrollUntilItIsReenrolled(t *test
 
 func TestAMachineThatReconnectsAfterAURLChangeIsSentTheNewListAndNeedsNoReenrollment(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	stack.helloOKFor(machine)
 	moved := stack.restartedWith(httpserver.Dependencies{URL: movedURL})
 
@@ -101,10 +101,10 @@ func TestAMachineThatReconnectsAfterAURLChangeIsSentTheNewListAndNeedsNoReenroll
 
 func TestAConnectedMachineNeverReadsReenroll(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	moved := stack.restartedWith(httpserver.Dependencies{URL: movedURL})
 
-	moved.connect(machine)
+	moved.Connect(machine)
 
 	if moved.reenrollNeeded(machine.ID) {
 		t.Fatal("a connected Machine reads reenroll_needed")
@@ -113,7 +113,7 @@ func TestAConnectedMachineNeverReadsReenroll(t *testing.T) {
 
 func TestAMachineThatNeverEnrolledDoesNotReadReenroll(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	answer := stack.server.Send(http.MethodPost, machinesPath, `{"name":"vm"}`, stack.cookies...)
+	answer := stack.Server.Send(http.MethodPost, machinesPath, `{"name":"vm"}`, stack.Cookies...)
 	var created struct {
 		MachineID int `json:"machine_id"`
 	}
@@ -128,7 +128,7 @@ func TestAMachineThatNeverEnrolledDoesNotReadReenroll(t *testing.T) {
 
 func TestASeparateOutpostEndpointReplacesTheURLInTheEndpointList(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	separate := stack.restartedWith(httpserver.Dependencies{URL: movedURL, OutpostURL: outpostEndpointURL + "/"})
 
 	if helloOK := separate.helloOKFor(machine); !reflect.DeepEqual(helloOK.Endpoints, []string{outpostEndpointURL}) {

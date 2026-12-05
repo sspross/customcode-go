@@ -13,16 +13,16 @@ import (
 )
 
 func (s stack) runRealOutpost(machine fakeoutpost.Machine) {
-	s.t.Helper()
-	homeDirectory := s.t.TempDir()
+	s.T.Helper()
+	homeDirectory := s.T.TempDir()
 	environ := []string{"SHELL=/bin/sh", "PATH=/usr/bin:/bin", "PS1=", "ENV=", "HOME=" + homeDirectory}
 	shells := outpostpty.New(outpostpty.Options{Environ: func() []string { return environ }, HomeDirectory: homeDirectory})
 	client, err := outpost.New(
-		outpost.Config{Endpoints: []string{s.endpoint}, Credential: machine.Credential},
+		outpost.Config{Endpoints: []string{s.Endpoint}, Credential: machine.Credential},
 		outpost.Options{Hostname: machine.Name, Terminals: shells.Terminals},
 	)
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	shells.Register(client)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -31,12 +31,12 @@ func (s stack) runRealOutpost(machine fakeoutpost.Machine) {
 		defer close(stopped)
 		_ = client.Run(ctx)
 	}()
-	s.t.Cleanup(func() {
+	s.T.Cleanup(func() {
 		shells.Close()
 		cancel()
 		<-stopped
 	})
-	s.waitUntilConnected(machine)
+	s.WaitUntilConnected(machine)
 }
 
 func TestKeysTypedInTheBrowserRunInARealShellOnTheRealOutpost(t *testing.T) {

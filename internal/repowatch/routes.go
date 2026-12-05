@@ -8,9 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
+
+	"github.com/sspross/customcode-go/internal/restrequest"
 
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -25,7 +26,6 @@ const (
 
 	projectIDParameter = "project_id"
 	requestIDBytes     = 16
-	notFoundDetail     = "Not Found"
 	disconnectedDetail = "This Project's Machine is not connected. Its Outpost must be connected before the repo status can be refreshed."
 )
 
@@ -39,16 +39,6 @@ type watchedProject struct {
 	id        int
 	machineID int
 	remoteDir string
-}
-
-type validationFinding struct {
-	Type     string   `json:"type"`
-	Location []string `json:"loc"`
-	Message  string   `json:"msg"`
-}
-
-type validationBody struct {
-	Detail []validationFinding `json:"detail"`
 }
 
 var (
@@ -83,13 +73,8 @@ func init() {
 
 func (watching *watcher) refresh(opened *store.Store) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		projectID, err := strconv.Atoi(request.PathValue(projectIDParameter))
-		if err != nil {
-			httpserver.WriteJSON(writer, http.StatusUnprocessableEntity, validationBody{Detail: []validationFinding{{
-				Type:     "int_parsing",
-				Location: []string{"path", projectIDParameter},
-				Message:  "Input should be a valid integer, unable to parse string as an integer",
-			}}})
+		projectID, isValid := restrequest.PathID(writer, request, projectIDParameter)
+		if !isValid {
 			return
 		}
 		project, exists, err := projectWatched(request.Context(), opened, projectID)
@@ -98,7 +83,7 @@ func (watching *watcher) refresh(opened *store.Store) http.HandlerFunc {
 			return
 		}
 		if !exists {
-			httpserver.WriteDetail(writer, http.StatusNotFound, notFoundDetail)
+			httpserver.WriteDetail(writer, http.StatusNotFound, restrequest.NotFoundDetail)
 			return
 		}
 		connection, connected := watching.hub.Connection(project.machineID)

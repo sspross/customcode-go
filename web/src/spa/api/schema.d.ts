@@ -684,6 +684,19 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /**
+         * FitnessOut
+         * @description Whether the server opens a Terminal on a Machine now, from the Config Dir states its Outpost reported: `not_yet` while an apply is pending, `unfit` after a failed one, each with the sentence a refused Terminal is answered with. A Machine that is not connected reads `fit`, because nothing is refused there.
+         */
+        FitnessOut: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "fit" | "not_yet" | "unfit";
+            /** Refusal */
+            refusal: string | null;
+        };
         /** MachineOut */
         MachineOut: {
             /** Id */
@@ -702,6 +715,7 @@ export interface components {
             rtt_ms: number | null;
             outpost: components["schemas"]["OutpostOut"];
             tools: components["schemas"]["ToolsOut"] | null;
+            fitness: components["schemas"]["FitnessOut"];
             /** Last Seen At */
             last_seen_at: string | null;
             /** Projects Count */
@@ -969,6 +983,7 @@ export interface components {
             rtt_ms: number | null;
             outpost: components["schemas"]["OutpostOut"];
             tools: components["schemas"]["ToolsOut"] | null;
+            fitness: components["schemas"]["FitnessOut"];
         };
         /** OsUpdatesOut */
         OsUpdatesOut: {

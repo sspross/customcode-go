@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/sspross/customcode-go/internal/restrequest"
+
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/store"
@@ -49,7 +51,7 @@ func scanMachine(row rowScanner) (api.MachineOut, error) {
 func machineByID(ctx context.Context, source queryer, machineID int) (api.MachineOut, error) {
 	machine, err := scanMachine(source.QueryRowContext(ctx, machineColumns+" WHERE machine.id = ?", machineID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return api.MachineOut{}, errNotFound
+		return api.MachineOut{}, restrequest.ErrNotFound
 	}
 	if err != nil {
 		return api.MachineOut{}, fmt.Errorf("read machine: %w", err)
@@ -100,17 +102,17 @@ func (h handlers) createMachine(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	name := body.requiredText("name", maxNameCharacters)
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var enrollment api.MachineEnrollmentOut
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		_, taken, err := machineIDByName(request.Context(), transaction, name)
 		if err != nil {
 			return err
 		}
 		if taken {
-			return refusal{status: http.StatusConflict, detail: fmt.Sprintf("A Machine named '%s' already exists.", name)}
+			return restrequest.Refusal{Status: http.StatusConflict, Detail: fmt.Sprintf("A Machine named '%s' already exists.", name)}
 		}
 		machineID, err := insertMachine(request.Context(), transaction, name)
 		if err != nil {
@@ -120,14 +122,14 @@ func (h handlers) createMachine(writer http.ResponseWriter, request *http.Reques
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	httpserver.WriteJSON(writer, http.StatusCreated, enrollment)
 }
 
 func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request) {
-	machineID, isValid := pathID(writer, request, "machine_id")
+	machineID, isValid := restrequest.PathID(writer, request, "machine_id")
 	if !isValid {
 		return
 	}
@@ -136,12 +138,12 @@ func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	color, _ := body.color()
-	if body.refused(writer) {
+	if body.Refused(writer) {
 		return
 	}
 	var machine api.MachineOut
 	var outdated map[int]bool
-	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
+	err := h.store.InTransaction(request.Context(), func(transaction *sql.Tx) error {
 		if _, err := transaction.ExecContext(request.Context(), "UPDATE machine SET color = ? WHERE id = ?", color, machineID); err != nil {
 			return fmt.Errorf("update machine: %w", err)
 		}
@@ -153,7 +155,7 @@ func (h handlers) editMachine(writer http.ResponseWriter, request *http.Request)
 		return err
 	})
 	if err != nil {
-		writeFailure(writer, request, err)
+		restrequest.WriteFailure(writer, request, err)
 		return
 	}
 	h.overlayLiveState(&machine, outdated[machine.ID])

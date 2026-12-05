@@ -15,14 +15,14 @@ func TestAShellSpawnedWhileItsMachineIsStillConnectingIsNotEndedAsUnannounced(t 
 	stack := newStackOn(t, hub)
 	place := stack.workplace()
 	terminalID := uint32(place.terminalID)
-	outpost := stack.connect(place.machine)
+	outpost := stack.Connect(place.machine)
 	viewer := stack.view(place.terminalID)
 	expectSpawn(t, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
 
 	close(connectHooksMayGoOn)
 	outpost.Send(wire.SpawnResult{TerminalID: terminalID, OK: true})
 	outpost.Send(wire.Pong{TS: []byte("0")})
-	stack.waitUntilItsPongWasHandled(place.machine)
+	stack.WaitUntilAPongWasHandled(place.machine)
 	outpost.SendFrame(terminalID, []byte("README.md\r\n"))
 
 	viewer.expectOutput("README.md\r\n")

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { createAccount } from "./support/account";
 import type { Machine } from "./support/machine";
+import { openTheFirstTerminal } from "./support/terminal";
 import { expect, test } from "./support/test";
 
 const MACHINE_NAME = "laptop";
@@ -48,7 +49,7 @@ async function openATerminalInANewProject(page: Page): Promise<void> {
   await page.getByLabel("Name", { exact: true }).fill(PROJECT_NAME);
   await page.getByLabel("Remote directory").fill("~");
   await page.getByRole("button", { name: "Add Project" }).click();
-  await page.getByTestId("session-open-terminal").click();
+  await openTheFirstTerminal(page);
   await expect(page.getByTestId("terminal-pane")).toBeVisible();
 }
 
@@ -97,9 +98,10 @@ test("a file dropped onto a Terminal lands on the Machine and its path waits at 
   await typeAtThePrompt(page, "cat ");
   await dropAFileOntoTheTerminal(page);
 
-  await expect.poll(() => filesDroppedOnto(machine)).toHaveLength(1);
+  await expect
+    .poll(() => filesDroppedOnto(machine))
+    .toEqual([expect.stringMatching(STAMPED_REMOTE_NAME)]);
   const [remoteName] = filesDroppedOnto(machine);
-  expect(remoteName).toMatch(STAMPED_REMOTE_NAME);
   const landedPath = join(machine.home, DROP_DIRECTORY_UNDER_HOME, remoteName);
   expect(readFileSync(landedPath, "utf8")).toBe(DROPPED_CONTENT);
   await expect

@@ -146,7 +146,9 @@ export function useOpenedProject(projectId: number | null, machineId: number | n
 }
 
 export function useCreateTerminal(sessionId: number | null) {
+  const queryClient = useQueryClient();
   return useMutation<Terminal, Error, void>({
+    onError: () => queryClient.invalidateQueries({ queryKey: ["status"] }),
     mutationKey: ["sessions", sessionId, "terminals", "create"],
     mutationFn: async () => {
       if (sessionId == null) throw new Error("no Session to add a Terminal to");

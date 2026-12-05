@@ -18,6 +18,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outposthub"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	_ "github.com/sspross/customcode-go/internal/terminalsocket"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 	_ "github.com/sspross/customcode-go/internal/workspace"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	waitSeconds          = 5
 	quietMilliseconds    = 300
-	pollMilliseconds     = 5
 	maxViewerFrameBytes  = 4 << 20
 	viewerInboxFrames    = 4096
 	websiteDirectory     = "~/website"
@@ -40,10 +40,7 @@ const (
 )
 
 type stack struct {
-	t             *testing.T
-	server        apitest.Server
-	cookies       []*http.Cookie
-	endpoint      string
+	fakeoutpost.Stack
 	servedViewers *atomic.Int64
 }
 
@@ -68,29 +65,7 @@ func stackOver(t *testing.T, server apitest.Server) stack {
 		}
 		registered.ServeHTTP(writer, request)
 	})
-	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server), servedViewers: servedViewers}
-}
-
-func (s stack) post(wantStatus int, path, body string, into any) {
-	s.t.Helper()
-	answer := s.server.Send(http.MethodPost, path, body, s.cookies...)
-	if answer.Status != wantStatus {
-		s.t.Fatalf("POST %s %s: status = %d, body = %s; want %d", path, body, answer.Status, answer.Body, wantStatus)
-	}
-	if into == nil {
-		return
-	}
-	if err := json.Unmarshal([]byte(answer.Body), into); err != nil {
-		s.t.Fatalf("POST %s answered %s: %v", path, answer.Body, err)
-	}
-}
-
-func (s stack) remove(path string) {
-	s.t.Helper()
-	answer := s.server.Send(http.MethodDelete, path, "", s.cookies...)
-	if answer.Status != http.StatusNoContent {
-		s.t.Fatalf("DELETE %s: status = %d, body = %s; want 204", path, answer.Status, answer.Body)
-	}
+	return stack{Stack: fakeoutpost.StackOver(t, server), servedViewers: servedViewers}
 }
 
 type workplace struct {
@@ -101,40 +76,35 @@ type workplace struct {
 }
 
 func (s stack) workplaceIn(machineName, remoteDirectory string) workplace {
-	s.t.Helper()
-	machine := fakeoutpost.Enroll(s.t, s.server, s.cookies, machineName)
+	s.T.Helper()
+	machine := s.Enroll(machineName)
 	var project struct {
 		ID int `json:"id"`
 	}
 	projectBody, err := json.Marshal(map[string]any{"name": "website", "machine_id": machine.ID, "remote_dir": remoteDirectory})
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
-	s.post(http.StatusCreated, "/api/projects", string(projectBody), &project)
+	s.Post(http.StatusCreated, "/api/projects", string(projectBody), &project)
 	var opened struct {
 		SessionID int `json:"session_id"`
 	}
-	s.post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
+	s.Post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
 	return workplace{machine: machine, projectID: project.ID, sessionID: opened.SessionID, terminalID: s.newTerminal(opened.SessionID)}
 }
 
 func (s stack) workplace() workplace {
-	s.t.Helper()
+	s.T.Helper()
 	return s.workplaceIn("laptop", websiteDirectory)
 }
 
 func (s stack) newTerminal(sessionID int) int {
-	s.t.Helper()
+	s.T.Helper()
 	var terminal struct {
 		ID int `json:"id"`
 	}
-	s.post(http.StatusCreated, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", &terminal)
+	s.Post(http.StatusCreated, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", &terminal)
 	return terminal.ID
-}
-
-func (s stack) connect(machine fakeoutpost.Machine) *fakeoutpost.Outpost {
-	s.t.Helper()
-	return fakeoutpost.Connect(s.t, s.endpoint, machine)
 }
 
 type handshake struct {
@@ -144,7 +114,7 @@ type handshake struct {
 }
 
 func (s stack) dial(path, origin string, cookies []*http.Cookie) handshake {
-	s.t.Helper()
+	s.T.Helper()
 	header := http.Header{}
 	if origin != "" {
 		header.Set("Origin", origin)
@@ -154,7 +124,7 @@ func (s stack) dial(path, origin string, cookies []*http.Cookie) handshake {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), waitSeconds*time.Second)
 	defer cancel()
-	socket, response, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(s.endpoint, "http")+path, &websocket.DialOptions{HTTPHeader: header})
+	socket, response, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(s.Endpoint, "http")+path, &websocket.DialOptions{HTTPHeader: header})
 	result := handshake{socket: socket, err: err}
 	if response != nil {
 		result.status = response.StatusCode
@@ -164,7 +134,7 @@ func (s stack) dial(path, origin string, cookies []*http.Cookie) handshake {
 	}
 	if socket != nil {
 		socket.SetReadLimit(maxViewerFrameBytes)
-		s.t.Cleanup(func() { _ = socket.CloseNow() })
+		s.T.Cleanup(func() { _ = socket.CloseNow() })
 	}
 	return result
 }
@@ -190,19 +160,19 @@ type viewer struct {
 }
 
 func (s stack) silentViewer(terminalID int) *viewer {
-	s.t.Helper()
-	dialed := s.dial(terminalPath(terminalID), originOfTheServer, s.cookies)
+	s.T.Helper()
+	dialed := s.dial(terminalPath(terminalID), originOfTheServer, s.Cookies)
 	if dialed.err != nil || dialed.status != switchingProtocols {
-		s.t.Fatalf("viewer of terminal %d: status = %d, err = %v; want an accepted socket", terminalID, dialed.status, dialed.err)
+		s.T.Fatalf("viewer of terminal %d: status = %d, err = %v; want an accepted socket", terminalID, dialed.status, dialed.err)
 	}
 	return &viewer{
-		t: s.t, socket: dialed.socket, frames: make(chan viewerFrame, viewerInboxFrames), closed: make(chan struct{}),
+		t: s.T, socket: dialed.socket, frames: make(chan viewerFrame, viewerInboxFrames), closed: make(chan struct{}),
 		servedViewers: s.servedViewers,
 	}
 }
 
 func (s stack) view(terminalID int) *viewer {
-	s.t.Helper()
+	s.T.Helper()
 	opened := s.silentViewer(terminalID)
 	opened.startReading()
 	return opened
@@ -310,13 +280,7 @@ func (v *viewer) close() {
 	case <-time.After(waitSeconds * time.Second):
 		v.t.Fatal("the viewer's socket never finished closing")
 	}
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for v.servedViewers.Load() >= servedBefore {
-		if time.Now().After(deadline) {
-			v.t.Fatal("the server never finished serving the closed viewer")
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
+	waittest.Until(v.t, "the server finished serving the closed viewer", func() bool { return v.servedViewers.Load() < servedBefore })
 }
 
 func expectSpawn(t *testing.T, outpost *fakeoutpost.Outpost, want wire.Spawn) {
@@ -339,10 +303,10 @@ func spawnOf(terminalID, columns, rows int) wire.Spawn {
 }
 
 func (s stack) started(place workplace) (*fakeoutpost.Outpost, *viewer) {
-	s.t.Helper()
-	outpost := s.connect(place.machine)
+	s.T.Helper()
+	outpost := s.Connect(place.machine)
 	first := s.view(place.terminalID)
-	expectSpawn(s.t, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
+	expectSpawn(s.T, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
 	outpost.Send(wire.SpawnResult{TerminalID: uint32(place.terminalID), OK: true})
 	return outpost, first
 }
@@ -352,41 +316,6 @@ func expectMessage(t *testing.T, outpost *fakeoutpost.Outpost, want wire.Message
 	if got := outpost.Next(); got != want {
 		t.Fatalf("the Outpost got %#v; want %#v", got, want)
 	}
-}
-
-type listedMachine struct {
-	ID        int      `json:"id"`
-	Connected bool     `json:"connected"`
-	RTTMs     *float64 `json:"rtt_ms"`
-}
-
-func (s stack) waitUntilMachine(machine fakeoutpost.Machine, what string, holds func(listed listedMachine) bool) {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		var machines []listedMachine
-		answer := s.server.Get("/api/machines", s.cookies...)
-		if err := json.Unmarshal([]byte(answer.Body), &machines); err != nil {
-			s.t.Fatalf("GET /api/machines answered %s: %v", answer.Body, err)
-		}
-		for _, listed := range machines {
-			if listed.ID == machine.ID && holds(listed) {
-				return
-			}
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	s.t.Fatalf("timed out waiting until machine %d %s", machine.ID, what)
-}
-
-func (s stack) waitUntilItsPongWasHandled(machine fakeoutpost.Machine) {
-	s.t.Helper()
-	s.waitUntilMachine(machine, "had its pong handled", func(listed listedMachine) bool { return listed.RTTMs != nil })
-}
-
-func (s stack) waitUntilConnected(machine fakeoutpost.Machine) {
-	s.t.Helper()
-	s.waitUntilMachine(machine, "is connected", func(listed listedMachine) bool { return listed.Connected })
 }
 
 func (v *viewer) expectExitAfterOutput(want string) {

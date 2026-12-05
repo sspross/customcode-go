@@ -22,10 +22,9 @@ function serverReportsDrops(drops: Record<string, unknown>) {
   });
 }
 
-function mountStatusPoll() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function mountStatusPoll(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -75,4 +74,71 @@ it("toasts the reason of a drop the poll reports as failed", async () => {
   await waitFor(() => expect(result.current.data).toBeDefined());
   expect(showToast).toHaveBeenCalledExactlyOnceWith("disk full");
   expect(focus).not.toHaveBeenCalled();
+});
+
+function serverPollsMachines(...machineIds: number[]) {
+  get.mockResolvedValue({
+    data: {
+      projects: [],
+      machines: Object.fromEntries(machineIds.map((id) => [String(id), {}])),
+      terminals: {},
+      os_updates: {},
+      parcels: {},
+      drops: {},
+    },
+  });
+}
+
+function clientListingMachines(...machineIds: number[]) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(
+    ["machines"],
+    machineIds.map((id) => ({ id })),
+  );
+  return { queryClient, invalidated: vi.spyOn(queryClient, "invalidateQueries") };
+}
+
+it("asks for the Machine list again when the poll names a Machine the list lacks", async () => {
+  const { queryClient, invalidated } = clientListingMachines(1);
+  serverPollsMachines(1, 2);
+
+  const { result } = mountStatusPoll(queryClient);
+
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(invalidated).toHaveBeenCalledExactlyOnceWith({ queryKey: ["machines"] });
+});
+
+it("asks for the Machine list again when it holds a Machine the poll dropped", async () => {
+  const { queryClient, invalidated } = clientListingMachines(1, 2);
+  serverPollsMachines(2);
+
+  const { result } = mountStatusPoll(queryClient);
+
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(invalidated).toHaveBeenCalledExactlyOnceWith({ queryKey: ["machines"] });
+});
+
+it("leaves the Machine list alone while the poll names the same Machines", async () => {
+  const { queryClient, invalidated } = clientListingMachines(2, 1);
+  serverPollsMachines(1, 2);
+
+  const { result } = mountStatusPoll(queryClient);
+
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(invalidated).not.toHaveBeenCalled();
+});
+
+it("leaves a Machine list that has not loaded yet to its own first fetch", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const invalidated = vi.spyOn(queryClient, "invalidateQueries");
+  serverPollsMachines(1);
+
+  const { result } = mountStatusPoll(queryClient);
+
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(invalidated).not.toHaveBeenCalled();
 });

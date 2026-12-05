@@ -1,7 +1,7 @@
 .PHONY: build test docs
 .PHONY: licenses notices
 .PHONY: test.race lint lint.shell lint.workflows lint.golangci lint.comments lint.tidy lint.vulnerabilities format
-.PHONY: test.go test.web lint.go lint.web web.install web.build web.dev
+.PHONY: test.go test.web test.web.coverage lint.go lint.web web.install web.build web.dev
 
 MODULE := github.com/sspross/customcode-go
 BIN_DIR ?= bin
@@ -76,6 +76,9 @@ test.go:
 test.web: | web/node_modules
 	cd web && npm run test
 
+test.web.coverage: | web/node_modules
+	cd web && npm run test:cov
+
 test.race:
 	go test -race -timeout $(RACE_TEST_TIMEOUT_MINUTES)m ./...
 
@@ -130,6 +133,7 @@ lint.web: | web/node_modules
 	cd web && npm run lint
 	cd web && npm run lint:canaries
 	cd web && npm run typecheck
+	cd web && npm run --silent contrast
 
 lint.golangci:
 	$(GOLANGCI_LINT) run

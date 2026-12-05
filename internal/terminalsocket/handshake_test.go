@@ -13,7 +13,7 @@ const (
 func TestAHandshakeIsRefusedWithoutASessionFromAForeignOriginOrForAnUnknownTerminal(t *testing.T) {
 	stack := newStack(t)
 	place := stack.workplace()
-	outpost := stack.connect(place.machine)
+	outpost := stack.Connect(place.machine)
 	known := terminalPath(place.terminalID)
 	cases := []struct {
 		name       string
@@ -24,10 +24,10 @@ func TestAHandshakeIsRefusedWithoutASessionFromAForeignOriginOrForAnUnknownTermi
 	}{
 		{"no session", known, originOfTheServer, nil, 401},
 		{"an unknown session", known, originOfTheServer, []*http.Cookie{{Name: "sessionid", Value: "unknown"}}, 401},
-		{"a foreign origin", known, foreignOrigin, stack.cookies, 403},
-		{"no origin", known, "", stack.cookies, 403},
-		{"an unknown terminal", terminalPath(place.terminalID + 1), originOfTheServer, stack.cookies, 404},
-		{"a terminal id that is no number", "/ws/terminal/first/", originOfTheServer, stack.cookies, 404},
+		{"a foreign origin", known, foreignOrigin, stack.Cookies, 403},
+		{"no origin", known, "", stack.Cookies, 403},
+		{"an unknown terminal", terminalPath(place.terminalID + 1), originOfTheServer, stack.Cookies, 404},
+		{"a terminal id that is no number", "/ws/terminal/first/", originOfTheServer, stack.Cookies, 404},
 	}
 
 	for _, testCase := range cases {

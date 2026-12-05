@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"regexp"
 	"testing"
-	"time"
 
 	"github.com/sspross/customcode-go/internal/apitest"
 	_ "github.com/sspross/customcode-go/internal/editortunnel"
@@ -15,13 +14,12 @@ import (
 	"github.com/sspross/customcode-go/internal/outposthub"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	_ "github.com/sspross/customcode-go/internal/statuspoll"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 	_ "github.com/sspross/customcode-go/internal/workspace"
 )
 
 const (
-	waitSeconds      = 5
-	pollMilliseconds = 5
 	enablePath       = "/api/machines/{machine_id}/editor-tunnel/enable"
 	restartPath      = "/api/machines/{machine_id}/editor-tunnel/restart"
 	disablePath      = "/api/machines/{machine_id}/editor-tunnel/disable"
@@ -36,27 +34,17 @@ var (
 )
 
 type stack struct {
-	t        *testing.T
-	server   apitest.Server
-	cookies  []*http.Cookie
-	endpoint string
+	fakeoutpost.Stack
 }
 
 func newStack(t *testing.T) stack {
 	t.Helper()
-	server := apitest.NewServer(t)
-	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
-}
-
-func (s stack) connected(name string) (fakeoutpost.Machine, *fakeoutpost.Outpost) {
-	s.t.Helper()
-	machine := fakeoutpost.Enroll(s.t, s.server, s.cookies, name)
-	return machine, fakeoutpost.Connect(s.t, s.endpoint, machine)
+	return stack{fakeoutpost.NewStack(t)}
 }
 
 func (s stack) post(documentPath string, machineID int) apitest.Answer {
-	s.t.Helper()
-	return s.server.Send(http.MethodPost, pathOf(documentPath, machineID), "", s.cookies...)
+	s.T.Helper()
+	return s.Server.Send(http.MethodPost, pathOf(documentPath, machineID), "", s.Cookies...)
 }
 
 func pathOf(documentPath string, machineID int) string {
@@ -64,54 +52,41 @@ func pathOf(documentPath string, machineID int) string {
 }
 
 func (s stack) accepted(documentPath string, machineID int) {
-	s.t.Helper()
+	s.T.Helper()
 	answer := s.post(documentPath, machineID)
 	if answer.Status != http.StatusAccepted || answer.Body != "" {
-		s.t.Fatalf("POST %s answered %d %q; want 202 without a body", pathOf(documentPath, machineID), answer.Status, answer.Body)
+		s.T.Fatalf("POST %s answered %d %q; want 202 without a body", pathOf(documentPath, machineID), answer.Status, answer.Body)
 	}
-	apitest.AssertFitsDocument(s.t, http.MethodPost, documentPath, answer)
+	apitest.AssertFitsDocument(s.T, http.MethodPost, documentPath, answer)
 }
 
 func (s stack) refused(documentPath string, machineID, wantStatus int, wantBody string) {
-	s.t.Helper()
+	s.T.Helper()
 	answer := s.post(documentPath, machineID)
 	if answer.Status != wantStatus || answer.Body != wantBody {
-		s.t.Errorf("POST %s answered %d %s; want %d %s", pathOf(documentPath, machineID), answer.Status, answer.Body, wantStatus, wantBody)
+		s.T.Errorf("POST %s answered %d %s; want %d %s", pathOf(documentPath, machineID), answer.Status, answer.Body, wantStatus, wantBody)
 	}
 }
 
 func (s stack) tunnels() string {
-	s.t.Helper()
-	answer := s.server.Get("/api/status", s.cookies...)
-	apitest.AssertFitsDocument(s.t, "GET", "/api/status", answer)
+	s.T.Helper()
 	var status struct {
 		Tunnels json.RawMessage `json:"tunnels"`
 	}
-	if err := json.Unmarshal([]byte(answer.Body), &status); err != nil {
-		s.t.Fatalf("GET /api/status answered %s: %v", answer.Body, err)
-	}
+	s.Status(&status)
 	return reportTime.ReplaceAllString(string(status.Tunnels), fixedReportTime)
 }
 
 func (s stack) assertTunnels(want string) {
-	s.t.Helper()
+	s.T.Helper()
 	if got := s.tunnels(); got != want {
-		s.t.Errorf("the status poll's tunnels are %s; want %s", got, want)
+		s.T.Errorf("the status poll's tunnels are %s; want %s", got, want)
 	}
 }
 
 func (s stack) waitUntilTunnels(want string) {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	got := ""
-	for time.Now().Before(deadline) {
-		got = s.tunnels()
-		if got == want {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	s.t.Fatalf("the status poll's tunnels are %s; want %s", got, want)
+	s.T.Helper()
+	waittest.UntilEqual(s.T, "the status poll's tunnels", want, s.tunnels)
 }
 
 func expectNext(t *testing.T, outpost *fakeoutpost.Outpost, want wire.Message) {
@@ -130,15 +105,15 @@ const nothingMore = `"device_code":"","verification_url":"","error":"",`
 func TestThePollListsEveryMachineOffOnesIncluded(t *testing.T) {
 	stack := newStack(t)
 	stack.assertTunnels(`{}`)
-	fakeoutpost.Enroll(t, stack.server, stack.cookies, "laptop")
-	stack.connected("vm")
+	stack.Enroll("laptop")
+	stack.Connected("vm")
 
 	stack.assertTunnels(`{"1":{"enabled":false,"name":"","report":null},"2":{"enabled":false,"name":"","report":null}}`)
 }
 
 func TestEnableKeepsTheNameOnTheRowAndSendsItToTheOutpost(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 
 	stack.accepted(enablePath, laptop.ID)
 
@@ -148,8 +123,8 @@ func TestEnableKeepsTheNameOnTheRowAndSendsItToTheOutpost(t *testing.T) {
 
 func TestTwoMachinesWhoseNamesSlugAlikeGetDistinctTunnels(t *testing.T) {
 	stack := newStack(t)
-	first, firstOutpost := stack.connected("build box")
-	second, secondOutpost := stack.connected("build-box")
+	first, firstOutpost := stack.Connected("build box")
+	second, secondOutpost := stack.Connected("build-box")
 
 	stack.accepted(enablePath, first.ID)
 	stack.accepted(enablePath, second.ID)
@@ -160,7 +135,7 @@ func TestTwoMachinesWhoseNamesSlugAlikeGetDistinctTunnels(t *testing.T) {
 
 func TestEveryReportedStateShowsUpInThePoll(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	enabled := `{"1":{"enabled":true,"name":"cc-laptop",`
 
@@ -179,22 +154,21 @@ func TestEveryReportedStateShowsUpInThePoll(t *testing.T) {
 
 func TestAReportNamingAnUnknownStateIsDropped(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelRunning})
 	running := `{"1":{"enabled":true,"name":"cc-laptop",` + reported("running", nothingMore) + `}}`
 	stack.waitUntilTunnels(running)
 
 	outpost.Send(wire.EditorTunnelStatus{State: "paused"})
-	outpost.Send(wire.OSUpdates{})
+	stack.WaitUntilItsPongWasHandled(laptop, outpost)
 
-	time.Sleep(10 * pollMilliseconds * time.Millisecond)
 	stack.assertTunnels(running)
 }
 
 func TestEnableDropsTheReportFromBeforeIt(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelFailed, Error: "the download failed"})
 	stack.waitUntilTunnels(`{"1":{"enabled":true,"name":"cc-laptop",` + reported("failed", `"device_code":"","verification_url":"","error":"the download failed",`) + `}}`)
@@ -208,7 +182,7 @@ func TestEnableDropsTheReportFromBeforeIt(t *testing.T) {
 
 func TestRestartSendsTheNameOnTheRowAndKeepsTheRow(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
 
@@ -220,7 +194,7 @@ func TestRestartSendsTheNameOnTheRowAndKeepsTheRow(t *testing.T) {
 
 func TestRestartOfATunnelThatIsNotEnabledIsRefusedAndSendsNothing(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 
 	stack.refused(restartPath, laptop.ID, 409, `{"detail":"Machine 'laptop' has no editor tunnel enabled, so there is nothing to restart."}`+"\n")
 
@@ -229,7 +203,7 @@ func TestRestartOfATunnelThatIsNotEnabledIsRefusedAndSendsNothing(t *testing.T) 
 
 func TestDisableClearsTheRowAndSendsDisable(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
 
@@ -241,7 +215,7 @@ func TestDisableClearsTheRowAndSendsDisable(t *testing.T) {
 
 func TestADisconnectedMachineRefusesEveryChangeAndItsRowStays(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Disconnect()
 	enabled := `{"1":{"enabled":true,"name":"cc-laptop","report":null}}`
@@ -251,28 +225,23 @@ func TestADisconnectedMachineRefusesEveryChangeAndItsRowStays(t *testing.T) {
 	stack.refused(restartPath, laptop.ID, 409, laptopNotReached)
 	stack.assertTunnels(enabled)
 
-	fakeoutpost.Enroll(t, stack.server, stack.cookies, "vm")
+	stack.Enroll("vm")
 	stack.refused(enablePath, 2, 409, `{"detail":"Machine 'vm' is not connected: its Outpost must be dialed in before its editor tunnel can be changed."}`+"\n")
 	stack.assertTunnels(`{"1":{"enabled":true,"name":"cc-laptop","report":null},"2":{"enabled":false,"name":"","report":null}}`)
 }
 
 func waitUntilDisconnected(s stack, machineID int) {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if s.post(restartPath, machineID).Status == http.StatusConflict {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	s.t.Fatalf("Machine %d still counts as connected", machineID)
+	s.T.Helper()
+	s.WaitUntil(fmt.Sprintf("Machine %d no longer counts as connected", machineID), func() bool {
+		return s.post(restartPath, machineID).Status == http.StatusConflict
+	})
 }
 
 func TestAnUnknownMachineIsNotFoundAndAPathThatIsNoNumberIsRefused(t *testing.T) {
 	stack := newStack(t)
 	for _, documentPath := range []string{enablePath, restartPath, disablePath} {
 		stack.refused(documentPath, 7, 404, `{"detail":"Not Found"}`+"\n")
-		answer := stack.server.Send(http.MethodPost, regexp.MustCompile(`\{machine_id\}`).ReplaceAllString(documentPath, "laptop"), "", stack.cookies...)
+		answer := stack.Server.Send(http.MethodPost, regexp.MustCompile(`\{machine_id\}`).ReplaceAllString(documentPath, "laptop"), "", stack.Cookies...)
 		if answer.Status != 422 {
 			t.Errorf("POST %s with a name for the id answered %d, want 422", documentPath, answer.Status)
 		}
@@ -281,9 +250,9 @@ func TestAnUnknownMachineIsNotFoundAndAPathThatIsNoNumberIsRefused(t *testing.T)
 
 func TestWithoutASessionNothingIsChanged(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 
-	answer := stack.server.Send(http.MethodPost, pathOf(enablePath, laptop.ID), "")
+	answer := stack.Server.Send(http.MethodPost, pathOf(enablePath, laptop.ID), "")
 
 	if answer.Status != http.StatusUnauthorized {
 		t.Errorf("an enable without a session answered %d, want 401", answer.Status)
@@ -294,11 +263,11 @@ func TestWithoutASessionNothingIsChanged(t *testing.T) {
 
 func TestAnEnableLostWithTheSocketIsSentAgainOnTheNextConnect(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Disconnect()
 
-	returned := fakeoutpost.Connect(t, stack.endpoint, laptop)
+	returned := stack.Connect(laptop)
 	returned.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelOff})
 
 	expectNext(t, returned, enableLaptop)
@@ -307,12 +276,12 @@ func TestAnEnableLostWithTheSocketIsSentAgainOnTheNextConnect(t *testing.T) {
 
 func TestADisableLostWithTheSocketIsSentAgainOnTheNextConnect(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	stack.accepted(disablePath, laptop.ID)
 	outpost.Disconnect()
 
-	returned := fakeoutpost.Connect(t, stack.endpoint, laptop)
+	returned := stack.Connect(laptop)
 	returned.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelRunning})
 
 	expectNext(t, returned, disableTunnel)
@@ -320,15 +289,15 @@ func TestADisableLostWithTheSocketIsSentAgainOnTheNextConnect(t *testing.T) {
 
 func TestAConnectWhoseFirstReportAgreesWithTheRowSendsNothing(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
-	vm, vmOutpost := stack.connected("vm")
+	laptop, outpost := stack.Connected("laptop")
+	vm, vmOutpost := stack.Connected("vm")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Disconnect()
 	vmOutpost.Disconnect()
 
-	returned := fakeoutpost.Connect(t, stack.endpoint, laptop)
+	returned := stack.Connect(laptop)
 	returned.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelRunning})
-	vmReturned := fakeoutpost.Connect(t, stack.endpoint, vm)
+	vmReturned := stack.Connect(vm)
 	vmReturned.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelOff})
 
 	returned.ExpectNothing()
@@ -337,10 +306,10 @@ func TestAConnectWhoseFirstReportAgreesWithTheRowSendsNothing(t *testing.T) {
 
 func TestOnlyTheFirstReportOfAConnectionIsHeldAgainstTheRow(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	outpost.Disconnect()
-	returned := fakeoutpost.Connect(t, stack.endpoint, laptop)
+	returned := stack.Connect(laptop)
 	returned.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelRunning})
 	stack.waitUntilTunnels(`{"1":{"enabled":true,"name":"cc-laptop",` + reported("running", nothingMore) + `}}`)
 
@@ -351,7 +320,7 @@ func TestOnlyTheFirstReportOfAConnectionIsHeldAgainstTheRow(t *testing.T) {
 
 func TestAChangeAskedForBeforeTheFirstReportIsNotOverruledByIt(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
 
@@ -371,8 +340,8 @@ func TestAChangeAskedForWhileTheConnectHooksStillRunIsNotOverruledByTheFirstRepo
 		}
 	})
 	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
-	stack := stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
-	laptop, outpost := stack.connected("laptop")
+	stack := stack{fakeoutpost.StackOver(t, server)}
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
 	close(connectHooksMayGoOn)
@@ -384,11 +353,11 @@ func TestAChangeAskedForWhileTheConnectHooksStillRunIsNotOverruledByTheFirstRepo
 
 func TestRemovingAConnectedMachineWithATunnelSendsDisableBeforeTheUninstall(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
 
-	removed := stack.server.Send(http.MethodDelete, "/api/machines/1?uninstall=true", "", stack.cookies...)
+	removed := stack.Server.Send(http.MethodDelete, "/api/machines/1?uninstall=true", "", stack.Cookies...)
 
 	if removed.Status != http.StatusOK {
 		t.Fatalf("the removal answered %d %s, want 200", removed.Status, removed.Body)
@@ -400,11 +369,11 @@ func TestRemovingAConnectedMachineWithATunnelSendsDisableBeforeTheUninstall(t *t
 
 func TestRemovingAMachineThatNeverHadATunnelSendsNoDisable(t *testing.T) {
 	stack := newStack(t)
-	_, outpost := stack.connected("laptop")
+	_, outpost := stack.Connected("laptop")
 	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelOff})
 	stack.waitUntilTunnels(`{"1":{"enabled":false,"name":"",` + reported("off", nothingMore) + `}}`)
 
-	removed := stack.server.Send(http.MethodDelete, "/api/machines/1", "", stack.cookies...)
+	removed := stack.Server.Send(http.MethodDelete, "/api/machines/1", "", stack.Cookies...)
 
 	if removed.Status != http.StatusOK {
 		t.Fatalf("the removal answered %d %s, want 200", removed.Status, removed.Body)
@@ -414,7 +383,7 @@ func TestRemovingAMachineThatNeverHadATunnelSendsNoDisable(t *testing.T) {
 
 func TestRemovingAMachineWhoseDisableNeverLandedStillSendsDisable(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	stack.accepted(disablePath, laptop.ID)
 	outpost.Send(wire.EditorTunnelStatus{State: wire.EditorTunnelRunning})
@@ -422,22 +391,22 @@ func TestRemovingAMachineWhoseDisableNeverLandedStillSendsDisable(t *testing.T) 
 	expectNext(t, outpost, enableLaptop)
 	expectNext(t, outpost, disableTunnel)
 
-	stack.server.Send(http.MethodDelete, "/api/machines/1", "", stack.cookies...)
+	stack.Server.Send(http.MethodDelete, "/api/machines/1", "", stack.Cookies...)
 
 	expectNext(t, outpost, disableTunnel)
 }
 
 func TestRemovingADisconnectedMachineWithATunnelSucceedsAndARefusedRemovalSendsNothing(t *testing.T) {
 	stack := newStack(t)
-	laptop, outpost := stack.connected("laptop")
+	laptop, outpost := stack.Connected("laptop")
 	stack.accepted(enablePath, laptop.ID)
 	expectNext(t, outpost, enableLaptop)
-	project := stack.server.Send(http.MethodPost, "/api/projects", `{"name":"website","machine_id":1,"remote_dir":"~/website"}`, stack.cookies...)
+	project := stack.Server.Send(http.MethodPost, "/api/projects", `{"name":"website","machine_id":1,"remote_dir":"~/website"}`, stack.Cookies...)
 	if project.Status != http.StatusCreated {
 		t.Fatalf("creating the Project answered %d %s", project.Status, project.Body)
 	}
 
-	refused := stack.server.Send(http.MethodDelete, "/api/machines/1", "", stack.cookies...)
+	refused := stack.Server.Send(http.MethodDelete, "/api/machines/1", "", stack.Cookies...)
 
 	if refused.Status != http.StatusConflict {
 		t.Fatalf("removing a Machine with a Project answered %d, want 409", refused.Status)
@@ -445,10 +414,10 @@ func TestRemovingADisconnectedMachineWithATunnelSucceedsAndARefusedRemovalSendsN
 	outpost.ExpectNothing()
 	stack.assertTunnels(`{"1":{"enabled":true,"name":"cc-laptop","report":null}}`)
 
-	stack.server.Send(http.MethodDelete, "/api/projects/1", "", stack.cookies...)
+	stack.Server.Send(http.MethodDelete, "/api/projects/1", "", stack.Cookies...)
 	outpost.Disconnect()
 	waitUntilDisconnected(stack, laptop.ID)
-	removed := stack.server.Send(http.MethodDelete, "/api/machines/1", "", stack.cookies...)
+	removed := stack.Server.Send(http.MethodDelete, "/api/machines/1", "", stack.Cookies...)
 	if removed.Status != http.StatusOK {
 		t.Errorf("removing the disconnected Machine answered %d %s, want 200", removed.Status, removed.Body)
 	}

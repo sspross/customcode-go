@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -30,13 +31,14 @@ type OutpostBuild struct {
 }
 
 type Connection struct {
-	machineID   int
-	name        string
-	outpost     OutpostBuild
-	helloConfig wire.ConfigStates
-	socket      *websocket.Conn
-	started     time.Time
-	end         context.CancelFunc
+	machineID      int
+	name           string
+	outpost        OutpostBuild
+	helloConfig    wire.ConfigStates
+	helloTerminals []wire.HelloTerminal
+	socket         *websocket.Conn
+	started        time.Time
+	end            context.CancelFunc
 
 	outboxLock  sync.Mutex
 	outbox      []outboundFrame
@@ -51,14 +53,15 @@ type Connection struct {
 
 func newConnection(machine Machine, hello wire.Hello, socket *websocket.Conn, started time.Time, end context.CancelFunc) *Connection {
 	return &Connection{
-		machineID:   machine.ID,
-		name:        machine.Name,
-		outpost:     OutpostBuild{Version: hello.Version, OS: hello.OS, Arch: hello.Arch, SHA256: hello.SHA256},
-		helloConfig: hello.Config,
-		socket:      socket,
-		started:     started,
-		end:         end,
-		outboxReady: make(chan struct{}, 1),
+		machineID:      machine.ID,
+		name:           machine.Name,
+		outpost:        OutpostBuild{Version: hello.Version, OS: hello.OS, Arch: hello.Arch, SHA256: hello.SHA256},
+		helloConfig:    hello.Config,
+		helloTerminals: slices.Clone(hello.Terminals),
+		socket:         socket,
+		started:        started,
+		end:            end,
+		outboxReady:    make(chan struct{}, 1),
 	}
 }
 
@@ -70,6 +73,10 @@ func (connection *Connection) Outpost() OutpostBuild { return connection.outpost
 
 func (connection *Connection) ConfigReportedAtHello() wire.ConfigStates {
 	return maps.Clone(connection.helloConfig)
+}
+
+func (connection *Connection) TerminalsAnnouncedAtHello() []wire.HelloTerminal {
+	return slices.Clone(connection.helloTerminals)
 }
 
 func (connection *Connection) RTTMilliseconds() (rttMilliseconds float64, measured bool) {

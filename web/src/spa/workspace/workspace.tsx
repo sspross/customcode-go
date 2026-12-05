@@ -60,6 +60,7 @@ import { SessionView } from "@/workspace/session-view";
 import { Sidebar } from "@/workspace/sidebar";
 import { SpawnInfoModal } from "@/workspace/spawn-info-modal";
 import { StatusBar } from "@/workspace/status-bar";
+import { terminalOffer as terminalOfferOn } from "@/workspace/terminal-offer";
 import { getTerminalHandle } from "@/workspace/terminal-registry";
 import { Toast, useToast } from "@/workspace/toast";
 import { UpgradeMachineModal } from "@/workspace/upgrade-machine-modal";
@@ -185,6 +186,13 @@ export function Workspace() {
       ? liveMachine(selectedMachine, status?.machines[String(selected.machine_id)])
       : null;
 
+  const terminalOffer = terminalOfferOn(
+    selected?.machine_name ?? "The Machine",
+    selectedMachine,
+    selected?.machine_id != null ? status?.machines[String(selected.machine_id)] : null,
+  );
+  const terminalNotice = terminalOffer.kind === "open" ? null : terminalOffer.notice;
+
   const linkedProjectId = selected?.machine_id != null ? selected.id : null;
   const { data: opened, isError: openFailed } = useOpenedProject(
     linkedProjectId,
@@ -227,6 +235,10 @@ export function Workspace() {
     (targetTerminalId: number, dir: SplitDir) => {
       const tree = layoutRef.current;
       if (sessionId == null || tree == null) return;
+      if (terminalNotice != null) {
+        showToast(terminalNotice);
+        return;
+      }
       createTerminal(undefined, {
         onSuccess: (created) => {
           const next = splitPane(tree, targetTerminalId, dir, created.id);
@@ -237,11 +249,11 @@ export function Workspace() {
         onError: (error) => showToast(error.message),
       });
     },
-    [sessionId, createTerminal, saveLayout, showToast],
+    [sessionId, terminalNotice, createTerminal, saveLayout, showToast],
   );
 
   const openFirstTerminal = useCallback(() => {
-    if (sessionId == null) return;
+    if (sessionId == null || terminalNotice != null) return;
     createTerminal(undefined, {
       onSuccess: (created) => {
         const next: LayoutNode = {
@@ -255,7 +267,7 @@ export function Workspace() {
       },
       onError: (error) => showToast(error.message),
     });
-  }, [sessionId, createTerminal, saveLayout, showToast]);
+  }, [sessionId, terminalNotice, createTerminal, saveLayout, showToast]);
 
   const closeTerminal = useCallback(
     (targetTerminalId: number) => {
@@ -546,6 +558,7 @@ export function Workspace() {
             onMinimizeOthers={minimizeOtherTerminals}
             onClose={closeTerminal}
             onDropFiles={dropFilesToTerminal}
+            terminalOffer={terminalOffer}
             onOpenTerminal={openFirstTerminal}
             onResize={resizeLayout}
             onCommitLayout={commitLayout}

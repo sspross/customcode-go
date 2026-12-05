@@ -3,12 +3,12 @@ package editortunnel
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
+
+	"github.com/sspross/customcode-go/internal/restrequest"
 
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/httpserver"
@@ -24,27 +24,9 @@ const (
 	DisablePattern = "POST /api/machines/{machine_id}/editor-tunnel/disable"
 
 	machineIDParameter = "machine_id"
-	notFoundDetail     = "Not Found"
 	disconnectedDetail = "Machine '%s' is not connected: its Outpost must be dialed in before its editor tunnel can be changed."
 	notEnabledDetail   = "Machine '%s' has no editor tunnel enabled, so there is nothing to restart."
 )
-
-type validationFinding struct {
-	Type     string   `json:"type"`
-	Location []string `json:"loc"`
-	Message  string   `json:"msg"`
-}
-
-type validationBody struct {
-	Detail []validationFinding `json:"detail"`
-}
-
-type refusal struct {
-	status int
-	detail string
-}
-
-func (r refusal) Error() string { return r.detail }
 
 type change struct {
 	refusedFor func(machine machineRow) error
@@ -70,55 +52,47 @@ func init() {
 
 func (live *liveTunnels) changing(opened *store.Store, asked change) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		machineID, err := strconv.Atoi(request.PathValue(machineIDParameter))
-		if err != nil {
-			httpserver.WriteJSON(writer, http.StatusUnprocessableEntity, validationBody{Detail: []validationFinding{{
-				Type:     "int_parsing",
-				Location: []string{"path", machineIDParameter},
-				Message:  "Input should be a valid integer, unable to parse string as an integer",
-			}}})
+		machineID, isValid := restrequest.PathID(writer, request, machineIDParameter)
+		if !isValid {
 			return
 		}
-		var refused refusal
-		if err := live.change(request.Context(), opened, machineID, asked); errors.As(err, &refused) {
-			httpserver.WriteDetail(writer, refused.status, refused.detail)
-		} else if err != nil {
-			httpserver.WriteInternalError(writer, request, err)
-		} else {
-			writer.WriteHeader(http.StatusAccepted)
+		if err := live.change(request.Context(), opened, machineID, asked); err != nil {
+			restrequest.WriteFailure(writer, request, err)
+			return
 		}
+		writer.WriteHeader(http.StatusAccepted)
 	}
 }
 
 func (live *liveTunnels) change(ctx context.Context, opened *store.Store, machineID int, asked change) error {
-	transaction, err := opened.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin the editor tunnel change: %w", err)
-	}
-	defer func() { _ = transaction.Rollback() }()
-	machine, exists, err := machineRowOf(ctx, transaction, machineID)
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return refusal{status: http.StatusNotFound, detail: notFoundDetail}
-	}
-	if asked.refusedFor != nil {
-		if err := asked.refusedFor(machine); err != nil {
+	var (
+		disconnected restrequest.Refusal
+		connection   *outposthub.Connection
+		message      wire.EditorTunnel
+	)
+	err := opened.InTransaction(ctx, func(transaction *sql.Tx) error {
+		machine, exists, err := machineRowOf(ctx, transaction, machineID)
+		if err != nil {
 			return err
 		}
-	}
-	disconnected := refusal{status: http.StatusConflict, detail: fmt.Sprintf(disconnectedDetail, machine.name)}
-	connection, connected := live.hub.Connection(machineID)
-	if !connected {
-		return disconnected
-	}
-	message, err := asked.apply(ctx, transaction, machine)
+		if !exists {
+			return restrequest.ErrNotFound
+		}
+		if asked.refusedFor != nil {
+			if err := asked.refusedFor(machine); err != nil {
+				return err
+			}
+		}
+		disconnected = restrequest.Refusal{Status: http.StatusConflict, Detail: fmt.Sprintf(disconnectedDetail, machine.name)}
+		var connected bool
+		if connection, connected = live.hub.Connection(machineID); !connected {
+			return disconnected
+		}
+		message, err = asked.apply(ctx, transaction, machine)
+		return err
+	})
 	if err != nil {
 		return err
-	}
-	if err := transaction.Commit(); err != nil {
-		return fmt.Errorf("commit the editor tunnel change: %w", err)
 	}
 	live.theUserDecidedOver(connection)
 	if message.Action == wire.EditorTunnelEnable {
@@ -146,7 +120,7 @@ func restartWithoutATunnel(machine machineRow) error {
 	if machine.tunnelEnabled {
 		return nil
 	}
-	return refusal{status: http.StatusConflict, detail: fmt.Sprintf(notEnabledDetail, machine.name)}
+	return restrequest.Refusal{Status: http.StatusConflict, Detail: fmt.Sprintf(notEnabledDetail, machine.name)}
 }
 
 func restart(_ context.Context, _ *sql.Tx, machine machineRow) (wire.EditorTunnel, error) {

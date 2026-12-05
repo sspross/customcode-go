@@ -13,6 +13,7 @@ const SESSION_VARIABLES_OF_THE_REAL_USER = [
   "DBUS_SESSION_BUS_ADDRESS",
 ];
 const PLAIN_SHELL = "/bin/sh";
+const PATH_WITHOUT_THE_DEVELOPERS_HARNESS_CLIS = "/usr/bin:/bin:/usr/sbin:/sbin";
 const EXECUTABLE = 0o755;
 
 export type CommandResult = { exitCode: number | null; stdout: string; stderr: string };
@@ -72,7 +73,7 @@ export class Machine {
       ...environment,
       HOME: this.home,
       SHELL: PLAIN_SHELL,
-      PATH: `${this.serviceManagerStandIns}:${environment.PATH ?? ""}`,
+      PATH: `${this.serviceManagerStandIns}:${PATH_WITHOUT_THE_DEVELOPERS_HARNESS_CLIS}`,
     };
   }
 
