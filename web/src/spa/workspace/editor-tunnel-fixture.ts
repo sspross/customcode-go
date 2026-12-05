@@ -42,6 +42,7 @@ export function tunnelPoll({
           reenroll_needed: false,
         },
         tools: null,
+        fitness: { verdict: "fit", refusal: null },
       },
     },
     repos: absoluteDir

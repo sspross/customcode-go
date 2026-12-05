@@ -21,6 +21,12 @@
 - **The rules over reported states are pure** (`internal/machinestate`): verdict, fitness and "needs a
   sync" depend on the Harness facts and the wire shape, nothing else. The server computes every verdict
   and the browser renders it; a test pins the package's imports.
+- **The fitness that refuses a Terminal is the fitness the browser is shown.** A Machine with a pending
+  or failed apply is refused a Terminal (409, and `RefuseSpawn` for a viewer). The Machine list and the
+  status poll carry the same verdict with the same sentence (`FitnessOut`), read from the hello or the
+  last `tools` report, so the SPA holds the action back instead of offering what the server refuses. It
+  cannot be read from `tools`: that is null until the first probe finished, while the hello already
+  said what is applied. A Machine that is not connected reads fit, because nothing is refused there.
 - **One ownership answer for every surface.** `configstore.ReadOnlyReason` decides whether a path may be
   written and why not, for a write, for the file endpoint and for each row of the listing, so the
   editor never offers what the save would refuse.

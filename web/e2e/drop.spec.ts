@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { createAccount } from "./support/account";
 import type { Machine } from "./support/machine";
+import { openTheFirstTerminal } from "./support/terminal";
 import { expect, test } from "./support/test";
 
 const MACHINE_NAME = "laptop";
@@ -48,7 +49,7 @@ async function openATerminalInANewProject(page: Page): Promise<void> {
   await page.getByLabel("Name", { exact: true }).fill(PROJECT_NAME);
   await page.getByLabel("Remote directory").fill("~");
   await page.getByRole("button", { name: "Add Project" }).click();
-  await page.getByTestId("session-open-terminal").click();
+  await openTheFirstTerminal(page);
   await expect(page.getByTestId("terminal-pane")).toBeVisible();
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/api"
 	"github.com/sspross/customcode-go/internal/httpserver"
+	"github.com/sspross/customcode-go/internal/machinestate"
 	"github.com/sspross/customcode-go/internal/statuspoll"
 )
 
@@ -14,17 +15,30 @@ type liveMachineState struct {
 	connected       bool
 	rttMilliseconds *float64
 	tools           *api.ToolsOut
+	fitness         api.FitnessOut
+}
+
+func fitnessOut(fitness machinestate.Fitness) api.FitnessOut {
+	if fitness.Fit() {
+		return api.FitnessOut{Verdict: string(machinestate.Fit)}
+	}
+	return api.FitnessOut{Verdict: string(fitness.Verdict), Refusal: new(fitness.Refusal())}
 }
 
 func (h handlers) liveState(machineID int) liveMachineState {
+	notConnected := liveMachineState{fitness: fitnessOut(machinestate.Fitness{Verdict: machinestate.Fit})}
 	if h.hub == nil {
-		return liveMachineState{}
+		return notConnected
 	}
 	connection, connected := h.hub.Connection(machineID)
 	if !connected {
-		return liveMachineState{}
+		return notConnected
 	}
-	live := liveMachineState{connected: true, tools: machineReportsOf(h.hub).reportedOver(connection)}
+	live := liveMachineState{
+		connected: true,
+		tools:     machineReportsOf(h.hub).reportedOver(connection),
+		fitness:   fitnessOut(ConfigStates(h.hub, connection).Fitness()),
+	}
 	if measured, hasRTT := connection.RTTMilliseconds(); hasRTT {
 		live.rttMilliseconds = &measured
 	}
@@ -33,7 +47,7 @@ func (h handlers) liveState(machineID int) liveMachineState {
 
 func (h handlers) overlayLiveState(machine *api.MachineOut, holdsAnOutdatedEndpointList bool) {
 	live := h.liveState(machine.ID)
-	machine.Connected, machine.RttMs, machine.Tools = live.connected, live.rttMilliseconds, live.tools
+	machine.Connected, machine.RttMs, machine.Tools, machine.Fitness = live.connected, live.rttMilliseconds, live.tools, live.fitness
 	machine.Outpost.ReenrollNeeded = reenrollNeeded(live.connected, holdsAnOutdatedEndpointList)
 }
 
@@ -57,6 +71,7 @@ func init() {
 					RttMs:     live.rttMilliseconds,
 					Outpost:   machine.Outpost,
 					Tools:     live.tools,
+					Fitness:   live.fitness,
 				}
 			}
 			return nil

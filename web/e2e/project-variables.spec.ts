@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { createAccount } from "./support/account";
 import type { Machine } from "./support/machine";
+import { openTheFirstTerminal } from "./support/terminal";
 import { expect, test } from "./support/test";
 
 const MACHINE_NAME = "laptop";
@@ -81,7 +82,7 @@ async function printTheVariableInANewTerminalOf(
   project: string,
 ): Promise<string> {
   await projectRow(page, project).click();
-  await page.getByTestId("session-open-terminal").click();
+  await openTheFirstTerminal(page);
   await expect(shownTerminal(page)).toBeVisible();
   await shownTerminal(page).click();
   await page.keyboard.type(`${PRINT_THE_VARIABLE}\n`);

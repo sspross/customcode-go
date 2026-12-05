@@ -19,6 +19,7 @@ export function machine(id: number, name: string): Machine {
       reenroll_needed: false,
     },
     tools: null,
+    fitness: { verdict: "fit", refusal: null },
     last_seen_at: null,
     projects_count: 0,
   };

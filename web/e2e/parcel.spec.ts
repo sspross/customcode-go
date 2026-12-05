@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { createAccount } from "./support/account";
 import type { Machine } from "./support/machine";
 import { REPOSITORY_ROOT, type RunningServer } from "./support/server";
+import { openTheFirstTerminal } from "./support/terminal";
 import { tokenOfTheOnlyTerminal } from "./support/terminal-token";
 import { expect, test } from "./support/test";
 
@@ -36,7 +37,7 @@ async function openATerminalInANewProject(page: Page): Promise<void> {
   await page.getByLabel("Name", { exact: true }).fill(PROJECT_NAME);
   await page.getByLabel("Remote directory").fill("~");
   await page.getByRole("button", { name: "Add Project" }).click();
-  await page.getByTestId("session-open-terminal").click();
+  await openTheFirstTerminal(page);
   await expect(page.getByTestId("terminal-pane")).toBeVisible();
 }
 

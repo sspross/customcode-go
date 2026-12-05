@@ -19,6 +19,10 @@ the latest release is supported.
 
 ### Fixed
 
+- "Open a Terminal" and a pane's split wait while a Machine that just connected is
+  still applying its config, and say so. Before, a click in those first moments was
+  refused with an error, right after enrolling a Machine. A failed apply is named in
+  the same place.
 - Stopping an Outpost that runs in the foreground ends an Editor Tunnel login that is
   still waiting. Before, the `code` process stayed until its 15 minute limit.
 - The enroll command, in the dialog and from `customcode enroll-command`, fails when

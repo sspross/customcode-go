@@ -127,6 +127,7 @@ describe("liveMachine", () => {
       rtt_ms: 12,
       outpost: outdated,
       tools: fit,
+      fitness: { verdict: "fit", refusal: null } as const,
     };
     expect(liveMachine(row, poll)).toEqual(poll);
   });
