@@ -52,7 +52,7 @@ func TestTheReportOfTheClaudeCodeReporterIsWhatTheIngestAcceptsAndThePollShows(t
 	report := statusline.ClaudeReport([]byte(claudeCodeStatusPayload), statusline.Machine{Getenv: getenv},
 		[]statusline.ScopedWindow{{Label: "Fable", UsedPercentage: &nine, ResetsAt: "2026-11-26T15:00:00Z"}})
 
-	destination, reporting := statusline.DestinationOf(getenv)
+	destination, reporting := statusline.DestinationOf(getenv, []string{listening.URL})
 	if !reporting {
 		t.Fatal("no destination from the variables of a Terminal")
 	}

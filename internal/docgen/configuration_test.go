@@ -1,4 +1,4 @@
-package main
+package main_test
 
 import (
 	"io"
@@ -9,16 +9,17 @@ import (
 	"testing"
 
 	"github.com/sspross/customcode-go/internal/cli"
+	docgen "github.com/sspross/customcode-go/internal/docgen"
 	"github.com/sspross/customcode-go/internal/setting"
 )
 
 func TestTheConfigurationPageListsEveryCommandWithItsSettings(t *testing.T) {
 	ran := func([]string, io.Writer, io.Writer) int { return 0 }
-	rendered := renderConfiguration([]documentedProgram{{
-		name:  "customcode",
-		role:  "the server",
-		usage: "customcode <command> [flags]",
-		commands: []cli.Command{
+	rendered := docgen.RenderConfiguration([]docgen.DocumentedProgram{{
+		Name:  "customcode",
+		Role:  "the server",
+		Usage: "customcode <command> [flags]",
+		Commands: []cli.Command{
 			{Name: "serve", Summary: "run the server", Run: ran, Settings: []setting.Setting{
 				{Flag: "data-dir", EnvVar: "CUSTOMCODE_DATA_DIR", Required: true, Help: "directory of the database"},
 				{Flag: "port", EnvVar: "CUSTOMCODE_PORT", Default: "8000", Help: "port to bind; http://localhost:<port> | more"},
@@ -76,7 +77,7 @@ func configurationPage(t *testing.T) string {
 }
 
 func TestTheConfigurationPageIsRegisteredAndCoversBothBinaries(t *testing.T) {
-	registered := slices.ContainsFunc(pages, func(each page) bool { return each.path == "docs/configuration.md" })
+	registered := slices.ContainsFunc(docgen.Pages(), func(each docgen.Page) bool { return each.Path == "docs/configuration.md" })
 	if !registered {
 		t.Fatal("docs/configuration.md is not registered")
 	}
@@ -103,11 +104,11 @@ func TestTheConfigurationPageIsRegisteredAndCoversBothBinaries(t *testing.T) {
 
 func TestInternalFlagsAreTheReportersTwoAndStayOffThePage(t *testing.T) {
 	var internal []string
-	for _, program := range documentedPrograms() {
-		for _, command := range program.commands {
+	for _, program := range docgen.DocumentedPrograms() {
+		for _, command := range program.Commands {
 			for _, each := range command.Settings {
 				if each.Internal {
-					internal = append(internal, program.name+" "+command.Name+" "+each.Label())
+					internal = append(internal, program.Name+" "+command.Name+" "+each.Label())
 				}
 			}
 		}
@@ -140,14 +141,14 @@ func TestTheConfigurationPageNamesANetworkProductOnlyInItsOwnCommand(t *testing.
 }
 
 func TestEverySettingOnThePageSaysWhatItMeans(t *testing.T) {
-	for _, program := range documentedPrograms() {
-		for _, command := range program.commands {
+	for _, program := range docgen.DocumentedPrograms() {
+		for _, command := range program.Commands {
 			if command.Summary == "" {
-				t.Errorf("%s %s has no summary", program.name, command.Name)
+				t.Errorf("%s %s has no summary", program.Name, command.Name)
 			}
 			for _, each := range command.Settings {
 				if !each.Internal && each.Help == "" {
-					t.Errorf("%s %s: %s has no help text", program.name, command.Name, each.Label())
+					t.Errorf("%s %s: %s has no help text", program.Name, command.Name, each.Label())
 				}
 			}
 		}

@@ -17,8 +17,11 @@ A Machine is enrolled from the Machine itself, with one command:
    whose shells you want:
 
 ```
-curl -fsS <url>/outpost/install.sh | sh -s -- --token <token> --url <url>
+sh -c 'script=$(curl -fsS "$1/outpost/install.sh") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll <url> <token>
 ```
+
+The command downloads the install script from your server first and runs it only when
+the whole script arrived: a failed download is a failed command, and nothing runs.
 
 `<url>` is your server's URL and `<token>` a one-time token; the dialog fills in both.
 The token works once and expires after 15 minutes.
@@ -140,9 +143,10 @@ CLI, the tunnel's service, its registration and its login.
 A Machine that still has Projects cannot be removed. Move or delete its Projects first.
 
 **In the UI.** For a connected Machine the remove dialog has the checkbox "Also
-uninstall the Outpost on this Machine", on by default. For a Machine that is not
-connected the row is removed and the dialog then shows the command to run on that
-Machine later. Either way the Machine's credential is gone and its Outpost can never
+uninstall the Outpost on this Machine", on by default. The dialog then says that the
+Outpost answered and is uninstalling itself, or, when it did not answer within a few
+seconds, shows the command to run on that Machine. For a Machine that is not
+connected the row is removed and the dialog shows that command too. Either way the Machine's credential is gone and its Outpost can never
 connect again. An enabled Editor Tunnel is torn down first.
 
 **On the Machine.**
@@ -184,7 +188,8 @@ What stays, and is named in the output:
 - **Other directories renamed aside** (`.pre-customcode.2` and later) stay and are
   named. Only the first one is put back.
 - **Projects.** Your repositories and working directories are never touched.
-- **Lingering** stays as it is.
+- **Lingering** is switched off again when the install switched it on. When it was on
+  before, it stays on. The output says which.
 - **Dropped files** in the drop directory.
 
 The command exits with a failure and says what is left when something could not be

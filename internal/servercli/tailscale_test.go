@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/sspross/customcode-go/internal/servercli"
 )
@@ -22,6 +25,10 @@ status)
 	;;
 serve)
 	echo "serving"
+	if [ -n "$STUB_SERVE_WAITS_FOR_CONSENT" ]; then
+		echo "To enable serve, visit: https://login.example/consent"
+		exec sleep 3600
+	fi
 	if [ -n "$STUB_SERVE_FAILS" ]; then
 		echo "serve is not enabled on this network" >&2
 		exit 1
@@ -59,6 +66,7 @@ func hostWithStubProgram(t *testing.T, status string) stubbedHost {
 	t.Setenv("STUB_CALLS", host.callsFile)
 	t.Setenv("STUB_STATUS", statusFile)
 	t.Setenv("STUB_SERVE_FAILS", "")
+	t.Setenv("STUB_SERVE_WAITS_FOR_CONSENT", "")
 	t.Setenv("PATH", programDirectory+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 	return host
 }
@@ -199,7 +207,7 @@ func TestTailscaleLoggedOutIsAOneLineErrorAndRunsNothing(t *testing.T) {
 
 func TestTailscaleWhoseStatusFailsIsAOneLineErrorNamingItsFirstLine(t *testing.T) {
 	host := hostWithStubProgram(t, loggedInStatus)
-	daemonDown := func(_ context.Context, argv []string) ([]byte, error) {
+	daemonDown := func(_ context.Context, argv []string, _ io.Writer) ([]byte, error) {
 		if strings.Join(argv, " ") != "tailscale status --json" {
 			t.Errorf("ran %q; want only the status call", argv)
 		}
@@ -258,9 +266,82 @@ func TestTailscaleIsListedAsAServerCommand(t *testing.T) {
 func TestProgramOnPathReportsAMissingProgramAsNotFound(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 
-	_, err := servercli.ProgramOnPath(context.Background(), []string{"tailscale", "status", "--json"})
+	_, err := servercli.ProgramOnPath(context.Background(), []string{"tailscale", "status", "--json"}, nil)
 
 	if !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("error = %v; want exec.ErrNotFound", err)
+	}
+}
+
+type outputWatchedFor struct {
+	mu      sync.Mutex
+	written bytes.Buffer
+	text    string
+	seen    chan struct{}
+	once    sync.Once
+}
+
+func watchOutputFor(text string) *outputWatchedFor {
+	return &outputWatchedFor{text: text, seen: make(chan struct{})}
+}
+
+func (w *outputWatchedFor) Write(output []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.written.Write(output)
+	if strings.Contains(w.written.String(), w.text) {
+		w.once.Do(func() { close(w.seen) })
+	}
+	return len(output), nil
+}
+
+func (w *outputWatchedFor) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.written.String()
+}
+
+func TestTailscaleShowsWhatTheLinePrintsWhileItStillRuns(t *testing.T) {
+	host := hostWithStubProgram(t, loggedInStatus)
+	t.Setenv("STUB_SERVE_WAITS_FOR_CONSENT", "1")
+	stdout := watchOutputFor("To enable serve, visit: https://login.example/consent\n")
+	ctx, stopTheCommand := context.WithCancel(context.Background())
+	defer stopTheCommand()
+	exited := make(chan int, 1)
+
+	go func() {
+		exited <- servercli.TailscaleWithin(ctx, []string{"--data-dir", host.dataDir, "--yes"}, strings.NewReader(""), stdout, io.Discard,
+			servercli.ProgramOnPath, time.Hour)
+	}()
+
+	select {
+	case <-stdout.seen:
+	case exitCode := <-exited:
+		t.Fatalf("the command exited %d before the link of the waiting program was shown; stdout = %q", exitCode, stdout.String())
+	}
+	stopTheCommand()
+	if exitCode := <-exited; exitCode != 1 {
+		t.Fatalf("exit code of the stopped command = %d; want 1", exitCode)
+	}
+}
+
+func TestTailscaleStopsALineThatDoesNotFinishAndSaysWhatToDo(t *testing.T) {
+	host := hostWithStubProgram(t, loggedInStatus)
+	t.Setenv("STUB_SERVE_WAITS_FOR_CONSENT", "1")
+	var stdout, stderr bytes.Buffer
+
+	exitCode := servercli.TailscaleWithin(context.Background(), []string{"--data-dir", host.dataDir, "--yes"}, strings.NewReader(""),
+		&stdout, &stderr, servercli.ProgramOnPath, time.Second)
+
+	wantStderr := "customcode tailscale: tailscale serve did not finish within 1 seconds and was stopped; the URL was not set.\n" +
+		"If it printed a link above, open it, allow what it asks for, and run this command again.\n"
+	if exitCode != 1 || stderr.String() != wantStderr {
+		t.Fatalf("exit code = %d, stderr = %q; want 1, %q", exitCode, stderr.String(), wantStderr)
+	}
+	if !strings.Contains(stdout.String(), "To enable serve, visit: https://login.example/consent\n") {
+		t.Fatalf("stdout = %q; want the link the program printed", stdout.String())
+	}
+	if used := host.urlTheNextCommandUses(t); used != "http://localhost:8000" {
+		t.Fatalf("URL the next command uses = %q; want the unset default http://localhost:8000", used)
 	}
 }

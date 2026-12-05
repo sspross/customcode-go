@@ -40,7 +40,7 @@ func privateHostnameFindings(t *testing.T, root string, paths []string) []string
 
 func TestNoTrackedFileHoldsAPrivateHostname(t *testing.T) {
 	root := repositoryRoot(t)
-	paths, err := repocheck.TrackedFiles(root)
+	paths, err := repocheck.TrackedFiles(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}

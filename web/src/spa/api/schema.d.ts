@@ -709,11 +709,13 @@ export interface components {
         };
         /**
          * MachineRemovalOut
-         * @description What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, and the command that uninstalls it by hand on that Machine otherwise.
+         * @description What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, whether the Outpost answered that it started to uninstall itself, and the command that uninstalls it by hand on that Machine otherwise.
          */
         MachineRemovalOut: {
             /** Uninstall Sent */
             uninstall_sent: boolean;
+            /** Uninstall Acknowledged */
+            uninstall_acknowledged: boolean;
             /** Uninstall Command */
             uninstall_command: string;
         };
@@ -724,6 +726,16 @@ export interface components {
         OutpostUpgradeOut: {
             /** Running Terminals */
             running_terminals: number;
+        };
+        /**
+         * OutpostUpgradeFailureOut
+         * @description The last upgrade a Machine's Outpost reported as failed: the version it was offered and the Outpost's own error text. Present until the user asks again or the Outpost runs the server's version.
+         */
+        OutpostUpgradeFailureOut: {
+            /** Version */
+            version: string;
+            /** Error */
+            error: string;
         };
         /**
          * OutpostOut
@@ -1141,6 +1153,10 @@ export interface components {
             /** Os Updates */
             os_updates: {
                 [key: string]: components["schemas"]["OsUpdatesOut"];
+            };
+            /** Outpost Upgrade Failures */
+            outpost_upgrade_failures: {
+                [key: string]: components["schemas"]["OutpostUpgradeFailureOut"];
             };
         };
         /** TelemetryOut */

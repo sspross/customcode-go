@@ -24,6 +24,10 @@ under "Frozen for good" below.
 - **No acknowledgements.** A frame queued on a connection that dies is lost. What must survive a
   disconnect is restated after it: `hello` announces the Terminals, the Config Dir states and the
   Outpost build, and the server asks again for what it still wants.
+- **One answer where nothing restates it.** A removed Machine has no row and no next `hello`, so the
+  Outpost answers `uninstall` with `uninstall_started` before it tears itself down, and waits until the
+  frame is written (`SendAndWaitUntilWritten`). The removal waits a few seconds for it
+  (`uninstallAnswerWaitSeconds`), so the dialog can tell "uninstalling" from "did not answer".
 - **No success message where the next report says it.** An upgrade succeeded when the next `hello` names
   the new build; a Config Dir apply is judged by the next `tools`, not by `sync_result`. One source of
   truth cannot disagree with itself.
@@ -55,7 +59,9 @@ What is frozen, in the order an older Outpost uses it:
 4. **The offer.** `upgrade` (`upgrade.json`) with `url`, `sha256` and `version`. `url` is a path on the
    server that begins with one `/`; the server resolves the Machine's platform into it
    (`/outpost/bin/<os>-<arch>`, for `linux` and `darwin`, `amd64` and `arm64`), so an Outpost needs no
-   naming rule. `sha256` is the lowercase hex SHA-256 of the bytes served there.
+   naming rule. `sha256` is the lowercase hex SHA-256 of the bytes served there. An optional `retry`,
+   added after the first release, marks an upgrade the user asked for: a current Outpost then tries a
+   target again that it holds as failed, an older one ignores the field and answers with the failure.
 5. **The download.** One `GET` of `url` on the endpoint the socket runs on, with
    `Authorization: Bearer <credential>` and nothing else. The answer is `200` with the build as the
    body, not a redirect: an Outpost reaches only the hosts of its endpoint list. The server may ignore

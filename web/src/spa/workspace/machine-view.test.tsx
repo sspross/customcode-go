@@ -9,6 +9,7 @@ import type {
   MachineStatus,
   OsUpdates,
   Outpost,
+  OutpostUpgradeFailure,
 } from "@/api/types";
 import { HARNESSES_DOCS_URL, NETWORK_DOCS_URL } from "@/lib/docs";
 import { tunnelReport } from "@/workspace/editor-tunnel-fixture";
@@ -28,6 +29,7 @@ interface StatusStub {
   machines: Record<string, MachineStatus>;
   tunnels: Record<string, EditorTunnel>;
   os_updates: Record<string, OsUpdates>;
+  outpost_upgrade_failures: Record<string, OutpostUpgradeFailure>;
 }
 
 vi.mock("@/queries/use-editor-tunnel", () => ({
@@ -99,6 +101,7 @@ function setStatus(connected: boolean, tunnel?: EditorTunnel) {
     },
     tunnels: tunnel ? { [String(MACHINE_ID)]: tunnel } : {},
     os_updates: {},
+    outpost_upgrade_failures: {},
   };
 }
 
@@ -260,6 +263,28 @@ describe("the Machine dashboard's Harness rows", () => {
   });
 });
 
+describe("the Machine dashboard's failed upgrade", () => {
+  it("shows the Outpost's error from the status poll and nothing without one", () => {
+    machines = [machineRow()];
+    setStatus(true);
+
+    const without = renderView();
+    expect(without.queryByTestId("machine-upgrade-failure")).toBeNull();
+    cleanup();
+
+    if (!statusData) throw new Error("no status");
+    statusData.outpost_upgrade_failures[String(MACHINE_ID)] = {
+      version: "1.5.0",
+      error: "the download failed: the server answered 502",
+    };
+    const view = renderView();
+
+    expect(view.getByTestId("machine-upgrade-failure").textContent).toBe(
+      "upgrade to 1.5.0 failed: the download failed: the server answered 502",
+    );
+  });
+});
+
 describe("the Machine dashboard's editor section", () => {
   it("offers disable while the tunnel is enabled and connected", () => {
     machines = [machineRow()];
@@ -368,8 +393,7 @@ describe("the Machine dashboard's editor section", () => {
 });
 
 describe("the install command of a minted enrollment", () => {
-  const COMMAND =
-    "curl -fsS http://localhost:8000/outpost/install.sh | sh -s -- --token one-time --url http://localhost:8000";
+  const COMMAND = `sh -c 'script=$(curl -fsS "$1/outpost/install.sh") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll http://localhost:8000 one-time`;
 
   function enrollment(thisMachineOnly: boolean): MachineEnrollment {
     return {

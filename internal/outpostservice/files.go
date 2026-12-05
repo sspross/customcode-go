@@ -15,6 +15,7 @@ const (
 	ForegroundCommand = outpostpath.BinaryTilde + " " + RunSubcommand
 
 	logFileName             = "outpost.log"
+	lingeringRecordFileName = "lingering-switched-on"
 	restartDelaySeconds     = "5"
 	systemdHomeSpecifier    = "%h"
 	systemdUnitDirectory    = ".config/systemd/user"
@@ -36,6 +37,10 @@ func LaunchAgentPath(homeDirectory string) string {
 
 func LogPath(homeDirectory string) string {
 	return filepath.Join(outpostpath.Directory(homeDirectory), logFileName)
+}
+
+func LingeringRecordPath(homeDirectory string) string {
+	return filepath.Join(outpostpath.Directory(homeDirectory), lingeringRecordFileName)
 }
 
 func SystemdUnit() string {

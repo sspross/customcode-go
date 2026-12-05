@@ -70,6 +70,8 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	removed := api.MachineRemovalOut{UninstallCommand: outpostpath.UninstallCommand}
+	var answered <-chan struct{}
+	stopExpectingTheAnswer := func() {}
 	err := h.inTransaction(request.Context(), func(transaction *sql.Tx) error {
 		machine, err := machineByID(request.Context(), transaction, machineID)
 		if err != nil {
@@ -86,13 +88,18 @@ func (h handlers) deleteMachine(writer http.ResponseWriter, request *http.Reques
 		if _, err := transaction.ExecContext(request.Context(), "DELETE FROM machine WHERE id = ?", machineID); err != nil {
 			return fmt.Errorf("delete machine: %w", err)
 		}
-		removed.UninstallSent = uninstall && removal.Connection != nil && removal.Connection.Send(wire.Uninstall{}) == nil
+		if uninstall && removal.Connection != nil {
+			answered, stopExpectingTheAnswer = uninstallAnswersOf(h.hub).expectFrom(removal.Connection)
+			removed.UninstallSent = removal.Connection.Send(wire.Uninstall{}) == nil
+		}
 		return nil
 	})
+	defer stopExpectingTheAnswer()
 	if err != nil {
 		writeFailure(writer, request, err)
 		return
 	}
+	removed.UninstallAcknowledged = removed.UninstallSent && answeredInTime(request.Context(), answered)
 	httpserver.WriteJSON(writer, http.StatusOK, removed)
 }
 

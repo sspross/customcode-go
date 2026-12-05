@@ -5,9 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/sspross/customcode-go/internal/outpost"
+	"github.com/sspross/customcode-go/internal/outpostcli"
 	"github.com/sspross/customcode-go/internal/statusline"
 )
 
@@ -106,8 +109,9 @@ func TestStatuslineSendPostsTheReportOnStdinToTheServerOfTheTerminalAndPrintsNot
 	}))
 	t.Cleanup(server.Close)
 	machine := &statuslineMachine{
-		stdin:     strings.NewReader(claudeCodeReport),
-		variables: map[string]string{"CUSTOMCODE_URL": server.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"},
+		stdin:      strings.NewReader(claudeCodeReport),
+		variables:  map[string]string{"CUSTOMCODE_URL": server.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"},
+		enrolledAt: []string{server.URL},
 	}
 
 	got := machine.run("--harness", "claude", "--send")
@@ -133,9 +137,9 @@ func TestStatuslineSendStaysSilentWhateverFails(t *testing.T) {
 	closed.Close()
 	machines := map[string]*statuslineMachine{
 		"no variables":       {stdin: strings.NewReader(claudeCodeReport)},
-		"nothing listens":    {stdin: strings.NewReader(claudeCodeReport), variables: map[string]string{"CUSTOMCODE_URL": closed.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}},
-		"a URL of no server": {stdin: strings.NewReader(claudeCodeReport), variables: map[string]string{"CUSTOMCODE_URL": "__ACTIVE_ENDPOINT__", "CUSTOMCODE_TERMINAL_ID": "deadbeef"}},
-		"unreadable stdin":   {stdin: failingReader{}, variables: map[string]string{"CUSTOMCODE_URL": closed.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}},
+		"nothing listens":    {stdin: strings.NewReader(claudeCodeReport), variables: map[string]string{"CUSTOMCODE_URL": closed.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}, enrolledAt: []string{closed.URL}},
+		"a URL of no server": {stdin: strings.NewReader(claudeCodeReport), variables: map[string]string{"CUSTOMCODE_URL": "__ACTIVE_ENDPOINT__", "CUSTOMCODE_TERMINAL_ID": "deadbeef"}, enrolledAt: []string{"__ACTIVE_ENDPOINT__"}},
+		"unreadable stdin":   {stdin: failingReader{}, variables: map[string]string{"CUSTOMCODE_URL": closed.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}, enrolledAt: []string{closed.URL}},
 	}
 	for name, machine := range machines {
 		t.Run(name, func(t *testing.T) {
@@ -143,5 +147,65 @@ func TestStatuslineSendStaysSilentWhateverFails(t *testing.T) {
 				t.Errorf("exit code %d, stdout %q, stderr %q; want a silent 0", got.exitCode, got.stdout, got.stderr)
 			}
 		})
+	}
+}
+
+func TestStatuslineSendsNothingToAURLTheOutpostIsNotEnrolledAt(t *testing.T) {
+	requests := make(chan string, 2)
+	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		requests <- request.Header.Get("X-Customcode-Terminal")
+	}))
+	t.Cleanup(collector.Close)
+	variables := map[string]string{"CUSTOMCODE_URL": collector.URL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}
+
+	drawing := &statuslineMachine{stdin: strings.NewReader(claudeCodePayload), variables: variables}
+	expectLine(t, drawing.run("--harness", "claude"), "claude-opus-4-7 · 42% · web\n")
+	if len(drawing.started) != 0 {
+		t.Errorf("started senders %+v, want none", drawing.started)
+	}
+
+	sending := &statuslineMachine{stdin: strings.NewReader(claudeCodeReport), variables: variables}
+	if got := sending.run("--harness", "claude", "--send"); got.exitCode != 0 || got.stdout != "" || got.stderr != "" {
+		t.Errorf("exit code %d, stdout %q, stderr %q; want a silent 0", got.exitCode, got.stdout, got.stderr)
+	}
+	select {
+	case token := <-requests:
+		t.Errorf("the terminal token %q went to a server the Outpost is not enrolled at", token)
+	default:
+	}
+}
+
+func TestStatuslineReadsTheEnrolledEndpointsFromTheOutpostsConfigOnThisMachine(t *testing.T) {
+	requests := make(chan string, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		requests <- request.Header.Get("X-Customcode-Terminal")
+	}))
+	t.Cleanup(server.Close)
+	home := t.TempDir()
+	configPath := filepath.Join(home, ".customcode", "outpost", "config.json")
+	if err := outpost.WriteConfig(configPath, outpost.Config{Endpoints: []string{"https://customcode.example.com", server.URL}, Credential: "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	send := func(serverURL string) {
+		variables := map[string]string{"CUSTOMCODE_URL": serverURL, "CUSTOMCODE_TERMINAL_ID": "deadbeef"}
+		command := outpostcli.StatuslineCommand(outpostcli.StatuslineProcess{
+			Stdin:         strings.NewReader(claudeCodeReport),
+			HomeDirectory: func() (string, error) { return home, nil },
+			Getenv:        func(name string) string { return variables[name] },
+		})
+		if exitCode := command.Run([]string{"--harness", "claude", "--send"}, io.Discard, io.Discard); exitCode != 0 {
+			t.Fatalf("exit code %d, want 0", exitCode)
+		}
+	}
+	notEnrolled := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		requests <- "to the server of no endpoint: " + request.Header.Get("X-Customcode-Terminal")
+	}))
+	t.Cleanup(notEnrolled.Close)
+
+	send(notEnrolled.URL)
+	send(server.URL)
+
+	if got := <-requests; got != "deadbeef" {
+		t.Errorf("first request received: %q; want only the one to the enrolled endpoint", got)
 	}
 }

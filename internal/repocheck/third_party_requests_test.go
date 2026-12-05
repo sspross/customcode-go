@@ -184,7 +184,7 @@ func TestTheBuiltSPAMakesNoThirdPartyRequest(t *testing.T) {
 
 func TestTheServerRenderedPagesMakeNoThirdPartyRequest(t *testing.T) {
 	root := repositoryRoot(t)
-	tracked, err := repocheck.TrackedFiles(root)
+	tracked, err := repocheck.TrackedFiles(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}

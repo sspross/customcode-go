@@ -46,6 +46,8 @@ type Outpost struct {
 	closed        chan struct{}
 	closeCode     websocket.StatusCode
 	ignoringPings atomic.Bool
+
+	ignoringUninstall atomic.Bool
 }
 
 func Listen(t *testing.T, server apitest.Server) (endpoint string) {
@@ -163,6 +165,9 @@ func (outpost *Outpost) read() {
 			}
 			continue
 		}
+		if _, isUninstall := message.(wire.Uninstall); isUninstall && !outpost.ignoringUninstall.Load() {
+			outpost.write(websocket.MessageText, mustEncode(wire.UninstallStarted{}))
+		}
 		outpost.messages <- message
 	}
 }
@@ -183,6 +188,10 @@ func (outpost *Outpost) write(messageType websocket.MessageType, data []byte) {
 
 func (outpost *Outpost) IgnorePings() {
 	outpost.ignoringPings.Store(true)
+}
+
+func (outpost *Outpost) IgnoreUninstall() {
+	outpost.ignoringUninstall.Store(true)
 }
 
 func (outpost *Outpost) Send(message wire.Message) {

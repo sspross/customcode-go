@@ -3,6 +3,7 @@ package outposttunnel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ const (
 	cleanupTimeoutSeconds = 120
 	statusTimeoutSeconds  = 15
 	probeIntervalSeconds  = 60
+	privateDirectoryMode  = 0o700
 	pathVariable          = "PATH"
 	fileKeychainSetting   = "VSCODE_CLI_USE_FILE_KEYCHAIN=1"
 	dataDirectoryFlag     = "--cli-data-dir"
@@ -66,6 +68,10 @@ type Tunnel struct {
 	workerRunning bool
 	connection    int
 	send          func(wire.Message) error
+
+	lifetime context.Context
+	end      context.CancelFunc
+	workers  sync.WaitGroup
 }
 
 func New(options Options) *Tunnel {
@@ -84,7 +90,16 @@ func New(options Options) *Tunnel {
 	if options.Logger == nil {
 		options.Logger = slog.New(slog.DiscardHandler)
 	}
-	return &Tunnel{options: options, work: workOf(options.HomeDirectory), state: off}
+	lifetime, end := context.WithCancel(context.Background())
+	return &Tunnel{options: options, work: workOf(options.HomeDirectory), state: off, lifetime: lifetime, end: end}
+}
+
+func (tunnel *Tunnel) Close() {
+	tunnel.lock.Lock()
+	tunnel.end()
+	tunnel.desired = nil
+	tunnel.lock.Unlock()
+	tunnel.workers.Wait()
 }
 
 func workOf(homeDirectory string) *sync.Mutex {
@@ -132,13 +147,16 @@ func (tunnel *Tunnel) Apply(frame wire.EditorTunnel) {
 	}
 	tunnel.lock.Lock()
 	defer tunnel.lock.Unlock()
+	if tunnel.lifetime.Err() != nil {
+		return
+	}
 	tunnel.desired = &frame
 	if tunnel.abandonStep != nil {
 		tunnel.abandonStep()
 	}
 	if !tunnel.workerRunning {
 		tunnel.workerRunning = true
-		go tunnel.applyLatestFrames()
+		tunnel.workers.Go(tunnel.applyLatestFrames)
 	}
 }
 
@@ -150,7 +168,7 @@ func (tunnel *Tunnel) takeLatestFrame() (frame *wire.EditorTunnel, ctx context.C
 		tunnel.workerRunning = false
 		return nil, nil, nil
 	}
-	ctx, abandon := context.WithCancel(context.Background())
+	ctx, abandon := context.WithCancel(tunnel.lifetime)
 	tunnel.abandonStep = abandon
 	return frame, ctx, func() {
 		tunnel.lock.Lock()
@@ -208,6 +226,9 @@ func (tunnel *Tunnel) loginAndInstall(ctx context.Context, environment []string,
 	if err != nil {
 		return err
 	}
+	if err := os.MkdirAll(DataDirectory(tunnel.options.HomeDirectory), privateDirectoryMode); err != nil {
+		return fmt.Errorf("the tunnel's data directory cannot be made: %w", err)
+	}
 	login := tunnel.step(cli, environment, loginTimeoutSeconds, loginArguments...)
 	var reportOnce sync.Once
 	login.OnOutput = func(completeLines string) {
@@ -259,7 +280,7 @@ func (tunnel *Tunnel) ensureCLI(ctx context.Context, environment []string) (stri
 func (tunnel *Tunnel) disable() {
 	tunnel.work.Lock()
 	defer tunnel.work.Unlock()
-	ctx := context.Background()
+	ctx := tunnel.lifetime
 	for _, failure := range remove(ctx, tunnel.options.HomeDirectory, tunnel.environment(ctx)).failures() {
 		tunnel.options.Logger.Warn("editor tunnel: teardown step failed", "error", failure.Error())
 	}
@@ -381,6 +402,9 @@ func (tunnel *Tunnel) probe(ctx context.Context) wire.EditorTunnelStatus {
 }
 
 func (tunnel *Tunnel) probeStatus(ctx context.Context) wire.EditorTunnelStatus {
+	if !EnabledBefore(tunnel.options.HomeDirectory) {
+		return off
+	}
 	environment := tunnel.environment(ctx)
 	cli, found := FindCLI(tunnel.options.HomeDirectory, valueOf(environment, pathVariable))
 	if !found {

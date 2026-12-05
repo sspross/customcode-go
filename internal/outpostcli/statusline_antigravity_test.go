@@ -100,6 +100,7 @@ func runReporterStarting(home string, stdin io.Reader, environment map[string]st
 			run.starts = append(run.starts, agyStartedSender{harnessKey: harnessKey, report: report})
 			return startError
 		},
+		EnrolledEndpoints: func() []string { return []string{environment["CUSTOMCODE_URL"]} },
 	})
 	run.exitCode = command.Run(args, &stdout, &stderr)
 	run.stdout, run.stderr = stdout.String(), stderr.String()

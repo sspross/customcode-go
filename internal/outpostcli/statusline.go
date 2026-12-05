@@ -12,6 +12,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/harness"
+	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostpath"
 	"github.com/sspross/customcode-go/internal/setting"
 	"github.com/sspross/customcode-go/internal/statusline"
@@ -45,6 +46,7 @@ type StatuslineProcess struct {
 	Now                      func() time.Time
 	StartClaudeUsageRefresh  func() error
 	ClaudeUsageClient        func() (*http.Client, error)
+	EnrolledEndpoints        func() []string
 }
 
 func statuslineCommandOfThisProcess() cli.Command {
@@ -85,14 +87,14 @@ func (process StatuslineProcess) printStatusline(flags *setting.Flags, args []st
 		_, _ = fmt.Fprintln(stderr, statuslineUsage())
 		return usageExitCode
 	}
-	destination, hasDestination := statusline.DestinationOf(process.Getenv)
+	home, _ := process.HomeDirectory()
+	destination, hasDestination := statusline.DestinationOf(process.Getenv, process.enrolledEndpointsOn(home))
 	if call.sends {
 		if report, err := io.ReadAll(io.LimitReader(process.Stdin, statusline.MaxReportBytes)); err == nil && hasDestination {
 			_ = destination.Send(context.Background(), report)
 		}
 		return 0
 	}
-	home, _ := process.HomeDirectory()
 	claudeUsage := process.claudeUsageOn(home)
 	if call.refreshesUsage {
 		if client, err := process.usageClientOf(call.harnessKey); err == nil {
@@ -111,6 +113,21 @@ func (process StatuslineProcess) printStatusline(flags *setting.Flags, args []st
 	}
 	_, _ = fmt.Fprintln(stdout, statusline.Line(payload, home, reporting))
 	return 0
+}
+
+func (process StatuslineProcess) enrolledEndpointsOn(homeDirectory string) []string {
+	if process.EnrolledEndpoints != nil {
+		return process.EnrolledEndpoints()
+	}
+	configPath, err := outpost.ConfigPath(process.Getenv, homeDirectory)
+	if err != nil {
+		return nil
+	}
+	config, err := outpost.LoadConfig(configPath)
+	if err != nil {
+		return nil
+	}
+	return config.Endpoints
 }
 
 var errNoUsageToRefresh = errors.New("statusline: no usage to refresh")

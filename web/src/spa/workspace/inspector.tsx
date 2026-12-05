@@ -3,6 +3,7 @@ import type {
   EditorTunnel,
   Machine,
   OsUpdates,
+  OutpostUpgradeFailure,
   ParcelStatus,
   Project,
   RepoGit,
@@ -51,6 +52,7 @@ import {
   OsUpdatesRow,
   OutpostHashRows,
   OutpostRow,
+  OutpostUpgradeFailureRow,
   ToolRow,
   TunnelStateLabel,
 } from "@/workspace/machine-rows";
@@ -92,6 +94,7 @@ interface InspectorProps {
   onUpgradeMachine: () => void;
   tunnel: EditorTunnel | undefined;
   osUpdates: OsUpdates | undefined;
+  upgradeFailure: OutpostUpgradeFailure | undefined;
   onEnableTunnel: () => void;
   onRestartTunnel: () => void;
   onDisableTunnel: () => void;
@@ -119,6 +122,7 @@ export function Inspector({
   onUpgradeMachine,
   tunnel,
   osUpdates,
+  upgradeFailure,
   onEnableTunnel,
   onRestartTunnel,
   onDisableTunnel,
@@ -249,6 +253,7 @@ export function Inspector({
             <>
               <ConnectionRow machine={machine} live={machineLive} />
               <OutpostRow live={machineLive} onUpgrade={onUpgradeMachine} />
+              <OutpostUpgradeFailureRow failure={upgradeFailure} />
               <OutpostHashRows live={machineLive} />
               <OsUpdatesRow osUpdates={osUpdates} />
               <ConfigDirRows tools={machineLive?.tools ?? null} />
@@ -684,13 +689,7 @@ function GithubTier({
         </span>
       );
     case "gh_unauthenticated":
-      return (
-        <Row label="github">
-          <span className="text-dim" data-testid="github-gh-signed-out">
-            run <code className="text-mid">gh auth login</code>
-          </span>
-        </Row>
-      );
+      return null;
     case "error":
       return (
         <Row label="github">

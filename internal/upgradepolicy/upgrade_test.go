@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -321,7 +323,9 @@ func TestTheButtonUpgradesAnOutpostWhateverRunsOnItAndWhateverItsVersion(t *test
 			if answer.Body != "" {
 				t.Fatalf("body = %q; want none", answer.Body)
 			}
-			expectMessage(t, outpost, stack.upgradeTo("linux-arm64"))
+			askedFor := stack.upgradeTo("linux-arm64")
+			askedFor.Retry = true
+			expectMessage(t, outpost, askedFor)
 		})
 	}
 }
@@ -399,7 +403,66 @@ func TestTheButtonStillSendsATargetReportedAsFailed(t *testing.T) {
 
 	stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
 
+	target.Retry = true
 	expectMessage(t, outpost, target)
+}
+
+func (s stack) shownUpgradeFailures() map[string]api.OutpostUpgradeFailureOut {
+	s.t.Helper()
+	var status api.StatusOut
+	answer := s.send(http.MethodGet, "/api/status", "", http.StatusOK, &status)
+	apitest.AssertFitsDocument(s.t, http.MethodGet, "/api/status", answer)
+	return status.OutpostUpgradeFailures
+}
+
+func (s stack) waitUntilShownUpgradeFailures(want map[string]api.OutpostUpgradeFailureOut) {
+	s.t.Helper()
+	var shown map[string]api.OutpostUpgradeFailureOut
+	deadline := time.Now().Add(waitSeconds * time.Second)
+	for time.Now().Before(deadline) {
+		if shown = s.shownUpgradeFailures(); reflect.DeepEqual(shown, want) {
+			return
+		}
+		time.Sleep(pollMilliseconds * time.Millisecond)
+	}
+	s.t.Fatalf("upgrade failures of the status poll = %#v; want %#v", shown, want)
+}
+
+func TestAFailedUpgradeIsShownWithTheOutpostsErrorUntilTheUserAsksAgain(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	target := stack.upgradeTo("linux-arm64")
+	outpost := stack.connectRunning(place, olderRelease)
+	if shown := stack.shownUpgradeFailures(); len(shown) != 0 {
+		t.Fatalf("upgrade failures before any report = %#v; want none", shown)
+	}
+
+	outpost.Send(stack.failed(target))
+
+	stack.waitUntilShownUpgradeFailures(map[string]api.OutpostUpgradeFailureOut{
+		strconv.Itoa(place.machine.ID): {Version: release, Error: "the new build failed its self-test"},
+	})
+
+	stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
+
+	if shown := stack.shownUpgradeFailures(); len(shown) != 0 {
+		t.Fatalf("upgrade failures after the button = %#v; want none while the retry runs", shown)
+	}
+}
+
+func TestAFailedUpgradeIsNoLongerShownOnceTheOutpostRunsTheServersVersion(t *testing.T) {
+	stack := newStack(t)
+	place := stack.workplace()
+	target := stack.upgradeTo("linux-arm64")
+	older := stack.connectRunning(place, olderRelease)
+	older.Send(stack.failed(target))
+	stack.waitUntilShownUpgradeFailures(map[string]api.OutpostUpgradeFailureOut{
+		strconv.Itoa(place.machine.ID): {Version: release, Error: "the new build failed its self-test"},
+	})
+
+	stack.connectReporting(place.machine, outpostOf(release))
+
+	stack.waitUntilShownUpgradeFailures(map[string]api.OutpostUpgradeFailureOut{})
 }
 
 func TestAFailedTargetOfAnotherHashDoesNotHoldBackTheBuildServedNow(t *testing.T) {

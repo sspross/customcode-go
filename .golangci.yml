@@ -29,7 +29,6 @@ linters:
       - path: ^internal/(docgen|repocheck|tools)/
         linters:
           - gosec
-          - noctx
 
 formatters:
   enable:

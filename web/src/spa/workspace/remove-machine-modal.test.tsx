@@ -54,8 +54,12 @@ describe("removing a connected Machine", () => {
     );
   });
 
-  it("asks for the uninstall and closes once it was sent", () => {
-    serverAnswers({ uninstall_sent: true, uninstall_command: UNINSTALL_COMMAND });
+  it("asks for the uninstall and says the Outpost is uninstalling once it answered", () => {
+    serverAnswers({
+      uninstall_sent: true,
+      uninstall_acknowledged: true,
+      uninstall_command: UNINSTALL_COMMAND,
+    });
     const { onRemoved, onClose } = open({ connected: true });
     confirm();
     expect(mocks.remove).toHaveBeenCalledWith(
@@ -63,11 +67,36 @@ describe("removing a connected Machine", () => {
       expect.anything(),
     );
     expect(onRemoved).toHaveBeenCalledWith(laptop);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("remove-machine-uninstalling").textContent).toBe(
+      "laptop is removed from customcode. Its Outpost answered and is uninstalling itself on that Machine. Harness logins and Projects stay.",
+    );
+    expect(shownCommand()).toBeNull();
+    fireEvent.click(screen.getByTestId("remove-machine-done"));
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("shows the command when the Outpost did not answer the uninstall", () => {
+    serverAnswers({
+      uninstall_sent: true,
+      uninstall_acknowledged: false,
+      uninstall_command: UNINSTALL_COMMAND,
+    });
+    const { onClose } = open({ connected: true });
+    confirm();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("remove-machine-unanswered").textContent).toBe(
+      "laptop is removed from customcode. The uninstall was sent, but its Outpost did not answer. If it is still installed there, run this on that Machine. Harness logins and Projects stay.",
+    );
+    expect(shownCommand()?.textContent).toContain(UNINSTALL_COMMAND);
+  });
+
   it("only removes the row when the checkbox is cleared", () => {
-    serverAnswers({ uninstall_sent: false, uninstall_command: UNINSTALL_COMMAND });
+    serverAnswers({
+      uninstall_sent: false,
+      uninstall_acknowledged: false,
+      uninstall_command: UNINSTALL_COMMAND,
+    });
     const { onRemoved, onClose } = open({ connected: true });
     fireEvent.click(uninstallCheckbox() as HTMLInputElement);
     confirm();
@@ -80,7 +109,11 @@ describe("removing a connected Machine", () => {
   });
 
   it("shows the command when the uninstall could not be sent after all", () => {
-    serverAnswers({ uninstall_sent: false, uninstall_command: UNINSTALL_COMMAND });
+    serverAnswers({
+      uninstall_sent: false,
+      uninstall_acknowledged: false,
+      uninstall_command: UNINSTALL_COMMAND,
+    });
     const { onRemoved, onClose } = open({ connected: true });
     confirm();
     expect(onRemoved).toHaveBeenCalledWith(laptop);
@@ -99,7 +132,11 @@ describe("removing a disconnected Machine", () => {
   });
 
   it("removes the row, then shows the command to run there later", () => {
-    serverAnswers({ uninstall_sent: false, uninstall_command: UNINSTALL_COMMAND });
+    serverAnswers({
+      uninstall_sent: false,
+      uninstall_acknowledged: false,
+      uninstall_command: UNINSTALL_COMMAND,
+    });
     const { onRemoved, onClose } = open({ connected: false });
     expect(shownCommand()).toBeNull();
     confirm();

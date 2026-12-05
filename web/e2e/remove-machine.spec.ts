@@ -47,6 +47,10 @@ test("removing a connected Machine uninstalls its Outpost there and the row is g
   ).toBeChecked();
   await page.getByTestId("remove-machine-confirm").click();
 
+  await expect(page.getByTestId("remove-machine-uninstalling")).toContainText(
+    "Its Outpost answered and is uninstalling itself on that Machine.",
+  );
+  await page.getByTestId("remove-machine-done").click();
   await expect(page.getByTestId("modal-dialog")).toHaveCount(0);
   await expect(page.getByTestId("machine-row")).toHaveCount(0);
   await expect.poll(() => outpost.exitCode).toBe(0);

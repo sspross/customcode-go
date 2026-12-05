@@ -100,13 +100,13 @@ const GUIDES: Record<InstallTool, InstallGuide> = {
       hint: (
         <>
           Run it in a customcode Terminal on this Machine, so the credentials land in
-          the carried <code className="text-mid">CODEX_HOME</code>.{" "}
-          <code className="text-mid">--device-auth</code> because plain{" "}
+          the carried <code className="text-mid">CODEX_HOME</code>. If this Machine has
+          no browser, keep <code className="text-mid">--device-auth</code>: plain{" "}
           <code className="text-mid">codex login</code> returns through the Machine's
-          own localhost, which your browser cannot reach from here; the device flow
-          prints a code you enter on any device. It may need enabling in your ChatGPT
-          account or workspace settings. Auth is machine-local, stored on the Machine,
-          never held by customcode.
+          own localhost, which a browser on another device cannot reach, and the device
+          flow prints a code you enter on any device. It may need enabling in your
+          ChatGPT account or workspace settings. Auth is machine-local, stored on the
+          Machine, never held by customcode.
         </>
       ),
     },
@@ -126,10 +126,10 @@ const GUIDES: Record<InstallTool, InstallGuide> = {
       hint: (
         <>
           Run <code className="text-mid">agy</code> once in a customcode Terminal on
-          this Machine and sign in with Google. The Machine has no browser of its own,
-          so agy prints a URL: open it on any device, sign in, and paste the code it
-          shows back into the Terminal. Auth is machine-local, stored on the Machine,
-          never held by customcode.
+          this Machine and sign in with Google. If this Machine has no browser, agy
+          prints a URL: open it on any device, sign in, and paste the code it shows back
+          into the Terminal. Auth is machine-local, stored on the Machine, never held by
+          customcode.
         </>
       ),
     },

@@ -119,7 +119,7 @@ func TestDeletingAMachineRemovesIt(t *testing.T) {
 
 	deleted := api.sendFitting("/api/machines/{machine_id}", "DELETE", "/api/machines/1", "")
 
-	assertAnswer(t, deleted, 200, `{"uninstall_sent":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}`+"\n")
+	assertAnswer(t, deleted, 200, `{"uninstall_sent":false,"uninstall_acknowledged":false,"uninstall_command":"~/.customcode/outpost/outpost uninstall"}`+"\n")
 	assertAnswer(t, api.send("GET", "/api/machines", ""), 200, "[]\n")
 }
 

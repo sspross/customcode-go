@@ -43,7 +43,7 @@ var (
 	markdownHeading        = regexp.MustCompile(`(?m)^#{1,6} (.+)$`)
 	droppedFromAnAnchor    = regexp.MustCompile("[^a-z0-9 _-]")
 	printedSetupLink       = regexp.MustCompile(`^http://localhost:8000/accounts/setup/[A-Za-z0-9_-]{43}\n$`)
-	printedEnrollCommand   = regexp.MustCompile(`^curl -fsS http://localhost:8000/outpost/install\.sh \| sh -s -- --token [A-Za-z0-9_-]{43} --url http://localhost:8000\n$`)
+	printedEnrollCommand   = regexp.MustCompile(`^sh -c 'script=\$\(curl -fsS "\$1/outpost/install\.sh"\) && sh -c "\$script" install\.sh --token "\$2" --url "\$1"' enroll http://localhost:8000 [A-Za-z0-9_-]{43}\n$`)
 	linkWithANetworkScheme = regexp.MustCompile(`^[a-z]+://`)
 )
 

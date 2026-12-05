@@ -20,6 +20,7 @@ type upgrades struct {
 	lock      sync.Mutex
 	offeredTo map[int]*outposthub.Connection
 	failed    map[int]string
+	shown     *shownFailures
 }
 
 func targetFor(build outposthub.OutpostBuild) (target wire.Upgrade, served bool) {
@@ -83,5 +84,12 @@ func (u *upgrades) rememberFailure(ctx context.Context, connection *outposthub.C
 	u.lock.Lock()
 	defer u.lock.Unlock()
 	u.failed[connection.MachineID()] = report.SHA256
+	u.shown.show(connection.MachineID(), report)
 	return nil
+}
+
+func (u *upgrades) stopShowingTheFailureOfACurrentOutpost(connection *outposthub.Connection) {
+	if !isOlderThanTheServer(connection.Outpost()) {
+		u.shown.forget(connection.MachineID())
+	}
 }

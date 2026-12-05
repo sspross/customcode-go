@@ -174,7 +174,9 @@ offer_tailscale() {
 		as_root systemctl restart "$unit_name"
 		wait_for_server
 	else
-		echo "The URL was left unset."
+		echo "The URL was left unset. If a link was printed above, open it and allow what it asks for, then run:"
+		echo "  $sudo_prefix$binary_path tailscale --data-dir $data_directory --port $port --yes"
+		echo "  ${sudo_prefix}systemctl restart $unit_name"
 	fi
 }
 

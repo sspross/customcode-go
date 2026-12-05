@@ -507,6 +507,22 @@ func TestTheTailscaleCommandIsShownFirstAndRunAsRootOnlyAfterAYes(t *testing.T) 
 	}
 }
 
+func TestATailscaleCommandThatDidNotFinishLeavesTheInstallDoneAndNamesTheCommandToRunAgain(t *testing.T) {
+	host := newInstallHost(t)
+	host.addProgram(t, "tailscale", standInTailscale)
+	host.environment["FAKE_TAILSCALE_EXIT"] = "1"
+
+	run := host.runOnTerminal(t, "y\nn\n")
+
+	requireInstallSucceeded(t, run)
+	want := "The URL was left unset. If a link was printed above, open it and allow what it asks for, then run:\n" +
+		"  sudo /usr/local/bin/customcode tailscale --data-dir /var/lib/customcode --port 8000 --yes\n" +
+		"  sudo systemctl restart customcode.service\n"
+	if !strings.Contains(run.stdout, want) {
+		t.Errorf("the output does not say how to finish:\n%s\nwant it to hold:\n%s", run.stdout, want)
+	}
+}
+
 func TestWithoutATerminalTheTailscaleCommandIsPrintedAndNotRun(t *testing.T) {
 	host := newInstallHost(t)
 	host.addProgram(t, "tailscale", standInTailscale)

@@ -9,3 +9,9 @@ func (manager *Manager) BufferedOutput(terminalID uint32) string {
 	defer terminal.sendLock.Unlock()
 	return string(terminal.buffer.held)
 }
+
+func WatchProcessExit(pid int, exited func()) (stop func(), err error) {
+	return watchProcessExit(pid, exited)
+}
+
+var ErrProcessGone = errProcessGone

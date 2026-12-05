@@ -185,7 +185,9 @@ test("the command printed by enroll-command connects a Machine to the running se
 }) => {
   await createAccount(page, server);
   const command = await enrollCommandFor(server, "vm");
-  expect(command).toContain(`${server.url}/outpost/install.sh | sh -s -- --token `);
+  expect(command).toContain(
+    `sh -c "$script" install.sh --token "$2" --url "$1"' enroll ${server.url} `,
+  );
 
   const enrolling = await machine.run(command);
   expect(enrolling.exitCode).toBe(0);

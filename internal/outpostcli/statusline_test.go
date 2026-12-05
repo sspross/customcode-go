@@ -48,6 +48,7 @@ type statuslineMachine struct {
 	senderFailure error
 	weeklyScoped  func() []statusline.ScopedWindow
 	started       []startedSender
+	enrolledAt    []string
 }
 
 func (machine *statuslineMachine) run(args ...string) statuslineRun {
@@ -64,6 +65,12 @@ func (machine *statuslineMachine) run(args ...string) statuslineRun {
 			return machine.senderFailure
 		},
 		ClaudeWeeklyScopedLimits: machine.weeklyScoped,
+		EnrolledEndpoints: func() []string {
+			if machine.enrolledAt != nil {
+				return machine.enrolledAt
+			}
+			return []string{"https://customcode.example.com"}
+		},
 	})
 	exitCode := command.Run(args, &stdout, &stderr)
 	return statuslineRun{stdout: stdout.String(), stderr: stderr.String(), exitCode: exitCode}

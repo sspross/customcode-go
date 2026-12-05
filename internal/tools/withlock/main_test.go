@@ -1,4 +1,4 @@
-package main
+package main_test
 
 import (
 	"errors"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	withlock "github.com/sspross/customcode-go/internal/tools/withlock"
 )
 
 const lockProbeVariable = "CUSTOMCODE_TEST_PROBE_LOCK"
@@ -53,7 +55,7 @@ func probeCommand(t *testing.T, lockPath string) []string {
 func TestTheCommandRunsWhileTheLockIsHeldAndTheLockIsFreeAfterwards(t *testing.T) {
 	lockPath := filepath.Join(t.TempDir(), "build.lock")
 
-	if exitCode := run(probeCommand(t, lockPath)); exitCode != probeFoundTheLockHeld {
+	if exitCode := withlock.Run(probeCommand(t, lockPath)); exitCode != probeFoundTheLockHeld {
 		t.Fatalf("the command saw exit code %d; want %d, the lock held while it ran", exitCode, probeFoundTheLockHeld)
 	}
 
@@ -65,7 +67,7 @@ func TestTheCommandRunsWhileTheLockIsHeldAndTheLockIsFreeAfterwards(t *testing.T
 func TestTheExitCodeOfTheCommandIsPassedOn(t *testing.T) {
 	lockPath := filepath.Join(t.TempDir(), "build.lock")
 
-	if exitCode := run([]string{lockPath, "sh", "-c", "exit 7"}); exitCode != 7 {
+	if exitCode := withlock.Run([]string{lockPath, "sh", "-c", "exit 7"}); exitCode != 7 {
 		t.Fatalf("exit code = %d; want the command's 7", exitCode)
 	}
 }
@@ -73,10 +75,10 @@ func TestTheExitCodeOfTheCommandIsPassedOn(t *testing.T) {
 func TestACommandThatCannotBeStartedIsAFailure(t *testing.T) {
 	lockPath := filepath.Join(t.TempDir(), "build.lock")
 
-	if exitCode := run([]string{lockPath, filepath.Join(t.TempDir(), "no-such-command")}); exitCode != failureExitCode {
-		t.Fatalf("exit code = %d; want %d", exitCode, failureExitCode)
+	if exitCode := withlock.Run([]string{lockPath, filepath.Join(t.TempDir(), "no-such-command")}); exitCode != withlock.FailureExitCode {
+		t.Fatalf("exit code = %d; want %d", exitCode, withlock.FailureExitCode)
 	}
-	if exitCode := run([]string{lockPath}); exitCode != usageExitCode {
-		t.Fatalf("exit code without a command = %d; want %d", exitCode, usageExitCode)
+	if exitCode := withlock.Run([]string{lockPath}); exitCode != withlock.UsageExitCode {
+		t.Fatalf("exit code without a command = %d; want %d", exitCode, withlock.UsageExitCode)
 	}
 }

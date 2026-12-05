@@ -33,6 +33,7 @@ export type EditorTunnel = components["schemas"]["EditorTunnelOut"];
 export type EditorTunnelReport = components["schemas"]["EditorTunnelReportOut"];
 
 export type OsUpdates = components["schemas"]["OsUpdatesOut"];
+export type OutpostUpgradeFailure = components["schemas"]["OutpostUpgradeFailureOut"];
 
 export type Tools = components["schemas"]["ToolsOut"];
 

@@ -199,7 +199,7 @@ try_out() {
 	ok "the container log holds the setup link"
 	in_browser try_out "$vm" 8000 "$setup_link" || fail "the browser part failed"
 	"$DOCKER" exec "$tryout_container" customcode enroll-command --name laptop 2>/dev/null |
-		grep -q '^curl -fsS http://localhost:8000/outpost/install.sh | sh -s -- --token ' ||
+		grep -q "/outpost/install.sh.* enroll http://localhost:8000 " ||
 		fail "docker exec ... enroll-command did not print the command"
 	ok "docker exec ... enroll-command prints the command too"
 

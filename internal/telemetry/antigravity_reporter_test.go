@@ -43,6 +43,7 @@ func runAntigravityReporterAgainst(t *testing.T, r reporting, payload string) {
 				reports = append(reports, report)
 				return nil
 			},
+			EnrolledEndpoints: func() []string { return []string{listening.URL} },
 		})
 		if exitCode := command.Run(args, &stdout, &stderr); exitCode != 0 || stderr.Len() != 0 {
 			t.Fatalf("outpost statusline %v: exit code %d, stderr %q", args, exitCode, stderr.String())

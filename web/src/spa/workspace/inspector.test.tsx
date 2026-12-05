@@ -81,6 +81,7 @@ function renderInspector(terminal: TerminalTelemetry) {
       onUpgradeMachine={noop}
       tunnel={undefined}
       osUpdates={undefined}
+      upgradeFailure={undefined}
       onEnableTunnel={noop}
       onRestartTunnel={noop}
       onDisableTunnel={noop}
@@ -205,6 +206,7 @@ function renderRepo(repoStatus: RepoStatus) {
       onUpgradeMachine={noop}
       tunnel={undefined}
       osUpdates={undefined}
+      upgradeFailure={undefined}
       onEnableTunnel={noop}
       onRestartTunnel={noop}
       onDisableTunnel={noop}
@@ -236,6 +238,16 @@ describe("Inspector repo status", () => {
     expect(view.queryByTestId("machine-fitness")).toBeNull();
     expect(view.queryByTestId("machine-tool-gh")).toBeNull();
     expect(view.queryByTestId("github-gh-info")).toBeNull();
+    expect(view.getByTestId("git-section").textContent).toContain("main");
+  });
+
+  it("shows no hint and no command for a signed-out gh", () => {
+    const view = renderRepo(repoWithGithub("gh_unauthenticated"));
+
+    expect(view.queryByTestId("github-gh-signed-out")).toBeNull();
+    expect(view.queryByTestId("github-gh-hint")).toBeNull();
+    expect(view.container.textContent).not.toContain("gh auth login");
+    expect(view.container.querySelector(".text-attention")).toBeNull();
     expect(view.getByTestId("git-section").textContent).toContain("main");
   });
 
@@ -287,6 +299,7 @@ describe("Inspector parcels", () => {
         onUpgradeMachine={noop}
         tunnel={undefined}
         osUpdates={undefined}
+        upgradeFailure={undefined}
         onEnableTunnel={noop}
         onRestartTunnel={noop}
         onDisableTunnel={noop}

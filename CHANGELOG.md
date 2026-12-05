@@ -17,6 +17,40 @@ the latest release is supported.
 
 ## [Unreleased]
 
+### Fixed
+
+- Stopping an Outpost that runs in the foreground ends an Editor Tunnel login that is
+  still waiting. Before, the `code` process stayed until its 15 minute limit.
+- The enroll command, in the dialog and from `customcode enroll-command`, fails when
+  the install script cannot be downloaded, and runs nothing of a script that arrived
+  in part. The `curl ... | sh` form exited 0 in both cases. An enroll command printed
+  by an earlier version still works until its token expires.
+- The status line reporter sends its report, and with it the terminal token, only to a
+  server the Outpost on that Machine is enrolled at. A `CUSTOMCODE_URL` changed inside
+  a Terminal to another address is ignored.
+- Removing a Machine with "Also uninstall the Outpost" waits a few seconds for the
+  Outpost to answer. The dialog says that it is uninstalling itself, or, when it did
+  not answer, shows the command to run there. Before, a sent request read as done.
+- `outpost uninstall` on Linux switches lingering off again when the install switched
+  it on, leaves it alone when it was on before, and prints which it did. An Outpost
+  installed before this release holds no record of that, so its lingering stays on.
+- The Outpost runs `code tunnel status` only on a Machine where the Editor Tunnel was
+  enabled, until it is disabled. Before, it ran once a minute on every Machine that
+  had a `code` CLI.
+- The login hints for Codex and Antigravity say "if this Machine has no browser"
+  instead of stating it.
+- The Inspector no longer tells a signed-out `gh` to run `gh auth login`. The one `gh`
+  hint is the link to cli.github.com when `gh` is missing.
+- The Upgrade button retries an Outpost build that failed before. The Outpost refused
+  a failed build for good; that now holds for the automatic offer only. An Outpost
+  older than this release still refuses and reports the failure.
+- A failed Outpost upgrade is shown on the Machine page and in the Inspector with the
+  Outpost's own error, until the upgrade is asked for again or succeeds.
+- `customcode tailscale` shows what `tailscale serve` prints while it runs, stops it
+  after two minutes and says what to do then. Before, a `serve` that printed a link
+  and waited showed nothing and never returned. The install script names the command
+  to run again.
+
 ### Added
 
 - The user pages: `docs/install.md` (install script, plain binary, container, checking

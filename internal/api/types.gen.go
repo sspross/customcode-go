@@ -179,8 +179,9 @@ type MachineOut struct {
 }
 
 type MachineRemovalOut struct {
-	UninstallSent    bool   `json:"uninstall_sent"`
-	UninstallCommand string `json:"uninstall_command"`
+	UninstallSent         bool   `json:"uninstall_sent"`
+	UninstallAcknowledged bool   `json:"uninstall_acknowledged"`
+	UninstallCommand      string `json:"uninstall_command"`
 }
 
 type MachineStatusOut struct {
@@ -251,6 +252,11 @@ type OutpostOut struct {
 	Hash           string `json:"hash"`
 	OfferedHash    string `json:"offered_hash"`
 	ReenrollNeeded bool   `json:"reenroll_needed"`
+}
+
+type OutpostUpgradeFailureOut struct {
+	Version string `json:"version"`
+	Error   string `json:"error"`
 }
 
 type OutpostUpgradeOut struct {
@@ -444,17 +450,18 @@ type SplitNode struct {
 }
 
 type StatusOut struct {
-	Terminals           map[string]TerminalTelemetryOut `json:"terminals"`
-	Projects            []int                           `json:"projects"`
-	ProjectAgentStates  map[string]AgentState           `json:"project_agent_states"`
-	TerminalAgentStates map[string]AgentState           `json:"terminal_agent_states"`
-	Version             string                          `json:"version"`
-	Machines            map[string]MachineStatusOut     `json:"machines"`
-	Drops               map[string]DropStatusOut        `json:"drops"`
-	Repos               map[string]RepoStatusOut        `json:"repos"`
-	Parcels             map[string]ParcelStatusOut      `json:"parcels"`
-	Tunnels             map[string]EditorTunnelOut      `json:"tunnels"`
-	OsUpdates           map[string]OsUpdatesOut         `json:"os_updates"`
+	Terminals              map[string]TerminalTelemetryOut     `json:"terminals"`
+	Projects               []int                               `json:"projects"`
+	ProjectAgentStates     map[string]AgentState               `json:"project_agent_states"`
+	TerminalAgentStates    map[string]AgentState               `json:"terminal_agent_states"`
+	Version                string                              `json:"version"`
+	Machines               map[string]MachineStatusOut         `json:"machines"`
+	Drops                  map[string]DropStatusOut            `json:"drops"`
+	Repos                  map[string]RepoStatusOut            `json:"repos"`
+	Parcels                map[string]ParcelStatusOut          `json:"parcels"`
+	Tunnels                map[string]EditorTunnelOut          `json:"tunnels"`
+	OsUpdates              map[string]OsUpdatesOut             `json:"os_updates"`
+	OutpostUpgradeFailures map[string]OutpostUpgradeFailureOut `json:"outpost_upgrade_failures"`
 }
 
 type TelemetryIn struct {

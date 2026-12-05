@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Machine } from "@/api/types";
+import type { Machine, MachineRemoval } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CommandRow } from "@/components/ui/command-row";
@@ -21,6 +21,28 @@ function detailOf(error: unknown, fallback: string): string {
   return fallback;
 }
 
+type RemovalOutcome =
+  | { kind: "uninstalling" }
+  | { kind: "unanswered"; command: string }
+  | { kind: "unreached"; command: string };
+
+const OUTCOME_TEXT: Record<RemovalOutcome["kind"], string> = {
+  uninstalling:
+    " is removed from customcode. Its Outpost answered and is uninstalling itself on that Machine. Harness logins and Projects stay.",
+  unanswered:
+    " is removed from customcode. The uninstall was sent, but its Outpost did not answer. If it is still installed there, run this on that Machine. Harness logins and Projects stay.",
+  unreached:
+    " is removed from customcode. Its Outpost could not be reached, so it is still installed there and can no longer connect. To uninstall it, run this on that Machine. Harness logins and Projects stay.",
+};
+
+function outcomeOf(removal: MachineRemoval): RemovalOutcome {
+  if (removal.uninstall_acknowledged) return { kind: "uninstalling" };
+  const command = removal.uninstall_command;
+  return removal.uninstall_sent
+    ? { kind: "unanswered", command }
+    : { kind: "unreached", command };
+}
+
 export function RemoveMachineModal({
   machine,
   connected,
@@ -30,7 +52,7 @@ export function RemoveMachineModal({
   const { mutate: deleteMachine, isPending } = useDeleteMachine();
   const [error, setError] = useState<string | null>(null);
   const [uninstallToo, setUninstallToo] = useState(true);
-  const [commandToRunThere, setCommandToRunThere] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<RemovalOutcome | null>(null);
 
   const confirm = () => {
     const uninstall = connected && uninstallToo;
@@ -40,11 +62,11 @@ export function RemoveMachineModal({
         onSuccess: (removal) => {
           onRemoved(machine);
           const outpostWasLeftOnPurpose = connected && !uninstall;
-          if (removal.uninstall_sent || outpostWasLeftOnPurpose) {
+          if (outpostWasLeftOnPurpose && !removal.uninstall_sent) {
             onClose();
             return;
           }
-          setCommandToRunThere(removal.uninstall_command);
+          setOutcome(outcomeOf(removal));
         },
         onError: (err) =>
           setError(detailOf(err, "Could not remove the Machine — try again.")),
@@ -52,18 +74,21 @@ export function RemoveMachineModal({
     );
   };
 
-  if (commandToRunThere !== null) {
+  if (outcome !== null) {
     return (
       <Modal title="Machine removed" onClose={onClose} widthClass="w-[440px]">
-        <p className="text-xs leading-relaxed text-mid">
-          <span className="text-foreground">{machine.name}</span> is removed from
-          customcode. Its Outpost could not be reached, so it is still installed there
-          and can no longer connect. To uninstall it, run this on that Machine. Harness
-          logins and Projects stay.
+        <p
+          className="text-xs leading-relaxed text-mid"
+          data-testid={`remove-machine-${outcome.kind}`}
+        >
+          <span className="text-foreground">{machine.name}</span>
+          {OUTCOME_TEXT[outcome.kind]}
         </p>
-        <div data-testid="remove-machine-uninstall-command">
-          <CommandRow command={commandToRunThere} />
-        </div>
+        {outcome.kind !== "uninstalling" && (
+          <div data-testid="remove-machine-uninstall-command">
+            <CommandRow command={outcome.command} />
+          </div>
+        )}
         <div className="flex items-center gap-2.5 pt-1">
           <div className="flex-1" />
           <Button variant="primary" onClick={onClose} data-testid="remove-machine-done">

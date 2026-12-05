@@ -637,6 +637,11 @@ export function Workspace() {
                 ? status?.os_updates[String(selected.machine_id)]
                 : undefined
             }
+            upgradeFailure={
+              selected.machine_id != null
+                ? status?.outpost_upgrade_failures[String(selected.machine_id)]
+                : undefined
+            }
             onEnableTunnel={() => {
               if (selected.machine_id != null) {
                 enableEditorTunnel(selected.machine_id, {

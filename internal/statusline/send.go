@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,9 +28,18 @@ type Destination struct {
 	terminalToken string
 }
 
-func DestinationOf(getenv func(string) string) (Destination, bool) {
+func DestinationOf(getenv func(string) string, enrolledEndpoints []string) (Destination, bool) {
 	destination := Destination{serverURL: getenv(ServerURLVariable), terminalToken: getenv(TerminalTokenVariable)}
-	return destination, destination.serverURL != "" && destination.terminalToken != ""
+	if destination.serverURL == "" || destination.terminalToken == "" {
+		return destination, false
+	}
+	return destination, slices.ContainsFunc(enrolledEndpoints, func(endpoint string) bool {
+		return withoutLastSlashes(endpoint) == withoutLastSlashes(destination.serverURL)
+	})
+}
+
+func withoutLastSlashes(serverURL string) string {
+	return strings.TrimRight(serverURL, "/")
 }
 
 func (destination Destination) Send(ctx context.Context, report []byte) error {
@@ -43,7 +53,7 @@ func (destination Destination) Send(ctx context.Context, report []byte) error {
 
 	ctx, cancel := context.WithTimeout(ctx, sendTimeoutSeconds*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(destination.serverURL, "/")+IngestPath, bytes.NewReader(report))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, withoutLastSlashes(destination.serverURL)+IngestPath, bytes.NewReader(report))
 	if err != nil {
 		return fmt.Errorf("statusline: %w", err)
 	}

@@ -30,6 +30,7 @@ func TestTheSeededClaudeStatusLineReportsTheModelScopedLimitCachedOnTheMachine(t
 		writer.WriteHeader(http.StatusAccepted)
 	}))
 	t.Cleanup(server.Close)
+	enrollTheOutpostAt(t, home, server.URL)
 
 	result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
 		"CUSTOMCODE_URL="+server.URL, "CUSTOMCODE_TERMINAL_ID=deadbeef", "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".customcode", "claude"))

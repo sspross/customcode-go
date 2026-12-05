@@ -74,7 +74,7 @@ func filter(paths []string, keep func(string) bool) []string {
 
 func trackedFiles(t *testing.T) []string {
 	t.Helper()
-	paths, err := repocheck.TrackedFiles(repositoryRoot(t))
+	paths, err := repocheck.TrackedFiles(t.Context(), repositoryRoot(t))
 	if err != nil {
 		t.Fatal(err)
 	}

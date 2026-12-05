@@ -50,7 +50,7 @@ func runtimeFixture(method string) map[string]string {
 
 func TestEveryBacktickedNameInAnArchitectureNoteExistsInTheRepository(t *testing.T) {
 	root := repositoryRoot(t)
-	paths, err := repocheck.TrackedFiles(root)
+	paths, err := repocheck.TrackedFiles(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestAFencedBlockIsNotRead(t *testing.T) {
 
 func TestADeadNamePlantedInACopyOfANoteIsReported(t *testing.T) {
 	root := repositoryRoot(t)
-	paths, err := repocheck.TrackedFiles(root)
+	paths, err := repocheck.TrackedFiles(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}

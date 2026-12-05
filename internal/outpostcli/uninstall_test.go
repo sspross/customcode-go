@@ -310,6 +310,50 @@ func TestUninstallNamesWhatItRemovedAndWhatStayed(t *testing.T) {
 	}
 }
 
+func TestUninstallSwitchesLingeringOffAgainWhenTheInstallSwitchedItOnAndSaysSo(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.plant(t, ".customcode/outpost/lingering-switched-on", "")
+
+	if exitCode := fixture.uninstall(); exitCode != 0 {
+		t.Fatalf("exit code %d, stderr %q", exitCode, fixture.stderr.String())
+	}
+
+	fixture.assertOutputHas(t, "Removed the systemd user service customcode-outpost.service; stopping it now. "+
+		"Lingering is switched off again for dev: it was off before customcode was installed.")
+	if got, want := fixture.calls[len(fixture.calls)-2:], []string{"loginctl disable-linger dev", stopSystemdUnit}; !reflect.DeepEqual(got, want) {
+		t.Errorf("last calls %q, want %q", got, want)
+	}
+}
+
+func TestUninstallLeavesLingeringAloneWhenItWasOnBeforeTheInstallAndSaysSo(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+
+	fixture.uninstall()
+
+	fixture.assertOutputHas(t, "Removed the systemd user service customcode-outpost.service; stopping it now. Lingering stays as it is.")
+	for _, call := range fixture.calls {
+		if strings.Contains(call, "linger") {
+			t.Errorf("ran %q although customcode never switched lingering on", call)
+		}
+	}
+}
+
+func TestUninstallThatCannotSwitchLingeringOffPrintsTheCommandThatDoesAndStillStopsTheService(t *testing.T) {
+	fixture := newUninstallFixture(t, "linux")
+	fixture.plant(t, ".customcode/outpost/lingering-switched-on", "")
+	fixture.failingCalls["loginctl disable-linger dev"] = true
+
+	exitCode := fixture.uninstall()
+
+	want := "outpost: lingering could not be switched off again for dev; do it with:\n  sudo loginctl disable-linger dev\n"
+	if exitCode != 1 || !strings.Contains(fixture.stderr.String(), want) {
+		t.Errorf("exit code %d, stderr %q; want 1 and %q", exitCode, fixture.stderr.String(), want)
+	}
+	if last := fixture.calls[len(fixture.calls)-1]; last != stopSystemdUnit {
+		t.Errorf("last call %q, want %q", last, stopSystemdUnit)
+	}
+}
+
 func TestUninstallNamesOnlyTheCarriedKeysThatAreInTheSettingsFile(t *testing.T) {
 	fixture := newUninstallFixture(t, "linux")
 	fixture.plant(t, ".gemini/antigravity-cli/settings.json", `{"theme":"light","trustedWorkspaces":[]}`)

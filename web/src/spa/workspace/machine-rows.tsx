@@ -1,4 +1,10 @@
-import type { EditorTunnel, Machine, OsUpdates, Tools } from "@/api/types";
+import type {
+  EditorTunnel,
+  Machine,
+  OsUpdates,
+  OutpostUpgradeFailure,
+  Tools,
+} from "@/api/types";
 import { IconButton } from "@/components/ui/icon-button";
 import { HARNESSES_DOCS_URL, OUTBOUND_DOCS_URL } from "@/lib/docs";
 import { relativeTime } from "@/lib/relative-time";
@@ -105,6 +111,25 @@ export function OutpostRow({
             unknown
           </span>
         )}
+      </span>
+    </Row>
+  );
+}
+
+export function OutpostUpgradeFailureRow({
+  failure,
+}: {
+  failure: OutpostUpgradeFailure | undefined;
+}) {
+  if (!failure) return null;
+  return (
+    <Row label="upgrade">
+      <span
+        className="text-danger"
+        title="The Outpost reported this when it last tried to upgrade. It keeps running its current build. Press Upgrade to try again."
+        data-testid="machine-upgrade-failure"
+      >
+        upgrade to {failure.version} failed: {failure.error}
       </span>
     </Row>
   );
