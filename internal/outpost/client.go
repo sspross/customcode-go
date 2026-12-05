@@ -59,6 +59,7 @@ type Client struct {
 	handlers     map[string]Handler
 	frameHandler FrameHandler
 	connectHooks []ConnectHook
+	stopHooks    []func()
 
 	activeEndpointLock sync.Mutex
 	activeEndpoint     endpoint
@@ -178,6 +179,7 @@ func (client *Client) setActiveEndpoint(active endpoint) {
 }
 
 func (client *Client) Run(ctx context.Context) error {
+	defer client.stopFeatures()
 	backoff := backoffInitialSeconds * time.Second
 	for {
 		outcome := client.dialCycleSurvivingACrash(ctx)

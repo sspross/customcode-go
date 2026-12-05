@@ -23,6 +23,12 @@ var upgradeWindowSetting = setting.Setting{
 	Help:    "seconds an upgraded Outpost has to reach the server before the previous build runs again",
 }
 
+func init() {
+	outpost.RegisterFeature(func(client *outpost.Client, machine outpost.Machine) {
+		registerUpgrades(client, machine.Logger)
+	})
+}
+
 func registerUpgrades(client *outpost.Client, logger *slog.Logger) {
 	binaryPath, err := os.Executable()
 	if err != nil {

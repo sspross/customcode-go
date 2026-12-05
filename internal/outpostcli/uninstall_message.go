@@ -24,6 +24,12 @@ func (log linesInto) Write(output []byte) (int, error) {
 	return len(output), nil
 }
 
+func init() {
+	outpost.RegisterFeature(func(client *outpost.Client, machine outpost.Machine) {
+		UninstallOnRequest(client, outpostservice.ThisMachine, machine.Logger, machine.Stop)
+	})
+}
+
 func UninstallOnRequest(client *outpost.Client, thisMachine func() (outpostservice.Host, error), logger *slog.Logger, stopRunning func()) {
 	client.Handle(wire.Uninstall{}.Type(), func(ctx context.Context, session *outpost.Session, _ wire.Message) error {
 		logger.Info("uninstall requested by the server")

@@ -12,14 +12,9 @@ import (
 
 	"github.com/sspross/customcode-go/internal/cli"
 	"github.com/sspross/customcode-go/internal/harnessprobe"
-	"github.com/sspross/customcode-go/internal/osupdates"
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostconfig"
-	"github.com/sspross/customcode-go/internal/outpostdrop"
 	"github.com/sspross/customcode-go/internal/outpostpty"
-	"github.com/sspross/customcode-go/internal/outpostservice"
-	"github.com/sspross/customcode-go/internal/outposttunnel"
-	"github.com/sspross/customcode-go/internal/repostatus"
 	"github.com/sspross/customcode-go/internal/setting"
 )
 
@@ -50,30 +45,27 @@ func runCommand() cli.Command {
 
 func run(_ []string, _, stderr io.Writer) int {
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(os.Getenv(logLevelSetting.EnvVar))}))
-	client, terminals, tunnel, err := newClient(logger)
+	ctx, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopListening()
+	client, err := newClient(logger, stopListening)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "outpost: %v\n", err)
 		return failureExitCode
 	}
-	ctx, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stopListening()
-	UninstallOnRequest(client, outpostservice.ThisMachine, logger, stopListening)
 	_ = client.Run(ctx)
-	terminals.Close()
-	tunnel.Close()
 	logger.Info("stopped")
 	return 0
 }
 
-func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, *outposttunnel.Tunnel, error) {
+func newClient(logger *slog.Logger, stop func()) (*outpost.Client, error) {
 	homeDirectory, _ := os.UserHomeDir()
 	configPath, err := outpost.ConfigPath(os.Getenv, homeDirectory)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	config, err := outpost.LoadConfig(configPath)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	hostname, _ := os.Hostname()
 	terminals := outpostpty.New(outpostpty.Options{HomeDirectory: homeDirectory, Logger: logger})
@@ -87,19 +79,15 @@ func newClient(logger *slog.Logger) (*outpost.Client, *outpostpty.Manager, *outp
 		Logger:       logger,
 	})
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	terminals.Register(client)
-	registerUpgrades(client, logger)
-	outpostdrop.New(outpostdrop.Options{HomeDirectory: homeDirectory, Logger: logger}).Register(client)
+	client.OnStop(terminals.Close)
 	tools := harnessprobe.NewReporter(harnessprobe.ReporterOptions{Config: configDirs.States, Logger: logger})
 	tools.Register(client)
 	configDirs.Register(client, tools.Report)
-	repostatus.New(repostatus.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger}).Register(client)
-	osupdates.NewReporter(osupdates.ReporterOptions{Machine: osupdates.ThisMachine(), Logger: logger}).Register(client)
-	tunnel := outposttunnel.New(outposttunnel.Options{HomeDirectory: homeDirectory, LoginPath: tools.LoginPath, Logger: logger})
-	tunnel.Register(client)
-	return client, terminals, tunnel, nil
+	client.StartFeatures(outpost.Machine{HomeDirectory: homeDirectory, Logger: logger, LoginPath: tools.LoginPath, Stop: stop})
+	return client, nil
 }
 
 func runningBinarySHA256(logger *slog.Logger) string {
