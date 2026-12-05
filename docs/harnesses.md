@@ -14,7 +14,7 @@ The table is generated from `internal/harness`. Do not edit it by hand; run `mak
 | Claude Code | `~/.customcode/claude`, set as `CLAUDE_CONFIG_DIR` | yes | `CLAUDE.md`; customcode's part: `@CUSTOMCODE.md` line in `CLAUDE.md` (deletable) | yes | yes | 2.1.295 |
 | Pi | `~/.customcode/pi`, set as `PI_CODING_AGENT_DIR` | yes | `AGENTS.md`; customcode's part: appended to the system prompt (no off switch) | no | yes | 1.1.0 (1.6.1 for the trust prompt) |
 | opencode | `~/.customcode/opencode`, set as `OPENCODE_CONFIG_DIR` | yes | `AGENTS.md`; customcode's part: `instructions` entry in `opencode.json` (deletable) | no | yes | 2.2.0 |
-| Codex | `~/.customcode/codex`, set as `CODEX_HOME` | yes | `AGENTS.md`; customcode's part: one line in `AGENTS.md` asking the agent to read it (deletable) | no | yes | 0.163.0 |
+| Codex | `~/.customcode/codex`, set as `CODEX_HOME` | yes | `AGENTS.md`; customcode's part: one line in `AGENTS.md` asking the agent to read it (deletable) | no | yes | 0.170.0 (confirmed) |
 | Antigravity | `~/.customcode/antigravity`, linked from `~/.gemini/config` | yes | `AGENTS.md`; customcode's part: always-on rule (no off switch) | yes | yes | 1.5.24 (confirmed) |
 <!-- harness-table:end -->
 
@@ -35,8 +35,8 @@ The table is generated from `internal/harness`. Do not edit it by hand; run `mak
   also arrive when the Harness shows its trust prompt.
 - "Confirmed" means the reports were checked on that release. Older releases may
   report too; the first one that does is not determined.
-- Codex's minimum is read from its source: 0.163.0 is the first release that carries
-  the reports. They were checked live on 0.170.0.
+- Codex was checked on 0.170.0. Its source carries the reports from 0.163.0 on; no
+  release before 0.170.0 was run.
 
 ## Agent State
 
