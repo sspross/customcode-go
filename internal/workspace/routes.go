@@ -18,7 +18,9 @@ func init() {
 		spine := handlers{store: dependencies.Store, url: dependencies.URL, hub: dependencies.Hub, terminals: dependencies.Terminals,
 			tokens: dependencies.TerminalTokens, outpostEndpoints: dependencies.OutpostEndpoints()}
 		if dependencies.Hub != nil {
-			machineReportsOf(dependencies.Hub)
+			reports := machineReportsOf(dependencies.Hub)
+			outposthub.Handle(dependencies.Hub, reports.keep)
+			dependencies.Hub.OnDisconnect(reports.forget)
 			outposthub.Handle(dependencies.Hub, uninstallAnswersOf(dependencies.Hub).take)
 		}
 		for pattern, handler := range map[string]http.HandlerFunc{

@@ -20,3 +20,14 @@ a rename either updates the page or fails the build.
 | `outbound.md` | The outbound gate |
 | `builds.md` | Build tags and what a binary embeds |
 | `store.md` | The database and its migrations |
+| `enrollment.md` | Enrolling a Machine: token, credential, the command |
+| `presence.md` | Whether a Project has a shell running |
+| `agent-state.md` | What an agent reports about itself |
+| `env-variables.md` | Env variables per Project and the spawn environment |
+| `drop.md` | A file from the browser into a Terminal |
+| `parcel.md` | A file from a Machine to the browser |
+| `notebook.md` | Todos and prompts for the user and the agent |
+| `repo-status.md` | The git and GitHub reading of a Project |
+| `os-updates.md` | The pending-updates warning of a Machine |
+| `editor-tunnel.md` | The VS Code tunnel of a Machine |
+| `spa.md` | The browser application and its rules |

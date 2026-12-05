@@ -35,8 +35,6 @@ func machineReportsOf(hub *outposthub.Hub) *machineReports {
 	}
 	reports := &machineReports{byMachine: map[int]machineReport{}}
 	machineReportsByHub[hub] = reports
-	outposthub.Handle(hub, reports.keep)
-	hub.OnDisconnect(reports.forget)
 	return reports
 }
 
