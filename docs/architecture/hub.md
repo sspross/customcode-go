@@ -38,6 +38,15 @@ The rule that follows: state a request reads is never seeded by a connect hook. 
 connection, or keyed on the `*outposthub.Connection` value. A hook is for acting on a connect (send
 `attach`, start a reconcile), and a test for this window registers a blocking `OnConnect` first.
 
+Hiding the connection until its hooks ran was weighed and not done. For the length of the hooks the
+Machine would read as away, which is a window of its own: a viewer that attaches then waits for a
+connect that already happened, the `kill` of a Terminal deleted then is never sent, and the disconnect
+hook of the connection before it (`markUnreachable`) marks the Terminals unreachable that the reattach
+just took back. Each of those needs a guard: a second hook after the connection shows, and a lock around
+one Machine's connects and disconnects. Of the guards above only `bindSpawnedOn` would go; `machineTurn`
+stays, because a spawn can be in flight on a superseded connection. Letting a lookup wait for the hooks
+instead deadlocks a request that holds `machineTurn` against the reattach hook, which takes it too.
+
 ## Smaller reasons
 
 - **The outbox never blocks and has no limit.** A send comes from an HTTP handler or from the read loop;
