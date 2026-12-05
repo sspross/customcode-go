@@ -1,0 +1,5 @@
+{
+  "name": "octo-release",
+  "description": "A plugin that declares its skill by relative path.",
+  "skills": ["./plugins/release/skills/shipping"]
+}

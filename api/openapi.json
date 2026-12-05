@@ -1,0 +1,4459 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NinjaAPI",
+    "version": "1.0.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/me": {
+      "get": {
+        "operationId": "core_api_me",
+        "summary": "Me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines": {
+      "get": {
+        "operationId": "core_api_list_machines",
+        "summary": "List Machines",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MachineOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "core_api_create_machine",
+        "summary": "Create Machine",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineEnrollmentOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines/{machine_id}": {
+      "patch": {
+        "operationId": "core_api_edit_machine",
+        "summary": "Edit Machine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "core_api_delete_machine",
+        "summary": "Delete Machine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "uninstall",
+            "schema": {
+              "default": false,
+              "title": "Uninstall",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineRemovalOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines/{machine_id}/enroll-token": {
+      "post": {
+        "operationId": "core_api_mint_enroll_token",
+        "summary": "Mint Enroll Token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineEnrollmentOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "core_api_list_projects",
+        "summary": "List Projects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "core_api_create_project",
+        "summary": "Create Project",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}": {
+      "patch": {
+        "operationId": "core_api_edit_project",
+        "summary": "Edit Project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "core_api_delete_project",
+        "summary": "Delete Project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/open": {
+      "post": {
+        "operationId": "core_api_open_project",
+        "summary": "Open Project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/spawn-command": {
+      "get": {
+        "operationId": "core_api_spawn_command",
+        "summary": "Spawn Command",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpawnPreviewOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/terminals": {
+      "post": {
+        "operationId": "core_api_create_terminal",
+        "summary": "Create Terminal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/terminals/{terminal_id}": {
+      "delete": {
+        "operationId": "core_api_delete_terminal",
+        "summary": "Delete Terminal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "schema": {
+              "title": "Terminal Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/layout": {
+      "put": {
+        "operationId": "core_api_save_layout",
+        "summary": "Save Layout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "core_api_poll_status",
+        "summary": "Poll Status",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "repo_project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/outpost/enroll": {
+      "post": {
+        "operationId": "core_outpost_http_enroll",
+        "summary": "Enroll",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/machines/{machine_id}/upgrade": {
+      "get": {
+        "operationId": "core_outpost_http_upgrade_preview",
+        "summary": "Upgrade Preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutpostUpgradeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "core_outpost_http_trigger_upgrade",
+        "summary": "Trigger Upgrade",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/parcels": {
+      "post": {
+        "operationId": "core_api_upload_parcel",
+        "summary": "Upload Parcel",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Customcode-Terminal",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customcode-Terminal"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/parcels/{parcel_id}/download": {
+      "get": {
+        "operationId": "core_api_download_parcel",
+        "summary": "Download Parcel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "schema": {
+              "title": "Parcel Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/parcels/{parcel_id}": {
+      "delete": {
+        "operationId": "core_api_dismiss_parcel",
+        "summary": "Dismiss Parcel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "schema": {
+              "title": "Parcel Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/telemetry": {
+      "post": {
+        "operationId": "core_api_ingest_telemetry",
+        "summary": "Ingest Telemetry",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Customcode-Terminal",
+            "schema": {
+              "title": "X-Customcode-Terminal",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/terminals/{terminal_id}/drop": {
+      "post": {
+        "operationId": "core_api_drop_file",
+        "summary": "Drop File",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "schema": {
+              "title": "Terminal Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDropOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notebook": {
+      "get": {
+        "operationId": "core_api_list_notebook",
+        "summary": "List Notebook",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotebookItemOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "core_api_create_notebook_item",
+        "summary": "Create Notebook Item",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookItemOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notebook/reorder": {
+      "post": {
+        "operationId": "core_api_reorder_notebook_todos",
+        "summary": "Reorder Notebook Todos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotebookItemOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookReorderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notebook/{item_id}": {
+      "put": {
+        "operationId": "core_api_update_notebook_item",
+        "summary": "Update Notebook Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookItemOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "core_api_delete_notebook_item",
+        "summary": "Delete Notebook Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notebook/{item_id}/toggle-done": {
+      "post": {
+        "operationId": "core_api_toggle_notebook_item_done",
+        "summary": "Toggle Notebook Item Done",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookItemOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TerminalTokenAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/repo-status/refresh": {
+      "post": {
+        "operationId": "core_api_refresh_repo_status",
+        "summary": "Refresh Repo Status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack": {
+      "get": {
+        "operationId": "core_api_get_rucksack",
+        "summary": "Get Rucksack",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RucksackOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/config-dir/file": {
+      "get": {
+        "operationId": "core_api_get_config_dir_file",
+        "summary": "Get Config Dir File",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "shared",
+                "claude",
+                "pi",
+                "opencode",
+                "codex",
+                "antigravity"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDirFileContentOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "core_api_save_config_dir_file",
+        "summary": "Save Config Dir File",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "shared",
+                "claude",
+                "pi",
+                "opencode",
+                "codex",
+                "antigravity"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDirFileContentOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigDirFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "core_api_create_config_dir_file",
+        "summary": "Create Config Dir File",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDirFileContentOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigDirFileCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "core_api_delete_config_dir_file",
+        "summary": "Delete Config Dir File",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "shared",
+                "claude",
+                "pi",
+                "opencode",
+                "codex",
+                "antigravity"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/config-dir/override": {
+      "post": {
+        "operationId": "core_api_override_config_dir_unit",
+        "summary": "Override Config Dir Unit",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDirEntryOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigDirOverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/config-dir/directory": {
+      "delete": {
+        "operationId": "core_api_delete_config_dir_directory",
+        "summary": "Delete Config Dir Directory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "shared",
+                "claude",
+                "pi",
+                "opencode",
+                "codex",
+                "antigravity"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/skill-sources/offered": {
+      "get": {
+        "operationId": "core_api_get_offered_skills",
+        "summary": "Get Offered Skills",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "owner_repo",
+            "schema": {
+              "title": "Owner Repo",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "schema": {
+              "default": "",
+              "title": "Ref",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "for_source_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "For Source Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOfferOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/skill-sources": {
+      "post": {
+        "operationId": "core_api_import_skills",
+        "summary": "Import Skills",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RucksackOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/skill-sources/{source_id}/update": {
+      "post": {
+        "operationId": "core_api_update_skill_source",
+        "summary": "Update Skill Source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillUpdateOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/skill-sources/{source_id}": {
+      "delete": {
+        "operationId": "core_api_delete_skill_source",
+        "summary": "Delete Skill Source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/rucksack/env": {
+      "post": {
+        "operationId": "core_api_create_env_variable",
+        "summary": "Create Env Variable",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RucksackOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/env/{env_id}": {
+      "put": {
+        "operationId": "core_api_update_env_item",
+        "summary": "Update Env Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "schema": {
+              "title": "Env Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvItemOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "core_api_delete_env_item",
+        "summary": "Delete Env Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "schema": {
+              "title": "Env Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/env/{env_id}/projects": {
+      "put": {
+        "operationId": "core_api_set_env_variable_projects",
+        "summary": "Set Env Variable Projects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "schema": {
+              "title": "Env Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvItemOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvProjectsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines/{machine_id}/editor-tunnel/enable": {
+      "post": {
+        "operationId": "core_api_enable_editor_tunnel",
+        "summary": "Enable Editor Tunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines/{machine_id}/editor-tunnel/restart": {
+      "post": {
+        "operationId": "core_api_restart_editor_tunnel",
+        "summary": "Restart Editor Tunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/machines/{machine_id}/editor-tunnel/disable": {
+      "post": {
+        "operationId": "core_api_disable_editor_tunnel",
+        "summary": "Disable Editor Tunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "machine_id",
+            "schema": {
+              "title": "Machine Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MeOut": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "server_run_token": {
+            "title": "Server Run Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "server_run_token"
+        ],
+        "title": "MeOut",
+        "type": "object"
+      },
+      "ConfigStateOut": {
+        "properties": {
+          "verdict": {
+            "enum": [
+              "current",
+              "failed",
+              "pending",
+              "unknown"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "verdict",
+          "hash",
+          "error"
+        ],
+        "title": "ConfigStateOut",
+        "type": "object"
+      },
+      "FitnessOut": {
+        "description": "Whether the server opens a Terminal on a Machine now, from the Config Dir states its Outpost reported: `not_yet` while an apply is pending, `unfit` after a failed one, each with the sentence a refused Terminal is answered with. A Machine that is not connected reads `fit`, because nothing is refused there.",
+        "properties": {
+          "verdict": {
+            "enum": [
+              "fit",
+              "not_yet",
+              "unfit"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          }
+        },
+        "required": [
+          "verdict",
+          "refusal"
+        ],
+        "title": "FitnessOut",
+        "type": "object"
+      },
+      "MachineOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "rtt_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtt Ms"
+          },
+          "outpost": {
+            "$ref": "#/components/schemas/OutpostOut"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fitness": {
+            "$ref": "#/components/schemas/FitnessOut"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "projects_count": {
+            "title": "Projects Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hostname",
+          "color",
+          "enrolled",
+          "connected",
+          "rtt_ms",
+          "outpost",
+          "tools",
+          "fitness",
+          "last_seen_at",
+          "projects_count"
+        ],
+        "title": "MachineOut",
+        "type": "object"
+      },
+      "MachineRemovalOut": {
+        "description": "What removing a Machine did about its Outpost: whether the uninstall message went out on a live connection, whether the Outpost answered that it started to uninstall itself, and the command that uninstalls it by hand on that Machine otherwise.",
+        "properties": {
+          "uninstall_sent": {
+            "title": "Uninstall Sent",
+            "type": "boolean"
+          },
+          "uninstall_acknowledged": {
+            "title": "Uninstall Acknowledged",
+            "type": "boolean"
+          },
+          "uninstall_command": {
+            "title": "Uninstall Command",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uninstall_sent",
+          "uninstall_acknowledged",
+          "uninstall_command"
+        ],
+        "title": "MachineRemovalOut",
+        "type": "object"
+      },
+      "OutpostUpgradeOut": {
+        "description": "What pressing Upgrade on a Machine would end: the shells the server counts as running there.",
+        "properties": {
+          "running_terminals": {
+            "title": "Running Terminals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "running_terminals"
+        ],
+        "title": "OutpostUpgradeOut",
+        "type": "object"
+      },
+      "OutpostUpgradeFailureOut": {
+        "description": "The last upgrade a Machine's Outpost reported as failed: the version it was offered and the Outpost's own error text. Present until the user asks again or the Outpost runs the server's version.",
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "error"
+        ],
+        "title": "OutpostUpgradeFailureOut",
+        "type": "object"
+      },
+      "OutpostOut": {
+        "description": "What a Machine's Outpost last reported about its own build, and the server's verdict on it.",
+        "properties": {
+          "state": {
+            "enum": [
+              "current",
+              "outdated",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "os": {
+            "title": "Os",
+            "type": "string"
+          },
+          "arch": {
+            "title": "Arch",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "offered_hash": {
+            "title": "Offered Hash",
+            "type": "string"
+          },
+          "reenroll_needed": {
+            "title": "Reenroll Needed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "version",
+          "os",
+          "arch",
+          "hash",
+          "offered_hash",
+          "reenroll_needed"
+        ],
+        "title": "OutpostOut",
+        "type": "object"
+      },
+      "ToolsOut": {
+        "properties": {
+          "agents": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Agents",
+            "type": "object"
+          },
+          "gh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gh"
+          },
+          "config": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConfigStateOut"
+            },
+            "title": "Config",
+            "type": "object"
+          }
+        },
+        "required": [
+          "agents",
+          "gh",
+          "config"
+        ],
+        "title": "ToolsOut",
+        "type": "object"
+      },
+      "MachineEnrollmentOut": {
+        "properties": {
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "enroll_token": {
+            "title": "Enroll Token",
+            "type": "string"
+          },
+          "install_command": {
+            "title": "Install Command",
+            "type": "string"
+          },
+          "this_machine_only": {
+            "title": "This Machine Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "machine_id",
+          "name",
+          "enroll_token",
+          "install_command",
+          "this_machine_only"
+        ],
+        "title": "MachineEnrollmentOut",
+        "type": "object"
+      },
+      "MachineIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MachineIn",
+        "type": "object"
+      },
+      "MachineEditIn": {
+        "properties": {
+          "color": {
+            "default": "",
+            "maxLength": 7,
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "title": "Color",
+            "type": "string"
+          }
+        },
+        "title": "MachineEditIn",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "machine_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Name"
+          },
+          "remote_dir": {
+            "title": "Remote Dir",
+            "type": "string"
+          },
+          "enrollment_hint": {
+            "title": "Enrollment Hint",
+            "type": "string"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "machine_id",
+          "machine_name",
+          "remote_dir",
+          "enrollment_hint",
+          "color",
+          "pinned"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "ProjectIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "remote_dir": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Remote Dir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "remote_dir"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProjectEditIn": {
+        "properties": {
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "color": {
+            "default": "",
+            "maxLength": 7,
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "title": "Color",
+            "type": "string"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          }
+        },
+        "title": "ProjectEditIn",
+        "type": "object"
+      },
+      "OpenProjectOut": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "terminals": {
+            "items": {
+              "$ref": "#/components/schemas/TerminalOut"
+            },
+            "title": "Terminals",
+            "type": "array"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "pane": "#/components/schemas/PaneNode",
+                    "split": "#/components/schemas/SplitNode"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PaneNode"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SplitNode"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          }
+        },
+        "required": [
+          "session_id",
+          "project_id",
+          "terminals",
+          "layout"
+        ],
+        "title": "OpenProjectOut",
+        "type": "object"
+      },
+      "PaneNode": {
+        "properties": {
+          "type": {
+            "const": "pane",
+            "title": "Type",
+            "type": "string"
+          },
+          "terminal_id": {
+            "title": "Terminal Id",
+            "type": "integer"
+          },
+          "minified": {
+            "default": false,
+            "title": "Minified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "terminal_id"
+        ],
+        "title": "PaneNode",
+        "type": "object"
+      },
+      "SplitNode": {
+        "properties": {
+          "type": {
+            "const": "split",
+            "title": "Type",
+            "type": "string"
+          },
+          "dir": {
+            "enum": [
+              "row",
+              "col"
+            ],
+            "title": "Dir",
+            "type": "string"
+          },
+          "sizes": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
+          "children": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "pane": "#/components/schemas/PaneNode",
+                  "split": "#/components/schemas/SplitNode"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PaneNode"
+                },
+                {
+                  "$ref": "#/components/schemas/SplitNode"
+                }
+              ]
+            },
+            "title": "Children",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "dir",
+          "sizes",
+          "children"
+        ],
+        "title": "SplitNode",
+        "type": "object"
+      },
+      "TerminalOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "TerminalOut",
+        "type": "object"
+      },
+      "SpawnPreviewOut": {
+        "properties": {
+          "dir": {
+            "title": "Dir",
+            "type": "string"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Env",
+            "type": "object"
+          },
+          "shell": {
+            "title": "Shell",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dir",
+          "env",
+          "shell"
+        ],
+        "title": "SpawnPreviewOut",
+        "type": "object"
+      },
+      "LayoutIn": {
+        "properties": {
+          "layout": {
+            "discriminator": {
+              "mapping": {
+                "pane": "#/components/schemas/PaneNode",
+                "split": "#/components/schemas/SplitNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PaneNode"
+              },
+              {
+                "$ref": "#/components/schemas/SplitNode"
+              }
+            ],
+            "title": "Layout"
+          }
+        },
+        "required": [
+          "layout"
+        ],
+        "title": "LayoutIn",
+        "type": "object"
+      },
+      "ContextUsageIn": {
+        "properties": {
+          "used_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Percentage"
+          },
+          "total_input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Input Tokens"
+          },
+          "window_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Tokens"
+          }
+        },
+        "title": "ContextUsageIn",
+        "type": "object"
+      },
+      "DropStatusOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "terminal_id": {
+            "title": "Terminal Id",
+            "type": "integer"
+          },
+          "path": {
+            "default": "",
+            "title": "Path",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "terminal_id",
+          "updated_at"
+        ],
+        "title": "DropStatusOut",
+        "type": "object"
+      },
+      "EditorTunnelOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditorTunnelReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "name",
+          "report"
+        ],
+        "title": "EditorTunnelOut",
+        "type": "object"
+      },
+      "EditorTunnelReportOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "device_code": {
+            "title": "Device Code",
+            "type": "string"
+          },
+          "verification_url": {
+            "title": "Verification Url",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "reported_at": {
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "device_code",
+          "verification_url",
+          "error",
+          "reported_at"
+        ],
+        "title": "EditorTunnelReportOut",
+        "type": "object"
+      },
+      "MachineStatusOut": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "rtt_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtt Ms"
+          },
+          "outpost": {
+            "$ref": "#/components/schemas/OutpostOut"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fitness": {
+            "$ref": "#/components/schemas/FitnessOut"
+          }
+        },
+        "required": [
+          "connected",
+          "rtt_ms",
+          "outpost",
+          "tools",
+          "fitness"
+        ],
+        "title": "MachineStatusOut",
+        "type": "object"
+      },
+      "OsUpdatesOut": {
+        "properties": {
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "reboot_required": {
+            "title": "Reboot Required",
+            "type": "boolean"
+          },
+          "reboot_required_packages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reboot Required Packages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pending_count",
+          "reboot_required",
+          "reboot_required_packages"
+        ],
+        "title": "OsUpdatesOut",
+        "type": "object"
+      },
+      "ParcelStatusOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "terminal_id": {
+            "title": "Terminal Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "size_bytes",
+          "project_id",
+          "terminal_id",
+          "created_at"
+        ],
+        "title": "ParcelStatusOut",
+        "type": "object"
+      },
+      "RateLimitWindowIn": {
+        "properties": {
+          "used_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Percentage"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At"
+          }
+        },
+        "title": "RateLimitWindowIn",
+        "type": "object"
+      },
+      "RateLimitsIn": {
+        "properties": {
+          "five_hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateLimitWindowIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seven_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateLimitWindowIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekly_scoped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScopedRateLimitWindowIn"
+            },
+            "title": "Weekly Scoped",
+            "type": "array"
+          }
+        },
+        "title": "RateLimitsIn",
+        "type": "object"
+      },
+      "RepoGitOut": {
+        "properties": {
+          "is_repo": {
+            "title": "Is Repo",
+            "type": "boolean"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          },
+          "uncommitted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoUncommittedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch"
+          },
+          "vs_default": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoVsDefaultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Url"
+          },
+          "github_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Repo"
+          }
+        },
+        "required": [
+          "is_repo"
+        ],
+        "title": "RepoGitOut",
+        "type": "object"
+      },
+      "RepoGithubOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "repo_url": {
+            "title": "Repo Url",
+            "type": "string"
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoPrOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_prs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Prs"
+          },
+          "open_issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issues"
+          }
+        },
+        "required": [
+          "state",
+          "repo_url"
+        ],
+        "title": "RepoGithubOut",
+        "type": "object"
+      },
+      "RepoPrOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "state",
+          "url"
+        ],
+        "title": "RepoPrOut",
+        "type": "object"
+      },
+      "RepoStatusOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "git": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoGitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoGithubOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "absolute_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Dir"
+          },
+          "git_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Fetched At"
+          },
+          "github_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Fetched At"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "RepoStatusOut",
+        "type": "object"
+      },
+      "RepoUncommittedOut": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "additions": {
+            "title": "Additions",
+            "type": "integer"
+          },
+          "deletions": {
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "untracked": {
+            "title": "Untracked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "additions",
+          "deletions",
+          "untracked"
+        ],
+        "title": "RepoUncommittedOut",
+        "type": "object"
+      },
+      "RepoVsDefaultOut": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "additions": {
+            "title": "Additions",
+            "type": "integer"
+          },
+          "deletions": {
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "ahead": {
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "behind": {
+            "title": "Behind",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "additions",
+          "deletions",
+          "ahead",
+          "behind"
+        ],
+        "title": "RepoVsDefaultOut",
+        "type": "object"
+      },
+      "ScopedRateLimitWindowIn": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "used_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Percentage"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "ScopedRateLimitWindowIn",
+        "type": "object"
+      },
+      "StatusOut": {
+        "properties": {
+          "terminals": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TerminalTelemetryOut"
+            },
+            "title": "Terminals",
+            "type": "object"
+          },
+          "projects": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "project_agent_states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentState"
+            },
+            "title": "Project Agent States",
+            "type": "object"
+          },
+          "terminal_agent_states": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentState"
+            },
+            "title": "Terminal Agent States",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "machines": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MachineStatusOut"
+            },
+            "title": "Machines",
+            "type": "object"
+          },
+          "drops": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DropStatusOut"
+            },
+            "title": "Drops",
+            "type": "object"
+          },
+          "repos": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RepoStatusOut"
+            },
+            "title": "Repos",
+            "type": "object"
+          },
+          "parcels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParcelStatusOut"
+            },
+            "title": "Parcels",
+            "type": "object"
+          },
+          "tunnels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EditorTunnelOut"
+            },
+            "title": "Tunnels",
+            "type": "object"
+          },
+          "os_updates": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OsUpdatesOut"
+            },
+            "title": "Os Updates",
+            "type": "object"
+          },
+          "outpost_upgrade_failures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OutpostUpgradeFailureOut"
+            },
+            "title": "Outpost Upgrade Failures",
+            "type": "object"
+          }
+        },
+        "required": [
+          "terminals",
+          "projects",
+          "project_agent_states",
+          "terminal_agent_states",
+          "version",
+          "machines",
+          "drops",
+          "repos",
+          "parcels",
+          "tunnels",
+          "os_updates",
+          "outpost_upgrade_failures"
+        ],
+        "title": "StatusOut",
+        "type": "object"
+      },
+      "TelemetryOut": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContextUsageIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateLimitsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "config_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Hash"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "effort",
+          "context",
+          "rate_limits",
+          "last_seen_at"
+        ],
+        "title": "TelemetryOut",
+        "type": "object"
+      },
+      "TerminalTelemetryOut": {
+        "properties": {
+          "claude": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "antigravity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "TerminalTelemetryOut",
+        "type": "object"
+      },
+      "EnrollOut": {
+        "properties": {
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "endpoints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "machine_id",
+          "name",
+          "credential",
+          "endpoints"
+        ],
+        "title": "EnrollOut",
+        "type": "object"
+      },
+      "EnrollIn": {
+        "properties": {
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          },
+          "hostname": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Hostname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EnrollIn",
+        "type": "object"
+      },
+      "ParcelOut": {
+        "properties": {
+          "parcel_id": {
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "filename",
+          "size_bytes"
+        ],
+        "title": "ParcelOut",
+        "type": "object"
+      },
+      "TelemetryIn": {
+        "properties": {
+          "agent": {
+            "default": "claude",
+            "enum": [
+              "claude",
+              "antigravity"
+            ],
+            "title": "Agent",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContextUsageIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateLimitsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "config_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Hash"
+          }
+        },
+        "title": "TelemetryIn",
+        "type": "object"
+      },
+      "FileDropOut": {
+        "properties": {
+          "drop_id": {
+            "title": "Drop Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drop_id"
+        ],
+        "title": "FileDropOut",
+        "type": "object"
+      },
+      "NotebookItemOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Type"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "done",
+          "project_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "NotebookItemOut",
+        "type": "object"
+      },
+      "Type": {
+        "enum": [
+          "todo",
+          "prompt"
+        ],
+        "title": "Type",
+        "type": "string"
+      },
+      "NotebookItemIn": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/Type"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "default": "",
+            "maxLength": 100000,
+            "title": "Body",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "NotebookItemIn",
+        "type": "object"
+      },
+      "NotebookReorderIn": {
+        "properties": {
+          "todo_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Todo Ids",
+            "type": "array"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "required": [
+          "todo_ids"
+        ],
+        "title": "NotebookReorderIn",
+        "type": "object"
+      },
+      "ConfigDirFileOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "read_only_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only Reason"
+          },
+          "deploy_owned": {
+            "title": "Deploy Owned",
+            "type": "boolean"
+          },
+          "override": {
+            "$ref": "#/components/schemas/ConfigDirOverrideOut"
+          }
+        },
+        "required": [
+          "path",
+          "section",
+          "size_bytes",
+          "read_only",
+          "read_only_reason",
+          "deploy_owned",
+          "override"
+        ],
+        "title": "ConfigDirFileOut",
+        "type": "object"
+      },
+      "ConfigDirOut": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigDirFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "resolved": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ResolvedConfigDirFileOut"
+              },
+              "type": "array"
+            },
+            "title": "Resolved",
+            "type": "object"
+          },
+          "machine_local": {
+            "$ref": "#/components/schemas/MachineLocalPathsOut"
+          },
+          "harness_targets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Harness Targets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "files",
+          "resolved",
+          "machine_local",
+          "harness_targets"
+        ],
+        "title": "ConfigDirOut",
+        "type": "object"
+      },
+      "ConfigDirOverrideOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "available",
+              "elsewhere",
+              "refused",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "skill"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "unit",
+          "path",
+          "reason"
+        ],
+        "title": "ConfigDirOverrideOut",
+        "type": "object"
+      },
+      "EnvItemOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "boolean"
+          },
+          "project_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Project Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "value",
+          "secret",
+          "project_ids"
+        ],
+        "title": "EnvItemOut",
+        "type": "object"
+      },
+      "MachineLocalPathsOut": {
+        "properties": {
+          "filenames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Filenames",
+            "type": "array"
+          },
+          "root_filenames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Root Filenames",
+            "type": "array"
+          },
+          "filename_suffixes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Filename Suffixes",
+            "type": "array"
+          },
+          "directory_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Directory Prefixes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filenames",
+          "root_filenames",
+          "filename_suffixes",
+          "directory_prefixes"
+        ],
+        "title": "MachineLocalPathsOut",
+        "type": "object"
+      },
+      "ResolvedConfigDirFileOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "section"
+        ],
+        "title": "ResolvedConfigDirFileOut",
+        "type": "object"
+      },
+      "RucksackOut": {
+        "properties": {
+          "config_dir": {
+            "$ref": "#/components/schemas/ConfigDirOut"
+          },
+          "env": {
+            "items": {
+              "$ref": "#/components/schemas/EnvItemOut"
+            },
+            "title": "Env",
+            "type": "array"
+          },
+          "skill_sources": {
+            "items": {
+              "$ref": "#/components/schemas/SkillSourceOut"
+            },
+            "title": "Skill Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "config_dir",
+          "env",
+          "skill_sources"
+        ],
+        "title": "RucksackOut",
+        "type": "object"
+      },
+      "SkillSourceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "owner_repo": {
+            "title": "Owner Repo",
+            "type": "string"
+          },
+          "tracked_ref": {
+            "title": "Tracked Ref",
+            "type": "string"
+          },
+          "imported_sha": {
+            "title": "Imported Sha",
+            "type": "string"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SourceSkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "owner_repo",
+          "tracked_ref",
+          "imported_sha",
+          "imported_at",
+          "skills"
+        ],
+        "title": "SkillSourceOut",
+        "type": "object"
+      },
+      "SourceSkillOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "directory",
+          "state"
+        ],
+        "title": "SourceSkillOut",
+        "type": "object"
+      },
+      "ConfigDirFileContentOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "read_only_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only Reason"
+          }
+        },
+        "required": [
+          "path",
+          "section",
+          "size_bytes",
+          "text",
+          "read_only",
+          "read_only_reason"
+        ],
+        "title": "ConfigDirFileContentOut",
+        "type": "object"
+      },
+      "ConfigDirFileIn": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ConfigDirFileIn",
+        "type": "object"
+      },
+      "ConfigDirFileCreateIn": {
+        "properties": {
+          "path": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "section"
+        ],
+        "title": "ConfigDirFileCreateIn",
+        "type": "object"
+      },
+      "ConfigDirEntryOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "section"
+        ],
+        "title": "ConfigDirEntryOut",
+        "type": "object"
+      },
+      "ConfigDirOverrideIn": {
+        "properties": {
+          "path": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "shared",
+              "claude",
+              "pi",
+              "opencode",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "file",
+              "skill"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "section",
+          "unit"
+        ],
+        "title": "ConfigDirOverrideIn",
+        "type": "object"
+      },
+      "OfferedSkillOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "string"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillHolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name_usable": {
+            "title": "Name Usable",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "description",
+          "directory",
+          "taken_by",
+          "name_usable",
+          "unavailable_reason"
+        ],
+        "title": "OfferedSkillOut",
+        "type": "object"
+      },
+      "SkillHolderOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_repo": {
+            "title": "Owner Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "owner_repo"
+        ],
+        "title": "SkillHolderOut",
+        "type": "object"
+      },
+      "SkillOfferOut": {
+        "properties": {
+          "owner_repo": {
+            "title": "Owner Repo",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "resolved_sha": {
+            "title": "Resolved Sha",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedSkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner_repo",
+          "ref",
+          "resolved_sha",
+          "skills"
+        ],
+        "title": "SkillOfferOut",
+        "type": "object"
+      },
+      "SkillImportIn": {
+        "properties": {
+          "owner_repo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Owner Repo",
+            "type": "string"
+          },
+          "ref": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Ref",
+            "type": "string"
+          },
+          "skill_names": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Skill Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner_repo",
+          "skill_names"
+        ],
+        "title": "SkillImportIn",
+        "type": "object"
+      },
+      "SkillUpdateOut": {
+        "properties": {
+          "files_added": {
+            "title": "Files Added",
+            "type": "integer"
+          },
+          "files_updated": {
+            "title": "Files Updated",
+            "type": "integer"
+          },
+          "files_removed": {
+            "title": "Files Removed",
+            "type": "integer"
+          },
+          "skills_added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills Added",
+            "type": "array"
+          },
+          "skills_unticked": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills Unticked",
+            "type": "array"
+          },
+          "skills_removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills Removed",
+            "type": "array"
+          },
+          "imported_sha": {
+            "title": "Imported Sha",
+            "type": "string"
+          },
+          "rucksack": {
+            "$ref": "#/components/schemas/RucksackOut"
+          }
+        },
+        "required": [
+          "files_added",
+          "files_updated",
+          "files_removed",
+          "skills_added",
+          "skills_unticked",
+          "skills_removed",
+          "imported_sha",
+          "rucksack"
+        ],
+        "title": "SkillUpdateOut",
+        "type": "object"
+      },
+      "SkillUpdateIn": {
+        "properties": {
+          "skill_names": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Skill Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skill_names"
+        ],
+        "title": "SkillUpdateIn",
+        "type": "object"
+      },
+      "EnvItemIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "default": "",
+            "maxLength": 100000,
+            "title": "Value",
+            "type": "string"
+          },
+          "secret": {
+            "default": false,
+            "title": "Secret",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EnvItemIn",
+        "type": "object"
+      },
+      "EnvProjectsIn": {
+        "properties": {
+          "project_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Project Ids",
+            "type": "array"
+          }
+        },
+        "title": "EnvProjectsIn",
+        "type": "object"
+      },
+      "AgentState": {
+        "enum": [
+          "idle",
+          "working",
+          "blocked"
+        ],
+        "title": "AgentState",
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "SessionAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      },
+      "TerminalTokenAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Customcode-Terminal"
+      }
+    }
+  },
+  "servers": []
+}

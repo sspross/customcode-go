@@ -1,0 +1,145 @@
+package account
+
+import (
+	"context"
+	"crypto/subtle"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/sspross/customcode-go/internal/store"
+)
+
+const (
+	LoginPath             = "/accounts/login/"
+	LogoutPath            = "/accounts/logout/"
+	afterLoginPath        = "/"
+	maxLoginFormBytes     = 16 * 1024
+	refusedLoginStatement = "Please enter a correct username and password."
+)
+
+var (
+	errNoAccount        = errors.New("no account exists")
+	errWrongCredentials = errors.New("wrong username or password")
+)
+
+//go:embed login.html
+var loginPageBlocks string
+
+type loginPageData struct {
+	Next      string
+	Username  string
+	Refusal   string
+	NoAccount bool
+}
+
+type loginHandlers struct {
+	store *store.Store
+	page  *template.Template
+}
+
+func (h loginHandlers) render(writer http.ResponseWriter, data loginPageData) {
+	headers := writer.Header()
+	headers.Set("Content-Type", "text/html; charset=utf-8")
+	headers.Set("Cache-Control", "no-store")
+	_ = h.page.Execute(writer, data)
+}
+
+func (h loginHandlers) showForm(writer http.ResponseWriter, request *http.Request) {
+	h.render(writer, loginPageData{Next: sameSitePath(request.URL.Query().Get(nextParameter))})
+}
+
+func (h loginHandlers) logIn(writer http.ResponseWriter, request *http.Request) {
+	request.Body = http.MaxBytesReader(writer, request.Body, maxLoginFormBytes)
+	if err := request.ParseForm(); err != nil {
+		http.Error(writer, "Bad Request", http.StatusBadRequest)
+		return
+	}
+	username := request.PostForm.Get(usernameField)
+	next := sameSitePath(request.PostForm.Get(nextParameter))
+	sessionToken, err := startSessionFor(request.Context(), h.store, username, request.PostForm.Get(passwordField))
+	switch {
+	case errors.Is(err, errNoAccount):
+		h.render(writer, loginPageData{Next: next, Username: username, NoAccount: true})
+		return
+	case errors.Is(err, errWrongCredentials):
+		h.render(writer, loginPageData{Next: next, Username: username, Refusal: refusedLoginStatement})
+		return
+	case err != nil:
+		failed(writer, request, err)
+		return
+	}
+	if err := setCSRFCookie(request.Context(), h.store, writer, request, sessionToken); err != nil {
+		failed(writer, request, err)
+		return
+	}
+	SetSessionCookie(writer, request, sessionToken)
+	writer.Header().Set("Cache-Control", "no-store")
+	//nolint:gosec // next went through sameSitePath, which leaves only a path on this server
+	http.Redirect(writer, request, next, http.StatusSeeOther)
+}
+
+func (h loginHandlers) logOut(writer http.ResponseWriter, request *http.Request) {
+	request.Body = http.MaxBytesReader(writer, request.Body, maxLoginFormBytes)
+	if err := request.ParseForm(); err != nil {
+		http.Error(writer, "Bad Request", http.StatusBadRequest)
+		return
+	}
+	sessionToken, err := sessionTokenOf(request, h.store)
+	if err != nil {
+		failed(writer, request, err)
+		return
+	}
+	if sessionToken != "" {
+		matches, err := csrfTokenMatches(request.Context(), h.store, sessionToken, request.PostForm.Get(CSRFFormFieldName))
+		if err != nil {
+			failed(writer, request, err)
+			return
+		}
+		if !matches {
+			writeDetail(writer, http.StatusForbidden, csrfRefusalDetail)
+			return
+		}
+		if err := endSession(request.Context(), h.store, sessionToken); err != nil {
+			failed(writer, request, err)
+			return
+		}
+	}
+	deleteCookie(writer, request, SessionCookieName, true)
+	deleteCookie(writer, request, CSRFCookieName, false)
+	writer.Header().Set("Cache-Control", "no-store")
+	http.Redirect(writer, request, LoginPath, http.StatusSeeOther)
+}
+
+func startSessionFor(ctx context.Context, opened *store.Store, username, password string) (string, error) {
+	var storedUsername, passwordHash string
+	err := opened.DB().QueryRowContext(ctx,
+		"SELECT username, password_hash FROM account WHERE id = ?", onlyAccountID).Scan(&storedUsername, &passwordHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errNoAccount
+	}
+	if err != nil {
+		return "", fmt.Errorf("read account: %w", err)
+	}
+	passwordIsRight := PasswordMatches(passwordHash, password)
+	usernameIsRight := subtle.ConstantTimeCompare([]byte(storedUsername), []byte(strings.TrimSpace(username))) == 1
+	if !passwordIsRight || !usernameIsRight {
+		return "", errWrongCredentials
+	}
+	sessionToken, err := newSecretToken()
+	if err != nil {
+		return "", err
+	}
+	err = opened.InTransaction(ctx, func(transaction *sql.Tx) error {
+		return insertSession(ctx, transaction, sessionToken, store.Timestamp(time.Now()))
+	})
+	if err != nil {
+		return "", err
+	}
+	return sessionToken, nil
+}

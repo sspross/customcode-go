@@ -165,7 +165,7 @@ The install never exposes the server without being asked.
 ### 8.4 Removal
 
 - The Outpost has an `uninstall` command. It removes the service, the binary, the applied Config Dirs and Antigravity's `~/.gemini/config` link, and puts back a directory that was renamed aside.
-- Keys merged into Antigravity's settings file stay and are named in the output: they cannot be told apart from the user's later edits.
+- Keys merged into Antigravity's settings file stay and are named in the output: they cannot be told apart from the user's later edits. A settings file that holds nothing but those keys, with the values customcode merged, is removed together with the directories it leaves empty.
 - Harness logins and Projects are never touched.
 - **Removing a Machine in the UI** (decided for this spec): for a connected Machine the remove dialog has a checkbox "Also uninstall the Outpost on this Machine", on by default. For a disconnected Machine the row is removed and the dialog shows the uninstall command to run there later. An enabled Editor Tunnel is torn down on removal as today.
 
@@ -185,7 +185,7 @@ One binary, one feature set. Nothing is a build-time or install-time option. "Op
 | Drop (file drop onto a Terminal) | As today. Highlighted. |
 | Presence | As today, and it carries the rolled-up Agent State (9.1). |
 | Agent State | New (9.1). |
-| Parcel | As today, except the PDF render (9.2). |
+| Parcel | As today, without the PDF render: a Markdown Parcel downloads as its `.md` source (9.2). |
 | Notebook | Project and global. Item types **todo** and **prompt**. The **note** type is cut, with no replacement and no conversion. |
 | Telemetry | Claude Code and Antigravity. Reporter moves into the Outpost binary (9.3). Claude Code's model-scoped weekly limit stays on. |
 | Editor Tunnel | Off by default, enabled per Machine. UI and docs state before the download that enabling fetches Microsoft's `code` CLI. |
@@ -208,14 +208,14 @@ One binary, one feature set. Nothing is a build-time or install-time option. "Op
   - A record with `id=` is a child record. Only the root record carries the Terminal's state.
   - No Harness sends anything on `SIGKILL`, and Antigravity sends no `clear` on a clean exit. The Outpost clears the state itself when the reporting process ends, when the Terminal's shell ends and when the Machine disconnects.
   - Set no environment variable for Pi; the reply is the single path.
-- **Minimum versions** (go into the per-Harness table): Claude Code 2.1.295, opencode 2.2.0 (the 1.x line has no reports), Pi 1.1.0 (1.6.1 for the trust prompt). Codex 0.170.0 and Antigravity 1.5.24 are confirmed; their first reporting release is not determined.
+- **Minimum versions** (go into the per-Harness table): Claude Code 2.1.295, opencode 2.2.0 (the 1.x line has no reports), Pi 1.1.0 (1.6.1 for the trust prompt). Codex 0.170.0 and Antigravity 1.5.24 are confirmed; their first reporting release is not determined. Codex's source carries the reports from 0.163.0 on, but no release before 0.170.0 was run.
 - **Known limits:** Codex's "Task is still running" dialog does not report blocked. Captured on Linux aarch64 only.
 
 ### 9.2 Markdown Parcel
 
 - The server-side PDF render is gone.
-- The browser renders the Markdown in a sandboxed frame: no scripts, a separate origin, so Machine-authored content never renders on customcode's origin. The user prints to PDF with the browser.
-- Fallback if the rebuild finds this poor: cut it. A `.md` Parcel then downloads as `.md` only.
+- A `.md` Parcel downloads as `.md` only, like any other Parcel. customcode renders, previews and prints no Parcel, so Machine-authored content never renders on customcode's origin.
+- Decided by the owner during the rebuild: the Markdown print in a sandboxed frame, which this section first proposed with the cut as its fallback, is not built. The fallback holds.
 
 ### 9.3 Telemetry reporter
 
@@ -324,7 +324,7 @@ CI fails when a generated page differs from the code.
 
 The site is not part of the rebuild. The rebuild delivers what it needs:
 
-- Six clips recorded by Playwright scripts against fixture data, one fixed viewport, dark theme, 5 to 15 seconds each: Rucksack (edit, save, two Machines show the new state), Outposts (paste one command, the Machine appears), surviving Terminals (close the tab, reopen, the agent still runs; the sidebar shows Agent State), file drop, Parcel with the Markdown print, Editor Tunnel.
+- Six clips recorded by Playwright scripts against fixture data, one fixed viewport, dark theme, 5 to 15 seconds each: Rucksack (edit, save, two Machines show the new state), Outposts (paste one command, the Machine appears), surviving Terminals (close the tab, reopen, the agent still runs; the sidebar shows Agent State), file drop, Parcel (an agent mails a file, the browser downloads it), Editor Tunnel.
 - Three stills: Telemetry, Notebook, repo status.
 - The README GIF is the Rucksack clip.
 
@@ -339,7 +339,7 @@ Each stage ends in a working state. From stage 4 on, each new stage reaches the 
 | 3 | **Outposts and Terminals.** Enroll dialog and `enroll-command`, the server hands out the Outpost binary, service install (systemd user unit, LaunchAgent, foreground), dial-home, PTYs, the Machine to Project to Session to Terminal spine, surviving Terminals, Harness discovery through the login shell, plain shell without a Harness. | One command on a Machine, then a Terminal in the browser that survives a closed tab and a server restart. |
 | 4 | **Install, network and upgrade.** The install script with host enrollment and the Tailscale offer, the container image's first run, certificate files with reload, the plain-http notice, the endpoint list sent on connect, version reporting, the Outpost upgrade (automatic or by button, hash, self-test, fallback), the frozen upgrade wire, the Outpost `uninstall` and the remove dialog. | The first run of section 7 works end to end on a fresh box and as a try-out, and a second `-rc` upgrades the first in place. |
 | 5 | **Rucksack.** Config Dir store with sections, payload, hash and reconcile per Harness, the apply for all five Harnesses (Antigravity's link and settings merge included), deploy-owned files from the binary, seeds, the settings guard, skill import, env variables per Project. | Edit a file in the Rucksack and two Machines show the new state. The owner's server can move to the rebuild here. |
-| 6 | **Files both ways.** Drop, Parcel, the Markdown print in a sandboxed frame. | A file goes from the browser to a remote Terminal and from an agent back to the browser. |
+| 6 | **Files both ways.** Drop, Parcel. The Markdown print is cut (9.2). | A file goes from the browser to a remote Terminal and from an agent back to the browser. |
 | 7 | **Agent State.** The OSC 7501 parser and reply in the Outpost, clearing on process exit, the tab and sidebar display. One check of Pi's full turn and interrupt against a working key. | Five Harnesses show working, blocked and idle; a killed Harness shows nothing. |
 | 8 | **Supporting features.** Telemetry with the reporter subcommand, Notebook (todos, prompts) with its skill, repo status with the `gh` hint, the OS-updates warning, the Editor Tunnel. | Feature-complete against section 9. |
 | 9 | **Documents.** README, the seven user pages, the three generated pages with their CI checks, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, the glossary, the ADRs, `architecture/`, the issue templates, the bundle test for third-party requests. | A stranger can install, connect, upgrade and remove from the docs alone. |
@@ -353,7 +353,7 @@ Not decided on purpose; each is an implementation choice inside a decided frame.
 - The names of the settings and of the Tailscale command.
 - How the Outpost notices that a reporting Harness has exited.
 - The exact look of Agent State on a tab and on the Presence dot.
-- Whether the Markdown print is good enough or is cut (9.2).
+- Whether the Markdown print is good enough or is cut (9.2). Decided: it is cut.
 - An Agent State capture on macOS.
 
 ## 15. Contradictions resolved

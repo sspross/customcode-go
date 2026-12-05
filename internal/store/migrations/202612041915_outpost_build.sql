@@ -1,0 +1,3 @@
+ALTER TABLE machine ADD COLUMN outpost_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE machine ADD COLUMN outpost_os TEXT NOT NULL DEFAULT '';
+ALTER TABLE machine ADD COLUMN outpost_arch TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,172 @@
+import type { Machine, MachineStatus, OsUpdates, Outpost, Tools } from "@/api/types";
+import {
+  HARNESS_CLI,
+  HARNESS_SECTIONS,
+  type HarnessSection,
+} from "@/workspace/config-section";
+
+export interface MachineLive {
+  connected: boolean;
+  rtt_ms: number | null;
+  outpost: Outpost;
+  tools: Tools | null;
+}
+
+export function liveMachine(
+  machine: Pick<Machine, "connected" | "rtt_ms" | "outpost" | "tools"> | null,
+  statusEntry: MachineStatus | null | undefined,
+): MachineLive | null {
+  if (statusEntry) return statusEntry;
+  if (machine) {
+    return {
+      connected: machine.connected,
+      rtt_ms: machine.rtt_ms,
+      outpost: machine.outpost,
+      tools: machine.tools,
+    };
+  }
+  return null;
+}
+
+export function formatRtt(rttMs: number | null): string | null {
+  if (rttMs == null) return null;
+  return rttMs < 1 ? "<1 ms" : `${Math.round(rttMs)} ms`;
+}
+
+export function connectionLabel(live: MachineLive | null, enrolled: boolean): string {
+  if (!enrolled) return "never enrolled";
+  if (!live?.connected) return "disconnected";
+  const rtt = formatRtt(live.rtt_ms);
+  return rtt ? `connected · ${rtt}` : "connected";
+}
+
+export function outpostPlatform(outpost: Outpost): string | null {
+  return outpost.os && outpost.arch ? `${outpost.os}/${outpost.arch}` : null;
+}
+
+export type ToolCheck =
+  | { kind: "installed"; version: string }
+  | { kind: "missing" }
+  | { kind: "unknown" };
+
+export const AGENT_TOOL_FIELDS: readonly HarnessSection[] = HARNESS_SECTIONS;
+export type AgentToolField = HarnessSection;
+
+export type ToolField = AgentToolField;
+
+export function toolLabel(field: ToolField): string {
+  return HARNESS_CLI[field];
+}
+
+export function configDirLabel(harness: HarnessSection): string {
+  return `config dir · ${harness}`;
+}
+
+export const MACHINE_CHECKS: readonly string[] = [
+  ...AGENT_TOOL_FIELDS.map(toolLabel),
+  ...HARNESS_SECTIONS.map(configDirLabel),
+];
+
+export function toolCheck(tools: Tools | null, field: ToolField): ToolCheck {
+  if (!tools) return { kind: "unknown" };
+  const cli = HARNESS_CLI[field];
+  if (!Object.hasOwn(tools.agents, cli)) return { kind: "unknown" };
+  const version = tools.agents[cli];
+  return version == null ? { kind: "missing" } : { kind: "installed", version };
+}
+
+export function noHarnessFound(tools: Tools | null): boolean {
+  return AGENT_TOOL_FIELDS.every((field) => toolCheck(tools, field).kind === "missing");
+}
+
+export type ConfigDirCheck =
+  | { kind: "current" }
+  | { kind: "failed"; error: string }
+  | { kind: "pending" }
+  | { kind: "unknown" };
+
+export function configDirCheck(
+  tools: Tools | null,
+  harness: HarnessSection,
+): ConfigDirCheck {
+  if (!tools) return { kind: "unknown" };
+  const state = tools.config[harness];
+  if (!state) return { kind: "unknown" };
+  if (state.verdict === "failed") return { kind: "failed", error: state.error ?? "" };
+  return { kind: state.verdict };
+}
+
+function missingToolCount(tools: Tools): number {
+  const agentChecks = AGENT_TOOL_FIELDS.map((field) => toolCheck(tools, field).kind);
+  const noAgentInstalled =
+    agentChecks.includes("missing") && !agentChecks.includes("installed");
+  return noAgentInstalled ? 1 : 0;
+}
+
+export interface MachineFitness {
+  failed: number;
+  total: number;
+}
+
+export function machineFitness(
+  tools: Tools | null,
+  connected: boolean,
+): MachineFitness | null {
+  if (!connected || !tools) return null;
+  const missingTools = missingToolCount(tools);
+  const unlandedConfigDirs = HARNESS_SECTIONS.filter((harness) => {
+    const kind = configDirCheck(tools, harness).kind;
+    return kind === "failed" || kind === "pending";
+  }).length;
+  const failed = missingTools + unlandedConfigDirs;
+  return failed > 0 ? { failed, total: MACHINE_CHECKS.length } : null;
+}
+
+export type MachineAccent = "danger" | "attention";
+
+export const MACHINE_ACCENT_COLOR: Record<MachineAccent, string> = {
+  danger: "var(--danger)",
+  attention: "var(--attention)",
+};
+
+function unfitForWork(tools: Tools | null): boolean {
+  if (!tools) return false;
+  const missingTool = missingToolCount(tools) > 0;
+  const failedConfigDir = HARNESS_SECTIONS.some(
+    (harness) => configDirCheck(tools, harness).kind === "failed",
+  );
+  return missingTool || failedConfigDir;
+}
+
+export function machineAccent(live: MachineLive | null): MachineAccent | null {
+  if (!live) return null;
+  if (!live.connected) return "danger";
+  if (unfitForWork(live.tools)) return "danger";
+  if (live.outpost.state === "outdated") return "attention";
+  return null;
+}
+
+export function machineAccentColor(live: MachineLive | null): string | null {
+  const accent = machineAccent(live);
+  return accent && MACHINE_ACCENT_COLOR[accent];
+}
+
+export const OS_UPDATES_TIP_SOURCE =
+  "Counted from this Machine's last apt update. customcode does not refresh the package lists.";
+
+export function osUpdatesTip(osUpdates: OsUpdates | undefined): string | null {
+  if (!osUpdates) return null;
+  const facts: string[] = [];
+  if (osUpdates.pending_count > 0) {
+    facts.push(
+      `${osUpdates.pending_count} ${osUpdates.pending_count === 1 ? "update" : "updates"} pending`,
+    );
+  }
+  if (osUpdates.reboot_required) {
+    const packages = osUpdates.reboot_required_packages;
+    facts.push(
+      packages.length > 0 ? `Reboot needed (${packages.join(", ")})` : "Reboot needed",
+    );
+  }
+  return facts.length > 0 ? facts.join(" · ") : null;
+}
