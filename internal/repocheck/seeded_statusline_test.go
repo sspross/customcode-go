@@ -195,8 +195,8 @@ func TestTheSeededClaudeStatusLinePrintsAtOnceWhileTheServerDoesNotAnswer(t *tes
 	nothingListens := httptest.NewServer(http.NotFoundHandler())
 	nothingListens.Close()
 
+	enrollTheOutpostAt(t, home, hanging.URL, nothingListens.URL, "__ACTIVE_ENDPOINT__")
 	for name, serverURL := range map[string]string{"a server that never answers": hanging.URL, "a closed port": nothingListens.URL, "no URL at all": "__ACTIVE_ENDPOINT__"} {
-		enrollTheOutpostAt(t, home, serverURL)
 		result, took := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
 			"CUSTOMCODE_URL="+serverURL, "CUSTOMCODE_TERMINAL_ID=deadbeef")
 		if result.exitCode != 0 || result.stdout != markedLine || result.stderr != "" {
