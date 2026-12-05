@@ -35,7 +35,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 ## Architecture rules
 
 - All Go code lives under `cmd/` and `internal/`. `internal/repocheck` holds the tests over the repository itself that enforce the rules below.
-- **The Outpost links no server code.** Every new server-only package is added to `serverOnlyPackages` in `internal/repocheck/outpost_dependencies_test.go`. Packages both binaries link (`wire`, `harness`, `outbound`, `agentstate`, `osc7501`, `configpath`, `safename`, `outpostpath`) stay on the standard library.
+- **The Outpost links no server code.** `internal/repocheck/outpost_dependencies_test.go` holds the list of the packages the Outpost binary may link (`outpostPackages`); a package it links that is not listed fails, so a server package cannot slip in. A new Outpost package is added there. The packages both binaries link (`packagesOfBothBinaries`: `wire`, `harness`, `outbound`, `agentstate`, `osc7501`, `configpath`, `outpostpath`, `setting`, `version`, `cli`) stay on the standard library; the same test checks it.
 - **A new CLI command** is one new file in `internal/servercli` or `internal/outpostcli` plus one line in that package's `commands.go`. `cmd/*/main.go` and `internal/cli` stay unchanged.
 - **A new wire message** is three new files in `internal/wire`: `<type>.go`, `<type>_test.go` and `testdata/<type>.json`. Copy an existing message.
 - **A schema change** is one new file `internal/store/migrations/<YYYYMMDDHHMM>_<lower_snake_name>.sql`, stamped with the UTC minute of its creation (`date -u +%Y%m%d%H%M`): plain SQL, `STRICT` tables, the runner owns the transaction. A merged migration is never edited or renamed. `internal/store` is the only importer of the SQLite driver.

@@ -1,9 +1,11 @@
 # Outpost
 
 - **The Outpost links no server code.** It runs on every Machine with the user's rights, so what it can
-  do is what its own packages hold. A test lists the server-only packages (`serverOnlyPackages`) and
-  fails an Outpost build that depends on one; the packages both binaries share stay on the standard
-  library.
+  do is what its own packages hold. A test lists the packages the Outpost binary may link
+  (`outpostPackages`) and fails a build that links another one. The list names what is allowed, not
+  what is forbidden: a list of server packages went stale without a failure whenever a server package
+  was added and not listed. The packages both binaries share (`packagesOfBothBinaries`) stay on the
+  standard library.
 - **One binary, subcommands.** The service, the install, the uninstall, the self-test and the status
   line reporter are the same file at `outpostpath.BinaryTilde`. An upgrade replaces all of them at once
   and no second file can be out of date.

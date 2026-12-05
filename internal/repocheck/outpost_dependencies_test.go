@@ -9,47 +9,44 @@ import (
 
 const modulePath = "github.com/sspross/customcode-go"
 
-var serverOnlyPackages = []string{
-	modulePath + "/cmd/customcode",
-	modulePath + "/internal/servercli",
-	modulePath + "/internal/store",
-	modulePath + "/internal/account",
-	modulePath + "/internal/httpserver",
-	modulePath + "/internal/api",
-	modulePath + "/internal/web",
-	modulePath + "/internal/webroutes",
-	modulePath + "/internal/outpostdist",
-	modulePath + "/internal/apitest",
-	modulePath + "/internal/statuspoll",
-	modulePath + "/internal/telemetry",
-	modulePath + "/internal/workspace",
-	modulePath + "/internal/layout",
-	modulePath + "/internal/notebook",
-	modulePath + "/internal/tlsfiles",
-	modulePath + "/internal/tlsfiles/tlsfilestest",
-	modulePath + "/internal/configstore",
-	modulePath + "/internal/agentconfig",
-	modulePath + "/internal/configpayload",
-	modulePath + "/internal/outposthub",
-	modulePath + "/internal/outpostsocket",
-	modulePath + "/internal/fakeoutpost",
-	modulePath + "/internal/settingsguard",
-	modulePath + "/internal/terminal",
-	modulePath + "/internal/terminalsocket",
-	modulePath + "/internal/upgradepolicy",
-	modulePath + "/internal/agentstatus",
-	modulePath + "/internal/repowatch",
-	modulePath + "/internal/osupdatewarning",
-	modulePath + "/internal/editortunnel",
-	modulePath + "/internal/filedrop",
-	modulePath + "/internal/parcel",
-	modulePath + "/internal/rucksack",
-	modulePath + "/internal/configsync",
-	modulePath + "/internal/skillimport",
-	modulePath + "/internal/skillimport/skilltest",
-	modulePath + "/internal/envvars",
-	modulePath + "/internal/spawnenv",
-	modulePath + "/internal/skillcommands",
+var outpostPackages = []string{
+	modulePath + "/cmd/outpost",
+	modulePath + "/internal/agentstate",
+	modulePath + "/internal/cli",
+	modulePath + "/internal/configpath",
+	modulePath + "/internal/harness",
+	modulePath + "/internal/harnessprobe",
+	modulePath + "/internal/osc7501",
+	modulePath + "/internal/osupdates",
+	modulePath + "/internal/outbound",
+	modulePath + "/internal/outpost",
+	modulePath + "/internal/outpostcli",
+	modulePath + "/internal/outpostconfig",
+	modulePath + "/internal/outpostdrop",
+	modulePath + "/internal/outpostpath",
+	modulePath + "/internal/outpostpty",
+	modulePath + "/internal/outpostservice",
+	modulePath + "/internal/outposttunnel",
+	modulePath + "/internal/outpostuninstall",
+	modulePath + "/internal/outpostupgrade",
+	modulePath + "/internal/repostatus",
+	modulePath + "/internal/setting",
+	modulePath + "/internal/statusline",
+	modulePath + "/internal/version",
+	modulePath + "/internal/wire",
+}
+
+var packagesOfBothBinaries = []string{
+	modulePath + "/internal/agentstate",
+	modulePath + "/internal/cli",
+	modulePath + "/internal/configpath",
+	modulePath + "/internal/harness",
+	modulePath + "/internal/osc7501",
+	modulePath + "/internal/outbound",
+	modulePath + "/internal/outpostpath",
+	modulePath + "/internal/setting",
+	modulePath + "/internal/version",
+	modulePath + "/internal/wire",
 }
 
 func dependenciesOf(t *testing.T, packagePattern string) []string {
@@ -63,17 +60,58 @@ func dependenciesOf(t *testing.T, packagePattern string) []string {
 	return strings.Fields(string(output))
 }
 
-func TestOutpostBinaryDependsOnNoServerOnlyPackage(t *testing.T) {
-	for _, dependency := range dependenciesOf(t, "./cmd/outpost") {
-		if slices.Contains(serverOnlyPackages, dependency) {
-			t.Errorf("cmd/outpost depends on the server-only package %s", dependency)
+func ownPackagesAmong(dependencies []string) []string {
+	var own []string
+	for _, dependency := range dependencies {
+		if strings.HasPrefix(dependency, modulePath+"/") {
+			own = append(own, dependency)
+		}
+	}
+	slices.Sort(own)
+	return own
+}
+
+func assertSamePackages(t *testing.T, listName string, linked, listed []string) {
+	t.Helper()
+	for _, dependency := range linked {
+		if !slices.Contains(listed, dependency) {
+			t.Errorf("%s is linked but not in %s", dependency, listName)
+		}
+	}
+	for _, expected := range listed {
+		if !slices.Contains(linked, expected) {
+			t.Errorf("%s is in %s but no longer linked; the list has gone stale", expected, listName)
+		}
+	}
+}
+
+func TestOutpostBinaryLinksOnlyThePackagesListedForIt(t *testing.T) {
+	assertSamePackages(t, "outpostPackages", ownPackagesAmong(dependenciesOf(t, "./cmd/outpost")), outpostPackages)
+}
+
+func TestThePackagesBothBinariesLinkAreTheListedOnesAndStayOnTheStandardLibrary(t *testing.T) {
+	server := dependenciesOf(t, "./cmd/customcode")
+	var linkedByBoth []string
+	for _, dependency := range ownPackagesAmong(dependenciesOf(t, "./cmd/outpost")) {
+		if slices.Contains(server, dependency) {
+			linkedByBoth = append(linkedByBoth, dependency)
+		}
+	}
+	assertSamePackages(t, "packagesOfBothBinaries", linkedByBoth, packagesOfBothBinaries)
+	for _, shared := range packagesOfBothBinaries {
+		for _, dependency := range dependenciesOf(t, "./"+strings.TrimPrefix(shared, modulePath+"/")) {
+			firstElement, _, _ := strings.Cut(dependency, "/")
+			isOfTheStandardLibrary := !strings.Contains(firstElement, ".")
+			if !isOfTheStandardLibrary && !slices.Contains(packagesOfBothBinaries, dependency) {
+				t.Errorf("%s, which both binaries link, depends on %s; it stays on the standard library", shared, dependency)
+			}
 		}
 	}
 }
 
 func TestServerBinaryDependsOnItsOwnCommandTable(t *testing.T) {
 	if !slices.Contains(dependenciesOf(t, "./cmd/customcode"), modulePath+"/internal/servercli") {
-		t.Fatal("cmd/customcode no longer depends on internal/servercli; the server-only list has gone stale")
+		t.Fatal("cmd/customcode no longer depends on internal/servercli; the server no longer links its commands")
 	}
 }
 
