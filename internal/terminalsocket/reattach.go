@@ -24,17 +24,25 @@ func (s sockets) markUnreachable(connection *outposthub.Connection) {
 	}
 }
 
-func (s sockets) reattach(ctx context.Context, connection *outposthub.Connection, hello wire.Hello) {
+func (s sockets) reattach(ctx context.Context, connection *outposthub.Connection, _ wire.Hello) {
 	s.bound.machineTurn.Lock()
 	defer s.bound.machineTurn.Unlock()
+	s.reattachOnceInMachineTurn(ctx, connection)
+}
+
+func (s sockets) reattachOnceInMachineTurn(ctx context.Context, connection *outposthub.Connection) {
+	if !s.bound.takeReattachOf(connection) {
+		return
+	}
 	machineID := connection.MachineID()
-	hasRow, err := s.rowsOn(ctx, machineID, hello.Terminals)
+	announcedAtHello := connection.TerminalsAnnouncedAtHello()
+	hasRow, err := s.rowsOn(ctx, machineID, announcedAtHello)
 	if err != nil {
 		slog.ErrorContext(ctx, "announced terminals could not be compared with their rows", "machine_id", machineID, "error", err)
 		return
 	}
 	announced := map[uint32]bool{}
-	for _, terminal := range hello.Terminals {
+	for _, terminal := range announcedAtHello {
 		announced[terminal.TerminalID] = true
 		if !hasRow[terminal.TerminalID] {
 			if terminal.Alive {

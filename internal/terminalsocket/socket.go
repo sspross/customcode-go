@@ -79,6 +79,9 @@ func (s sockets) connectionOf(target spawnTarget) (connection *outposthub.Connec
 func (s sockets) request(ctx context.Context, runtime *terminal.Runtime, shell requestShell, terminalID uint32, target spawnTarget) {
 	s.bound.machineTurn.Lock()
 	defer s.bound.machineTurn.Unlock()
+	if connection, connected := s.connectionOf(target); connected {
+		s.reattachOnceInMachineTurn(ctx, connection)
+	}
 	s.requestInMachineTurn(ctx, runtime, shell, terminalID, target)
 }
 

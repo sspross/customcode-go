@@ -10,9 +10,10 @@ import (
 type bindings struct {
 	machineTurn sync.Mutex
 
-	lock      sync.Mutex
-	machineOf map[uint32]int
-	spawnedOn map[uint32]*outposthub.Connection
+	lock       sync.Mutex
+	machineOf  map[uint32]int
+	spawnedOn  map[uint32]*outposthub.Connection
+	reattached map[int]*outposthub.Connection
 
 	releaseHooks []func(machineID int)
 }
@@ -28,7 +29,9 @@ func bindingsOf(hub *outposthub.Hub) *bindings {
 	if bound, known := bindingsByHub[hub]; known {
 		return bound
 	}
-	bound := &bindings{machineOf: map[uint32]int{}, spawnedOn: map[uint32]*outposthub.Connection{}}
+	bound := &bindings{machineOf: map[uint32]int{}, spawnedOn: map[uint32]*outposthub.Connection{},
+		reattached: map[int]*outposthub.Connection{},
+	}
 	bindingsByHub[hub] = bound
 	return bound
 }
@@ -110,4 +113,14 @@ func (bound *bindings) bindUnlessBound(terminalID uint32, machineID int) {
 	if _, isBound := bound.machineOf[terminalID]; !isBound {
 		bound.machineOf[terminalID] = machineID
 	}
+}
+
+func (bound *bindings) takeReattachOf(connection *outposthub.Connection) (taken bool) {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	if bound.reattached[connection.MachineID()] == connection {
+		return false
+	}
+	bound.reattached[connection.MachineID()] = connection
+	return true
 }
