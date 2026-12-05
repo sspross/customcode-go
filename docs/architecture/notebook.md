@@ -9,9 +9,6 @@
 - **The socket says that something changed, never what** (`SocketPath`). A frame carries the Project id
   of a committed write and every browser refetches. The rows have one source, the REST answer, and a
   missed frame costs a stale list until the next one, not a wrong one.
-- **A socket without a session is accepted and then closed** with `UnauthenticatedCloseCode`, unlike
-  the Terminal socket's HTTP status. The SPA's reconnecting socket would retry a refused handshake for
-  ever; a close code tells it to stop and send the user to the login.
 - **The broadcaster lives per server**, created in the route set (`newChanges`), so two test servers
   never hear each other.
 - **Two item types, `todo` and `prompt`.** The type is a `CHECK` in the table, not only a rule in Go, so
