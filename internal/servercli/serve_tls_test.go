@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sspross/customcode-go/internal/tlsfiles/tlsfilestest"
+	"github.com/sspross/customcode-go/internal/waittest"
 )
 
 type httpsAnswer struct {
@@ -56,12 +57,8 @@ func withoutTLSSettings(t *testing.T) string {
 
 func waitForStderr(t *testing.T, running runningServer, want string) {
 	t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if strings.Contains(running.stderr.String(), want) {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	if waittest.HoldsWithin(waitSeconds*time.Second, func() bool { return strings.Contains(running.stderr.String(), want) }) {
+		return
 	}
 	t.Fatalf("stderr lacks %q:\n%s", want, running.stderr.String())
 }

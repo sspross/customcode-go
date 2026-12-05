@@ -19,6 +19,7 @@ import (
 	"github.com/sspross/customcode-go/internal/httpserver"
 	"github.com/sspross/customcode-go/internal/servercli"
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/waittest"
 )
 
 const waitSeconds = 10
@@ -79,17 +80,20 @@ func startServer(t *testing.T, args ...string) runningServer {
 	running := runningServer{stop: stop, exitCode: make(chan int, 1), stdout: stdout, stderr: stderr}
 	go func() { running.exitCode <- servercli.Serve(ctx, args, stdout, stderr) }()
 	t.Cleanup(stop)
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
+	listening := waittest.HoldsWithin(waitSeconds*time.Second, func() bool {
 		if match := listeningLine.FindStringSubmatch(stdout.String()); match != nil {
 			running.boundAddress, running.url = match[1], match[2]
-			return running
+			return true
 		}
 		select {
 		case exitCode := <-running.exitCode:
 			t.Fatalf("serve exited with %d before listening, stderr = %q", exitCode, stderr.String())
-		case <-time.After(5 * time.Millisecond):
+		default:
 		}
+		return false
+	})
+	if listening {
+		return running
 	}
 	t.Fatalf("serve did not report its listener, stdout = %q, stderr = %q", stdout.String(), stderr.String())
 	return running

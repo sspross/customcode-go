@@ -18,38 +18,38 @@ import (
 const hashOfTheRunningOutpost = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
 func (s stack) connectReporting(machine fakeoutpost.Machine, hello wire.Hello) *fakeoutpost.Outpost {
-	s.t.Helper()
+	s.T.Helper()
 	hello.Credential, hello.Hostname = machine.Credential, machine.Name
-	outpost := fakeoutpost.Dial(s.t, s.endpoint)
+	outpost := fakeoutpost.Dial(s.T, s.Endpoint)
 	outpost.Send(hello)
 	if _, isHelloOK := outpost.Next().(wire.HelloOK); !isHelloOK {
-		s.t.Fatalf("the hello %+v was not answered with hello_ok", hello)
+		s.T.Fatalf("the hello %+v was not answered with hello_ok", hello)
 	}
 	return outpost
 }
 
 func (s stack) hashOfTheBuildServedFor(platform string) string {
-	s.t.Helper()
-	answer := s.server.Get("/outpost/bin/" + platform)
+	s.T.Helper()
+	answer := s.Server.Get("/outpost/bin/" + platform)
 	if answer.Status != http.StatusOK {
-		s.t.Fatalf("GET /outpost/bin/%s: status = %d", platform, answer.Status)
+		s.T.Fatalf("GET /outpost/bin/%s: status = %d", platform, answer.Status)
 	}
 	sum := sha256.Sum256([]byte(answer.Body))
 	return hex.EncodeToString(sum[:])
 }
 
 func (s stack) outpostOf(machine fakeoutpost.Machine) api.OutpostOut {
-	s.t.Helper()
+	s.T.Helper()
 	listed := s.listedMachine(machine.ID).Outpost
 	if polled := s.polledMachines()[strconv.Itoa(machine.ID)].Outpost; polled != listed {
-		s.t.Fatalf("status poll outpost = %+v, machine list outpost = %+v; want the same", polled, listed)
+		s.T.Fatalf("status poll outpost = %+v, machine list outpost = %+v; want the same", polled, listed)
 	}
 	return listed
 }
 
 func TestAMachineWhoseOutpostNeverSaidHelloReadsUnknown(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
 	want := api.OutpostOut{State: "unknown"}
 	if got := stack.outpostOf(machine); got != want {
@@ -59,7 +59,7 @@ func TestAMachineWhoseOutpostNeverSaidHelloReadsUnknown(t *testing.T) {
 
 func TestAnOutpostOfTheServersVersionReadsCurrentBesideTheHashOfTheBuildForItsPlatform(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
 	stack.connectReporting(machine, wire.Hello{Version: release, OS: "linux", Arch: "arm64", SHA256: hashOfTheRunningOutpost})
 
@@ -76,7 +76,7 @@ func TestAnOutpostOfAnotherVersionReadsOutdatedWhetherOlderOrNewer(t *testing.T)
 	for _, otherVersion := range []string{"1.3.9", "1.4.0-rc.0", "1.4.0", "2.0.0", "dev"} {
 		t.Run(otherVersion, func(t *testing.T) {
 			stack := newStack(t, outposthub.Timing{})
-			machine := stack.enroll("laptop")
+			machine := stack.Enroll("laptop")
 
 			stack.connectReporting(machine, wire.Hello{Version: otherVersion, OS: "darwin", Arch: "arm64", SHA256: hashOfTheRunningOutpost})
 
@@ -93,8 +93,8 @@ func TestAnOutpostOfAnotherVersionReadsOutdatedWhetherOlderOrNewer(t *testing.T)
 
 func TestAHelloWithoutAVersionStillConnectsAndReadsOutdated(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
-	outpost := fakeoutpost.Dial(t, stack.endpoint)
+	machine := stack.Enroll("laptop")
+	outpost := fakeoutpost.Dial(t, stack.Endpoint)
 
 	outpost.SendText(`{"type":"hello","credential":"` + machine.Credential + `","hostname":"laptop","terminals":[]}`)
 
@@ -112,7 +112,7 @@ func TestAHelloWithoutAVersionStillConnectsAndReadsOutdated(t *testing.T) {
 
 func TestAPlatformTheServerHasNoBuildForShowsNoOfferedHash(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
 	stack.connectReporting(machine, wire.Hello{Version: release, OS: "freebsd", Arch: "riscv64", SHA256: hashOfTheRunningOutpost})
 
@@ -124,11 +124,11 @@ func TestAPlatformTheServerHasNoBuildForShowsNoOfferedHash(t *testing.T) {
 
 func TestTheLastSeenBuildStaysOnTheRowAfterTheOutpostIsGone(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	outpost := stack.connectReporting(machine, wire.Hello{Version: "1.3.9", OS: "linux", Arch: "amd64", SHA256: hashOfTheRunningOutpost})
 
 	outpost.Disconnect()
-	stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
 
 	want := api.OutpostOut{
 		State: "outdated", Version: "1.3.9", Os: "linux", Arch: "amd64",
@@ -141,9 +141,9 @@ func TestTheLastSeenBuildStaysOnTheRowAfterTheOutpostIsGone(t *testing.T) {
 
 func TestALaterHelloReplacesWhatTheRowRemembers(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 	stack.connectReporting(machine, wire.Hello{Version: "1.3.9", OS: "linux", Arch: "amd64", SHA256: hashOfTheRunningOutpost}).Disconnect()
-	stack.waitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads disconnected", func() bool { return !stack.listedMachine(machine.ID).Connected })
 
 	stack.connectReporting(machine, wire.Hello{})
 
@@ -155,7 +155,7 @@ func TestALaterHelloReplacesWhatTheRowRemembers(t *testing.T) {
 
 func TestTheConnectionCarriesTheBuildItsHelloReported(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
 	stack.connectReporting(machine, wire.Hello{Version: "1.3.9", OS: "linux", Arch: "arm64", SHA256: hashOfTheRunningOutpost})
 
@@ -171,9 +171,9 @@ func TestTheConnectionCarriesTheBuildItsHelloReported(t *testing.T) {
 
 func TestTheFakeOutpostConnectsAsACurrentOne(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
-	stack.connect(machine)
+	stack.Connect(machine)
 
 	if got := stack.outpostOf(machine); got.State != "current" || got.Version != release {
 		t.Fatalf("outpost = %+v; want a current one of %s", got, release)
@@ -182,11 +182,11 @@ func TestTheFakeOutpostConnectsAsACurrentOne(t *testing.T) {
 
 func TestTheRealOutpostOfTheServersBuildReadsCurrentOnItsOwnPlatform(t *testing.T) {
 	stack := newStack(t, outposthub.Timing{})
-	machine := stack.enroll("laptop")
+	machine := stack.Enroll("laptop")
 
 	stack.run(stack.realOutpost(machine))
 
-	stack.waitUntil("the Machine reads connected", func() bool { return stack.listedMachine(machine.ID).Connected })
+	stack.WaitUntil("the Machine reads connected", func() bool { return stack.listedMachine(machine.ID).Connected })
 	want := api.OutpostOut{State: "current", Version: release, Os: runtime.GOOS, Arch: runtime.GOARCH}
 	got := stack.outpostOf(machine)
 	got.OfferedHash = ""

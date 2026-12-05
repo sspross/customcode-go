@@ -16,12 +16,12 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outposthub"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
 const (
 	toolsWaitSeconds = 10
-	toolsPollEvery   = 10 * time.Millisecond
 )
 
 type connectedAPI struct {
@@ -63,13 +63,7 @@ func (c connectedAPI) polledTools(machineID string) *api.ToolsOut {
 
 func (c connectedAPI) waitUntil(what string, holds func() bool) {
 	c.t.Helper()
-	deadline := time.Now().Add(toolsWaitSeconds * time.Second)
-	for !holds() {
-		if time.Now().After(deadline) {
-			c.t.Fatalf("timed out waiting until %s", what)
-		}
-		time.Sleep(toolsPollEvery)
-	}
+	waittest.UntilWithin(c.t, toolsWaitSeconds*time.Second, what, holds)
 }
 
 func TestReportedToolVersionsReachTheMachineListAndTheStatusPoll(t *testing.T) {

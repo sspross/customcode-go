@@ -29,9 +29,7 @@ const (
 )
 
 type stack struct {
-	t             *testing.T
-	server        apitest.Server
-	cookies       []*http.Cookie
+	fakeoutpost.Stack
 	tokens        *terminaltoken.Index
 	dataDirectory string
 }
@@ -65,56 +63,45 @@ func newStack(t *testing.T) stack {
 		dependencies.TerminalTokens = tokens
 		dataDirectory = dependencies.DataDirectory
 	})
-	return stack{t: t, server: server, cookies: server.LogIn(t), tokens: tokens, dataDirectory: dataDirectory}
+	return stack{Stack: fakeoutpost.Stack{T: t, Server: server, Cookies: server.LogIn(t)}, tokens: tokens, dataDirectory: dataDirectory}
 }
 
 func (s stack) restarted() stack {
-	s.t.Helper()
+	s.T.Helper()
 	tokens := terminaltoken.NewIndex()
-	server := s.server.RestartedWith(s.t, httpserver.Dependencies{
+	server := s.Server.RestartedWith(s.T, httpserver.Dependencies{
 		URL: apitest.ServerURL, TerminalTokens: tokens, DataDirectory: s.dataDirectory,
 	})
-	return stack{t: s.t, server: server, cookies: s.cookies, tokens: tokens, dataDirectory: s.dataDirectory}
-}
-
-func (s stack) post(wantStatus int, path, body string, into any) {
-	s.t.Helper()
-	answer := s.server.Send(http.MethodPost, path, body, s.cookies...)
-	if answer.Status != wantStatus {
-		s.t.Fatalf("POST %s %s: status = %d, body = %s; want %d", path, body, answer.Status, answer.Body, wantStatus)
-	}
-	if err := json.Unmarshal([]byte(answer.Body), into); err != nil {
-		s.t.Fatalf("POST %s answered %s: %v", path, answer.Body, err)
-	}
+	return stack{Stack: fakeoutpost.Stack{T: s.T, Server: server, Cookies: s.Cookies}, tokens: tokens, dataDirectory: s.dataDirectory}
 }
 
 func (s stack) spawnedTerminal(projectName string) place {
-	s.t.Helper()
+	s.T.Helper()
 	var project struct {
 		ID int `json:"id"`
 	}
-	machine := fakeoutpost.Enroll(s.t, s.server, s.cookies, "machine-of-"+projectName)
-	s.post(http.StatusCreated, "/api/projects",
+	machine := s.Enroll("machine-of-" + projectName)
+	s.Post(http.StatusCreated, "/api/projects",
 		fmt.Sprintf(`{"name":%q,"machine_id":%d,"remote_dir":"~/%s"}`, projectName, machine.ID, projectName), &project)
 	var opened struct {
 		SessionID int `json:"session_id"`
 	}
-	s.post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
+	s.Post(http.StatusOK, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
 	var created struct {
 		ID int `json:"id"`
 	}
-	s.post(http.StatusCreated, fmt.Sprintf("/api/sessions/%d/terminals", opened.SessionID), "", &created)
-	token, err := terminaltoken.Of(context.Background(), s.server.Store, created.ID)
+	s.Post(http.StatusCreated, fmt.Sprintf("/api/sessions/%d/terminals", opened.SessionID), "", &created)
+	token, err := terminaltoken.Of(context.Background(), s.Server.Store, created.ID)
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	s.tokens.Register(created.ID, token)
 	return place{projectID: project.ID, terminalID: created.ID, token: token}
 }
 
 func (s stack) upload(token, name string, content []byte) apitest.Answer {
-	s.t.Helper()
-	return s.server.SendFileWithHeaders(uploadPath, fileField, name, content, tokenHeader(token))
+	s.T.Helper()
+	return s.Server.SendFileWithHeaders(uploadPath, fileField, name, content, tokenHeader(token))
 }
 
 func tokenHeader(token string) []apitest.Header {
@@ -125,44 +112,44 @@ func tokenHeader(token string) []apitest.Header {
 }
 
 func (s stack) spoolFileMode() os.FileMode {
-	s.t.Helper()
+	s.T.Helper()
 	spooled := s.spooledFiles()
 	if len(spooled) != 1 {
-		s.t.Fatalf("the spool holds %q; want one file", spooled)
+		s.T.Fatalf("the spool holds %q; want one file", spooled)
 	}
 	info, err := os.Stat(filepath.Join(s.dataDirectory, spoolFolder, spooled[0]))
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	return info.Mode().Perm()
 }
 
 func (s stack) mailed(from place, name, content string) accepted {
-	s.t.Helper()
+	s.T.Helper()
 	answer := s.upload(from.token, name, []byte(content))
 	if answer.Status != http.StatusCreated {
-		s.t.Fatalf("POST %s: status = %d, body = %s; want 201", uploadPath, answer.Status, answer.Body)
+		s.T.Fatalf("POST %s: status = %d, body = %s; want 201", uploadPath, answer.Status, answer.Body)
 	}
-	apitest.AssertFitsDocument(s.t, http.MethodPost, uploadPath, answer)
+	apitest.AssertFitsDocument(s.T, http.MethodPost, uploadPath, answer)
 	var parcel accepted
 	if err := json.Unmarshal([]byte(answer.Body), &parcel); err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	return parcel
 }
 
 func (s stack) polledParcels() map[string]polledParcel {
-	s.t.Helper()
-	answer := s.server.Get("/api/status", s.cookies...)
+	s.T.Helper()
+	answer := s.Server.Get("/api/status", s.Cookies...)
 	if answer.Status != http.StatusOK {
-		s.t.Fatalf("GET /api/status: status = %d, body = %s", answer.Status, answer.Body)
+		s.T.Fatalf("GET /api/status: status = %d, body = %s", answer.Status, answer.Body)
 	}
-	apitest.AssertFitsDocument(s.t, http.MethodGet, "/api/status", answer)
+	apitest.AssertFitsDocument(s.T, http.MethodGet, "/api/status", answer)
 	var status struct {
 		Parcels map[string]polledParcel `json:"parcels"`
 	}
 	if err := json.Unmarshal([]byte(answer.Body), &status); err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	return status.Parcels
 }
@@ -172,21 +159,21 @@ func downloadPath(parcelID string) string {
 }
 
 func (s stack) download(parcelID string) apitest.Answer {
-	return s.server.Get(downloadPath(parcelID), s.cookies...)
+	return s.Server.Get(downloadPath(parcelID), s.Cookies...)
 }
 
 func (s stack) dismiss(parcelID string, cookies ...*http.Cookie) apitest.Answer {
-	return s.server.Send(http.MethodDelete, "/api/parcels/"+parcelID, "", cookies...)
+	return s.Server.Send(http.MethodDelete, "/api/parcels/"+parcelID, "", cookies...)
 }
 
 func (s stack) spooledFiles() []string {
-	s.t.Helper()
+	s.T.Helper()
 	entries, err := os.ReadDir(filepath.Join(s.dataDirectory, spoolFolder))
 	if os.IsNotExist(err) {
 		return nil
 	}
 	if err != nil {
-		s.t.Fatal(err)
+		s.T.Fatal(err)
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {

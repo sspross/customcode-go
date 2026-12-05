@@ -15,15 +15,14 @@ import (
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	"github.com/sspross/customcode-go/internal/repowatch"
 	_ "github.com/sspross/customcode-go/internal/statuspoll"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 	_ "github.com/sspross/customcode-go/internal/workspace"
 )
 
 const (
-	waitSeconds      = 5
-	pollMilliseconds = 5
-	refreshPath      = "/api/projects/%d/repo-status/refresh"
-	documentedPath   = "/api/projects/{project_id}/repo-status/refresh"
+	refreshPath    = "/api/projects/%d/repo-status/refresh"
+	documentedPath = "/api/projects/{project_id}/repo-status/refresh"
 )
 
 type sharedClock struct {
@@ -44,11 +43,8 @@ func (clock *sharedClock) advance(seconds int) {
 }
 
 type stack struct {
-	t        *testing.T
-	server   apitest.Server
-	cookies  []*http.Cookie
-	endpoint string
-	clock    *sharedClock
+	fakeoutpost.Stack
+	clock *sharedClock
 }
 
 func newStack(t *testing.T) stack {
@@ -57,66 +53,50 @@ func newStack(t *testing.T) stack {
 	clock := &sharedClock{now: start}
 	repowatch.UseClock(hub, clock.read)
 	server := apitest.NewServerWithHub(t, apitest.ServerURL, hub)
-	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server), clock: clock}
+	return stack{Stack: fakeoutpost.StackOver(t, server), clock: clock}
 }
 
 func (s stack) projectOn(machineID *int, name string) int {
-	s.t.Helper()
-	body, err := json.Marshal(map[string]any{"name": name, "machine_id": machineID, "remote_dir": "~/" + name})
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	answer := s.server.Send(http.MethodPost, "/api/projects", string(body), s.cookies...)
-	if answer.Status != http.StatusCreated {
-		s.t.Fatalf("POST /api/projects: status = %d, body = %s", answer.Status, answer.Body)
-	}
+	s.T.Helper()
 	var created struct {
 		ID int `json:"id"`
 	}
-	if err := json.Unmarshal([]byte(answer.Body), &created); err != nil {
-		s.t.Fatal(err)
-	}
+	s.PostJSON(http.StatusCreated, "/api/projects", map[string]any{"name": name, "machine_id": machineID, "remote_dir": "~/" + name}, &created)
 	return created.ID
 }
 
 func (s stack) poll(target string) map[string]api.RepoStatusOut {
-	s.t.Helper()
-	answer := s.server.Get(target, s.cookies...)
-	apitest.AssertFitsDocument(s.t, "GET", "/api/status", answer)
+	s.T.Helper()
 	var status struct {
 		Repos map[string]api.RepoStatusOut `json:"repos"`
 	}
-	if err := json.Unmarshal([]byte(answer.Body), &status); err != nil {
-		s.t.Fatalf("GET %s answered %s: %v", target, answer.Body, err)
-	}
+	s.StatusAt(target, &status)
 	return status.Repos
 }
 
 func (s stack) pollWatching(projectID int) map[string]api.RepoStatusOut {
-	s.t.Helper()
+	s.T.Helper()
 	return s.poll(fmt.Sprintf("/api/status?repo_project=%d", projectID))
 }
 
 func (s stack) waitUntilState(projectID int, want string) api.RepoStatusOut {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
+	s.T.Helper()
 	var got api.RepoStatusOut
-	for time.Now().Before(deadline) {
+	reached := waittest.HoldsWithin(waittest.DefaultWait, func() bool {
 		got = s.poll("/api/status")[fmt.Sprint(projectID)]
-		if got.State == want {
-			return got
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
+		return got.State == want
+	})
+	if !reached {
+		s.T.Fatalf("repo status of project %d = %+v; want state %s", projectID, got, want)
 	}
-	s.t.Fatalf("repo status of project %d = %+v; want state %s", projectID, got, want)
 	return got
 }
 
 func (s stack) refresh(projectID int) apitest.Answer {
-	s.t.Helper()
-	answer := s.server.Send(http.MethodPost, fmt.Sprintf(refreshPath, projectID), "", s.cookies...)
+	s.T.Helper()
+	answer := s.Server.Send(http.MethodPost, fmt.Sprintf(refreshPath, projectID), "", s.Cookies...)
 	if answer.Status == http.StatusAccepted {
-		apitest.AssertFitsDocument(s.t, "POST", documentedPath, answer)
+		apitest.AssertFitsDocument(s.T, "POST", documentedPath, answer)
 	}
 	return answer
 }
@@ -137,8 +117,8 @@ func text(value string) *string { return &value }
 
 func TestAPollWatchingAProjectAsksItsMachineAndShowsTheAnswer(t *testing.T) {
 	s := newStack(t)
-	machine := fakeoutpost.Enroll(t, s.server, s.cookies, "laptop")
-	outpost := fakeoutpost.Connect(t, s.endpoint, machine)
+	machine := s.Enroll("laptop")
+	outpost := s.Connect(machine)
 	projectID := s.projectOn(&machine.ID, "app")
 
 	if repos := s.poll("/api/status"); len(repos) != 0 {
@@ -192,8 +172,8 @@ func TestAPollWatchingAProjectAsksItsMachineAndShowsTheAnswer(t *testing.T) {
 
 func TestARefreshAsksForBothTiersAtOnce(t *testing.T) {
 	s := newStack(t)
-	machine := fakeoutpost.Enroll(t, s.server, s.cookies, "laptop")
-	outpost := fakeoutpost.Connect(t, s.endpoint, machine)
+	machine := s.Enroll("laptop")
+	outpost := s.Connect(machine)
 	projectID := s.projectOn(&machine.ID, "app")
 	s.pollWatching(projectID)
 	first := nextRequest(t, outpost)
@@ -210,7 +190,7 @@ func TestARefreshAsksForBothTiersAtOnce(t *testing.T) {
 
 func TestARefreshOnADisconnectedOrUnlinkedMachineIs409(t *testing.T) {
 	s := newStack(t)
-	machine := fakeoutpost.Enroll(t, s.server, s.cookies, "laptop")
+	machine := s.Enroll("laptop")
 	want := `{"detail":"This Project's Machine is not connected. Its Outpost must be connected before the repo status can be refreshed."}` + "\n"
 	for name, projectID := range map[string]int{
 		"disconnected": s.projectOn(&machine.ID, "app"),
@@ -230,15 +210,15 @@ func TestARefreshOfAnUnknownProjectIs404AndWithoutASession401(t *testing.T) {
 	if answer := s.refresh(99); answer.Status != http.StatusNotFound {
 		t.Fatalf("refresh of an unknown Project = %d %s; want 404", answer.Status, answer.Body)
 	}
-	if answer := s.server.Send(http.MethodPost, fmt.Sprintf(refreshPath, 1), ""); answer.Status != http.StatusUnauthorized {
+	if answer := s.Server.Send(http.MethodPost, fmt.Sprintf(refreshPath, 1), ""); answer.Status != http.StatusUnauthorized {
 		t.Fatalf("refresh without a session = %d; want 401", answer.Status)
 	}
 }
 
 func TestAnOutdatedOutpostThatIgnoresTheRequestReadsUnsupportedNotAnError(t *testing.T) {
 	s := newStack(t)
-	machine := fakeoutpost.Enroll(t, s.server, s.cookies, "laptop")
-	outpost := fakeoutpost.Dial(t, s.endpoint)
+	machine := s.Enroll("laptop")
+	outpost := fakeoutpost.Dial(t, s.Endpoint)
 	outpost.Send(wire.Hello{Credential: machine.Credential, Hostname: machine.Name, Version: "0.0.1", OS: "linux", Arch: "amd64"})
 	if _, isHelloOK := outpost.Next().(wire.HelloOK); !isHelloOK {
 		t.Fatal("the hello was not answered with hello_ok")
@@ -256,11 +236,11 @@ func TestAnOutdatedOutpostThatIgnoresTheRequestReadsUnsupportedNotAnError(t *tes
 
 func TestADeletedProjectLeavesThePoll(t *testing.T) {
 	s := newStack(t)
-	machine := fakeoutpost.Enroll(t, s.server, s.cookies, "laptop")
-	fakeoutpost.Connect(t, s.endpoint, machine)
+	machine := s.Enroll("laptop")
+	s.Connect(machine)
 	projectID := s.projectOn(&machine.ID, "app")
 	s.pollWatching(projectID)
-	if answer := s.server.Send(http.MethodDelete, fmt.Sprintf("/api/projects/%d", projectID), "", s.cookies...); answer.Status != http.StatusNoContent {
+	if answer := s.Server.Send(http.MethodDelete, fmt.Sprintf("/api/projects/%d", projectID), "", s.Cookies...); answer.Status != http.StatusNoContent {
 		t.Fatalf("delete = %d %s", answer.Status, answer.Body)
 	}
 	if repos := s.poll("/api/status"); len(repos) != 0 {

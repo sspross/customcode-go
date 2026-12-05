@@ -83,7 +83,7 @@ func TestAFailedSpawnShowsTheRealErrorAndStaysRespawnable(t *testing.T) {
 	const refused = `{"type":"spawn_error","error":"no such directory: ~/website"}`
 	stack := newStack(t)
 	place := stack.workplace()
-	outpost := stack.connect(place.machine)
+	outpost := stack.Connect(place.machine)
 	viewer := stack.view(place.terminalID)
 	terminalID := uint32(place.terminalID)
 	expectSpawn(t, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
@@ -108,13 +108,13 @@ func TestOutputAndExitsOfAnotherMachineNeverReachATerminal(t *testing.T) {
 	outpost, viewer := stack.started(place)
 	terminalID := uint32(place.terminalID)
 	otherMachine := stack.workplaceIn("vm", websiteDirectory).machine
-	other := stack.connect(otherMachine)
+	other := stack.Connect(otherMachine)
 
 	other.SendFrame(terminalID, []byte("forged"))
 	other.Send(wire.Exit{TerminalID: terminalID})
 	other.Send(wire.SpawnResult{TerminalID: terminalID, OK: false, Error: "forged"})
 	other.Send(wire.Pong{TS: []byte("0")})
-	stack.waitUntilItsPongWasHandled(otherMachine)
+	stack.WaitUntilAPongWasHandled(otherMachine)
 	outpost.SendFrame(terminalID, []byte("real"))
 
 	viewer.expectOutput("real")
@@ -127,12 +127,12 @@ func TestDeletingTheTerminalKillsTheShellAndTellsEveryViewer(t *testing.T) {
 	outpost, first := stack.started(place)
 	second := stack.view(place.terminalID)
 
-	stack.remove(fmt.Sprintf("/api/terminals/%d", place.terminalID))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", place.terminalID))
 
 	expectMessage(t, outpost, wire.Kill{TerminalID: uint32(place.terminalID)})
 	first.expectControl(`{"type":"exit","exitCode":null}`)
 	second.expectControl(`{"type":"exit","exitCode":null}`)
-	if refused := stack.dial(terminalPath(place.terminalID), originOfTheServer, stack.cookies); refused.err == nil || refused.status != 404 {
+	if refused := stack.dial(terminalPath(place.terminalID), originOfTheServer, stack.Cookies); refused.err == nil || refused.status != 404 {
 		t.Fatalf("a viewer of the deleted terminal: status = %d, err = %v; want a refused handshake with 404", refused.status, refused.err)
 	}
 }
@@ -145,7 +145,7 @@ func TestDeletingTheProjectKillsEveryShellOfIt(t *testing.T) {
 	second := stack.view(secondTerminalID)
 	expectSpawn(t, outpost, spawnOf(secondTerminalID, defaultColumns, defaultRows))
 
-	stack.remove(fmt.Sprintf("/api/projects/%d", place.projectID))
+	stack.Delete(fmt.Sprintf("/api/projects/%d", place.projectID))
 
 	expectMessage(t, outpost, wire.Kill{TerminalID: uint32(place.terminalID)})
 	expectMessage(t, outpost, wire.Kill{TerminalID: uint32(secondTerminalID)})
@@ -162,7 +162,7 @@ func TestAnEndedShellIsNotKilledWhenItsTerminalIsDeleted(t *testing.T) {
 	viewer.expectControl(exitedWithZero)
 	secondTerminalID := stack.newTerminal(place.sessionID)
 
-	stack.remove(fmt.Sprintf("/api/terminals/%d", place.terminalID))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", place.terminalID))
 
 	viewer.expectControl(exitedWithZero)
 	stack.view(secondTerminalID)

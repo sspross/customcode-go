@@ -38,7 +38,7 @@ func TestAFileMailedWithATerminalTokenWaitsInThePollOfItsProject(t *testing.T) {
 func TestAnUploadWithoutALiveTerminalTokenIsRefusedWithASentence(t *testing.T) {
 	stack := newStack(t)
 	deleted := stack.spawnedTerminal("website")
-	if answer := stack.server.Send(http.MethodDelete, fmt.Sprintf("/api/terminals/%d", deleted.terminalID), "", stack.cookies...); answer.Status != http.StatusNoContent {
+	if answer := stack.Server.Send(http.MethodDelete, fmt.Sprintf("/api/terminals/%d", deleted.terminalID), "", stack.Cookies...); answer.Status != http.StatusNoContent {
 		t.Fatalf("delete the terminal: status = %d, body = %s", answer.Status, answer.Body)
 	}
 	retired := stack.spawnedTerminal("notes")
@@ -61,7 +61,7 @@ func TestAnUploadWithoutALiveTerminalTokenIsRefusedWithASentence(t *testing.T) {
 func TestASessionAloneDoesNotMailAParcel(t *testing.T) {
 	stack := newStack(t)
 
-	answer := stack.server.SendFile(uploadPath, fileField, uploadedName, []byte(uploadedText), stack.cookies...)
+	answer := stack.Server.SendFile(uploadPath, fileField, uploadedName, []byte(uploadedText), stack.Cookies...)
 
 	if answer.Status != http.StatusForbidden || detailOf(t, answer) != badTokenDetail {
 		t.Fatalf("status = %d, body = %s; want 403 with the token sentence", answer.Status, answer.Body)
@@ -98,7 +98,7 @@ func TestAnUploadWithoutAFileFieldIsRefused(t *testing.T) {
 	stack := newStack(t)
 	website := stack.spawnedTerminal("website")
 
-	answer := stack.server.SendFileWithHeaders(uploadPath, "attachment", uploadedName, []byte(uploadedText),
+	answer := stack.Server.SendFileWithHeaders(uploadPath, "attachment", uploadedName, []byte(uploadedText),
 		tokenHeader(website.token))
 
 	if answer.Status != http.StatusUnprocessableEntity || detailOf(t, answer) != "The upload carries no file." {
@@ -136,7 +136,7 @@ func TestADownloadNeedsASessionAndAKnownParcel(t *testing.T) {
 	website := stack.spawnedTerminal("website")
 	parcel := stack.mailed(website, uploadedName, uploadedText)
 
-	if answer := stack.server.Get(downloadPath(parcel.ParcelID)); answer.Status != http.StatusUnauthorized {
+	if answer := stack.Server.Get(downloadPath(parcel.ParcelID)); answer.Status != http.StatusUnauthorized {
 		t.Fatalf("download without a session: status = %d; want 401", answer.Status)
 	}
 	answer := stack.download("0123456789abcdef0123456789abcdef")
@@ -155,7 +155,7 @@ func TestADismissedParcelLeavesThePollAndTheSpool(t *testing.T) {
 		t.Fatalf("dismiss without a session: status = %d; want 401", answer.Status)
 	}
 	for attempt := range 2 {
-		if answer := stack.dismiss(dismissed.ParcelID, stack.cookies...); answer.Status != http.StatusNoContent || answer.Body != "" {
+		if answer := stack.dismiss(dismissed.ParcelID, stack.Cookies...); answer.Status != http.StatusNoContent || answer.Body != "" {
 			t.Fatalf("dismiss %d: status = %d, body = %q; want an empty 204", attempt, answer.Status, answer.Body)
 		}
 	}
@@ -265,7 +265,7 @@ func TestAMarkdownParcelHasNoRenderedPrintedOrPreviewedForm(t *testing.T) {
 
 	for _, form := range []string{"pdf", "print", "preview", "view", "render"} {
 		path := "/api/parcels/" + parcel.ParcelID + "/" + form
-		if answer := stack.server.Get(path, stack.cookies...); answer.Status != http.StatusNotFound {
+		if answer := stack.Server.Get(path, stack.Cookies...); answer.Status != http.StatusNotFound {
 			t.Errorf("GET %s: status = %d, body = %q; want 404, a Markdown Parcel is its source and nothing else", path, answer.Status, answer.Body)
 		}
 	}

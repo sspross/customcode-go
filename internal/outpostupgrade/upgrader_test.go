@@ -20,6 +20,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostupgrade"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
@@ -292,13 +293,7 @@ func (host *machine) exists(name string) bool {
 
 func (host *machine) waitUntilGone(name string) {
 	host.t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for host.exists(name) {
-		if time.Now().After(deadline) {
-			host.t.Fatalf("%s is still there", name)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waittest.UntilWithin(host.t, testWaitSeconds*time.Second, name+" is gone", func() bool { return !host.exists(name) })
 }
 
 func upgradeTo(content string) wire.Upgrade {

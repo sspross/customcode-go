@@ -36,23 +36,23 @@ func claudeAppliedAndPiFailed() wire.ConfigStates {
 }
 
 func (s stack) connectReporting(machine fakeoutpost.Machine, config wire.ConfigStates, terminals ...wire.HelloTerminal) *fakeoutpost.Outpost {
-	s.t.Helper()
-	return fakeoutpost.ConnectReporting(s.t, s.endpoint, machine, config, terminals...)
+	s.T.Helper()
+	return fakeoutpost.ConnectReporting(s.T, s.Endpoint, machine, config, terminals...)
 }
 
 func (s stack) report(outpost *fakeoutpost.Outpost, machine fakeoutpost.Machine, tools wire.Tools) {
-	s.t.Helper()
+	s.T.Helper()
 	outpost.Send(tools)
 	outpost.Send(wire.Pong{})
-	s.waitUntilItsPongWasHandled(machine)
+	s.WaitUntilAPongWasHandled(machine)
 }
 
 func (s stack) terminalRefusal(sessionID int) string {
-	s.t.Helper()
+	s.T.Helper()
 	var refused struct {
 		Detail string `json:"detail"`
 	}
-	s.post(http.StatusConflict, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", &refused)
+	s.Post(http.StatusConflict, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", &refused)
 	return refused.Detail
 }
 
@@ -73,16 +73,16 @@ func stackWithTokens(t *testing.T) (stack, *terminaltoken.Index) {
 }
 
 func (s stack) restarted() (stack, *terminaltoken.Index) {
-	s.t.Helper()
+	s.T.Helper()
 	tokens := terminaltoken.NewIndex()
 	handler, err := httpserver.NewHandler(httpserver.Dependencies{
-		Store: s.server.Store, URL: apitest.ServerURL, Config: s.server.Config, TerminalTokens: tokens,
+		Store: s.Server.Store, URL: apitest.ServerURL, Config: s.Server.Config, TerminalTokens: tokens,
 	})
 	if err != nil {
-		s.t.Fatalf("build the handler of the restarted server: %v", err)
+		s.T.Fatalf("build the handler of the restarted server: %v", err)
 	}
-	restarted := stackOver(s.t, apitest.Server{Store: s.server.Store, Config: s.server.Config, Handler: handler})
-	restarted.cookies = s.cookies
+	restarted := stackOver(s.T, apitest.Server{Store: s.Server.Store, Config: s.Server.Config, Handler: handler})
+	restarted.Cookies = s.Cookies
 	return restarted, tokens
 }
 
@@ -143,7 +143,7 @@ func TestADisconnectedMachineRefusesNoNewTerminal(t *testing.T) {
 	stack := newStack(t)
 	place := stack.workplace()
 	stack.connectReporting(place.machine, claudeAppliedAndPiFailed()).Disconnect()
-	stack.waitUntilMachine(place.machine, "is disconnected", func(listed listedMachine) bool { return !listed.Connected })
+	stack.WaitUntilDisconnected(place.machine)
 
 	stack.newTerminal(place.sessionID)
 }
@@ -210,11 +210,11 @@ func TestTheTokenInAShellsEnvironmentResolvesToItsTerminalUntilTheTerminalIsDele
 	if terminalID, found := tokens.Resolve(token); !found || terminalID != place.terminalID {
 		t.Fatalf("Resolve = %d, %v; want terminal %d", terminalID, found, place.terminalID)
 	}
-	if minted, err := terminaltoken.Of(context.Background(), stack.server.Store, place.terminalID); err != nil || minted != token {
+	if minted, err := terminaltoken.Of(context.Background(), stack.Server.Store, place.terminalID); err != nil || minted != token {
 		t.Fatalf("the shell got %q; the server mints %q (%v)", token, minted, err)
 	}
 
-	stack.remove(fmt.Sprintf("/api/terminals/%d", place.terminalID))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", place.terminalID))
 
 	if _, found := tokens.Resolve(token); found {
 		t.Fatal("the token of a deleted Terminal still resolves")
@@ -249,7 +249,7 @@ func TestDeletingAProjectRetiresTheTokensOfItsTerminals(t *testing.T) {
 	stack.view(place.terminalID)
 	token := nextSpawn(t, outpost).Env["CUSTOMCODE_TERMINAL_ID"]
 
-	stack.remove(fmt.Sprintf("/api/projects/%d", place.projectID))
+	stack.Delete(fmt.Sprintf("/api/projects/%d", place.projectID))
 
 	if _, found := tokens.Resolve(token); found {
 		t.Fatal("the token of a Terminal whose Project is deleted still resolves")

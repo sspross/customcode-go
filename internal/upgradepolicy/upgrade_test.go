@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,6 +22,7 @@ import (
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
 	_ "github.com/sspross/customcode-go/internal/upgradepolicy"
 	"github.com/sspross/customcode-go/internal/version"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 	_ "github.com/sspross/customcode-go/internal/workspace"
 )
@@ -33,7 +33,6 @@ const (
 	olderRelease      = "1.3.9"
 	newerRelease      = "1.4.1"
 	waitSeconds       = 5
-	pollMilliseconds  = 5
 	websiteDirectory  = "~/website"
 	hashOfTheOldBuild = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 	notConnected      = `{"detail":"Machine 'laptop' is not connected."}`
@@ -41,10 +40,7 @@ const (
 )
 
 type stack struct {
-	t        *testing.T
-	server   apitest.Server
-	cookies  []*http.Cookie
-	endpoint string
+	fakeoutpost.Stack
 }
 
 func TestMain(m *testing.M) {
@@ -55,21 +51,7 @@ func TestMain(m *testing.M) {
 func newStack(t *testing.T) stack {
 	t.Helper()
 	server := apitest.NewServer(t)
-	return stack{t: t, server: server, cookies: server.LogIn(t), endpoint: fakeoutpost.Listen(t, server)}
-}
-
-func (s stack) send(method, path, body string, wantStatus int, into any) apitest.Answer {
-	s.t.Helper()
-	answer := s.server.Send(method, path, body, s.cookies...)
-	if answer.Status != wantStatus {
-		s.t.Fatalf("%s %s: status = %d, body = %s; want %d", method, path, answer.Status, answer.Body, wantStatus)
-	}
-	if into != nil {
-		if err := json.Unmarshal([]byte(answer.Body), into); err != nil {
-			s.t.Fatalf("%s %s answered %s: %v", method, path, answer.Body, err)
-		}
-	}
-	return answer
+	return stack{fakeoutpost.StackOver(t, server)}
 }
 
 type workplace struct {
@@ -79,36 +61,36 @@ type workplace struct {
 }
 
 func (s stack) workplace() workplace {
-	s.t.Helper()
-	machine := fakeoutpost.Enroll(s.t, s.server, s.cookies, "laptop")
+	s.T.Helper()
+	machine := s.Enroll("laptop")
 	var project struct {
 		ID int `json:"id"`
 	}
-	s.send(http.MethodPost, "/api/projects",
-		fmt.Sprintf(`{"name":"website","machine_id":%d,"remote_dir":%q}`, machine.ID, websiteDirectory), http.StatusCreated, &project)
+	s.Post(http.StatusCreated, "/api/projects",
+		fmt.Sprintf(`{"name":"website","machine_id":%d,"remote_dir":%q}`, machine.ID, websiteDirectory), &project)
 	var opened struct {
 		SessionID int `json:"session_id"`
 	}
-	s.send(http.MethodPost, fmt.Sprintf("/api/projects/%d/open", project.ID), "", http.StatusOK, &opened)
+	s.Send(http.StatusOK, http.MethodPost, fmt.Sprintf("/api/projects/%d/open", project.ID), "", &opened)
 	return workplace{machine: machine, sessionID: opened.SessionID, terminalID: s.newTerminal(opened.SessionID)}
 }
 
 func (s stack) newTerminal(sessionID int) int {
-	s.t.Helper()
+	s.T.Helper()
 	var terminal struct {
 		ID int `json:"id"`
 	}
-	s.send(http.MethodPost, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", http.StatusCreated, &terminal)
+	s.Send(http.StatusCreated, http.MethodPost, fmt.Sprintf("/api/sessions/%d/terminals", sessionID), "", &terminal)
 	return terminal.ID
 }
 
 func (s stack) connectReporting(machine fakeoutpost.Machine, hello wire.Hello) *fakeoutpost.Outpost {
-	s.t.Helper()
+	s.T.Helper()
 	hello.Credential, hello.Hostname = machine.Credential, machine.Name
-	outpost := fakeoutpost.Dial(s.t, s.endpoint)
+	outpost := fakeoutpost.Dial(s.T, s.Endpoint)
 	outpost.Send(hello)
 	if _, isHelloOK := outpost.Next().(wire.HelloOK); !isHelloOK {
-		s.t.Fatalf("the hello %+v was not answered with hello_ok", hello)
+		s.T.Fatalf("the hello %+v was not answered with hello_ok", hello)
 	}
 	return outpost
 }
@@ -122,10 +104,10 @@ func outpostOf(outpostVersion string, running ...int) wire.Hello {
 }
 
 func (s stack) connectRunning(place workplace, outpostVersion string) *fakeoutpost.Outpost {
-	s.t.Helper()
+	s.T.Helper()
 	outpost := s.connectReporting(place.machine, outpostOf(outpostVersion, place.terminalID))
-	expectMessage(s.t, outpost, wire.Attach{TerminalID: uint32(place.terminalID)})
-	expectMessage(s.t, outpost, wire.Resume{TerminalID: uint32(place.terminalID)})
+	expectMessage(s.T, outpost, wire.Attach{TerminalID: uint32(place.terminalID)})
+	expectMessage(s.T, outpost, wire.Resume{TerminalID: uint32(place.terminalID)})
 	return outpost
 }
 
@@ -137,11 +119,11 @@ func expectMessage(t *testing.T, outpost *fakeoutpost.Outpost, want wire.Message
 }
 
 func (s stack) upgradeTo(platform string) wire.Upgrade {
-	s.t.Helper()
+	s.T.Helper()
 	path := "/outpost/bin/" + platform
-	answer := s.server.Get(path)
+	answer := s.Server.Get(path)
 	if answer.Status != http.StatusOK {
-		s.t.Fatalf("GET %s: status = %d", path, answer.Status)
+		s.T.Fatalf("GET %s: status = %d", path, answer.Status)
 	}
 	sum := sha256.Sum256([]byte(answer.Body))
 	return wire.Upgrade{URL: path, SHA256: hex.EncodeToString(sum[:]), Version: release}
@@ -152,39 +134,34 @@ func upgradePath(machineID int) string {
 }
 
 func (s stack) runningTerminals(machine fakeoutpost.Machine) int {
-	s.t.Helper()
+	s.T.Helper()
 	var preview api.OutpostUpgradeOut
-	answer := s.send(http.MethodGet, upgradePath(machine.ID), "", http.StatusOK, &preview)
-	apitest.AssertFitsDocument(s.t, http.MethodGet, upgradeOperation, answer)
+	answer := s.Send(http.StatusOK, http.MethodGet, upgradePath(machine.ID), "", &preview)
+	apitest.AssertFitsDocument(s.T, http.MethodGet, upgradeOperation, answer)
 	return preview.RunningTerminals
 }
 
 func (s stack) waitUntilDisconnected(machine fakeoutpost.Machine) {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if s.server.Send(http.MethodPost, upgradePath(machine.ID), "", s.cookies...).Status == http.StatusConflict {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
-	}
-	s.t.Fatalf("timed out waiting until machine %d is disconnected", machine.ID)
+	s.T.Helper()
+	s.WaitUntil(fmt.Sprintf("machine %d is disconnected", machine.ID), func() bool {
+		return s.Server.Send(http.MethodPost, upgradePath(machine.ID), "", s.Cookies...).Status == http.StatusConflict
+	})
 }
 
 func (s stack) view(terminalID int) {
-	s.t.Helper()
+	s.T.Helper()
 	header := http.Header{"Origin": {apitest.ServerURL}}
-	for _, cookie := range s.cookies {
+	for _, cookie := range s.Cookies {
 		header.Add("Cookie", cookie.String())
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), waitSeconds*time.Second)
 	defer cancel()
-	target := "ws" + strings.TrimPrefix(s.endpoint, "http") + fmt.Sprintf("/ws/terminal/%d/", terminalID)
+	target := "ws" + strings.TrimPrefix(s.Endpoint, "http") + fmt.Sprintf("/ws/terminal/%d/", terminalID)
 	socket, _, err := websocket.Dial(ctx, target, &websocket.DialOptions{HTTPHeader: header}) //nolint:bodyclose // the library closes the handshake body
 	if err != nil {
-		s.t.Fatalf("viewer of terminal %d: %v", terminalID, err)
+		s.T.Fatalf("viewer of terminal %d: %v", terminalID, err)
 	}
-	s.t.Cleanup(func() { _ = socket.CloseNow() })
+	s.T.Cleanup(func() { _ = socket.CloseNow() })
 }
 
 func TestAnOlderOutpostWithoutARunningTerminalIsSentTheUpgradeRightAfterConnect(t *testing.T) {
@@ -248,7 +225,7 @@ func TestRemovingTheLastRunningTerminalUpgradesAnOlderOutpost(t *testing.T) {
 	place := stack.workplace()
 	outpost := stack.connectRunning(place, olderRelease)
 
-	stack.send(http.MethodDelete, fmt.Sprintf("/api/terminals/%d", place.terminalID), "", http.StatusNoContent, nil)
+	stack.Send(http.StatusNoContent, http.MethodDelete, fmt.Sprintf("/api/terminals/%d", place.terminalID), "", nil)
 
 	expectMessage(t, outpost, wire.Kill{TerminalID: uint32(place.terminalID)})
 	expectMessage(t, outpost, stack.upgradeTo("linux-arm64"))
@@ -290,7 +267,7 @@ func TestAnOutpostOfAPlatformTheServerHasNoBuildForIsNotUpgraded(t *testing.T) {
 	outpost := stack.connectReporting(place.machine, wire.Hello{Version: olderRelease, OS: "freebsd", Arch: "riscv64"})
 
 	outpost.ExpectNothing()
-	answer := stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusConflict, nil)
+	answer := stack.Send(http.StatusConflict, http.MethodPost, upgradePath(place.machine.ID), "", nil)
 	if want := `{"detail":"This server has no Outpost build for the platform of 'laptop'."}`; strings.TrimSpace(answer.Body) != want {
 		t.Fatalf("body = %s; want %s", answer.Body, want)
 	}
@@ -317,7 +294,7 @@ func TestTheButtonUpgradesAnOutpostWhateverRunsOnItAndWhateverItsVersion(t *test
 			place := stack.workplace()
 			outpost := stack.connectRunning(place, outpostVersion)
 
-			answer := stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
+			answer := stack.Send(http.StatusAccepted, http.MethodPost, upgradePath(place.machine.ID), "", nil)
 
 			apitest.AssertFitsDocument(t, http.MethodPost, upgradeOperation, answer)
 			if answer.Body != "" {
@@ -334,7 +311,7 @@ func TestTheButtonAnswersConflictForADisconnectedMachine(t *testing.T) {
 	stack := newStack(t)
 	place := stack.workplace()
 
-	answer := stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusConflict, nil)
+	answer := stack.Send(http.StatusConflict, http.MethodPost, upgradePath(place.machine.ID), "", nil)
 
 	if strings.TrimSpace(answer.Body) != notConnected {
 		t.Fatalf("body = %s; want %s", answer.Body, notConnected)
@@ -345,7 +322,7 @@ func TestTheButtonAndItsPreviewAnswerNotFoundForAnUnknownMachine(t *testing.T) {
 	stack := newStack(t)
 
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		answer := stack.send(method, upgradePath(999), "", http.StatusNotFound, nil)
+		answer := stack.Send(http.StatusNotFound, method, upgradePath(999), "", nil)
 		if strings.TrimSpace(answer.Body) != notFound {
 			t.Fatalf("%s body = %s; want %s", method, answer.Body, notFound)
 		}
@@ -357,7 +334,7 @@ func TestTheUpgradeNeedsALogin(t *testing.T) {
 	place := stack.workplace()
 
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		if answer := stack.server.Send(method, upgradePath(place.machine.ID), ""); answer.Status != http.StatusUnauthorized {
+		if answer := stack.Server.Send(method, upgradePath(place.machine.ID), ""); answer.Status != http.StatusUnauthorized {
 			t.Fatalf("%s without a session: status = %d; want 401", method, answer.Status)
 		}
 	}
@@ -401,31 +378,30 @@ func TestTheButtonStillSendsATargetReportedAsFailed(t *testing.T) {
 	outpost := stack.connectRunning(place, olderRelease)
 	outpost.Send(stack.failed(target))
 
-	stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
+	stack.Send(http.StatusAccepted, http.MethodPost, upgradePath(place.machine.ID), "", nil)
 
 	target.Retry = true
 	expectMessage(t, outpost, target)
 }
 
 func (s stack) shownUpgradeFailures() map[string]api.OutpostUpgradeFailureOut {
-	s.t.Helper()
+	s.T.Helper()
 	var status api.StatusOut
-	answer := s.send(http.MethodGet, "/api/status", "", http.StatusOK, &status)
-	apitest.AssertFitsDocument(s.t, http.MethodGet, "/api/status", answer)
+	answer := s.Send(http.StatusOK, http.MethodGet, "/api/status", "", &status)
+	apitest.AssertFitsDocument(s.T, http.MethodGet, "/api/status", answer)
 	return status.OutpostUpgradeFailures
 }
 
 func (s stack) waitUntilShownUpgradeFailures(want map[string]api.OutpostUpgradeFailureOut) {
-	s.t.Helper()
+	s.T.Helper()
 	var shown map[string]api.OutpostUpgradeFailureOut
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if shown = s.shownUpgradeFailures(); reflect.DeepEqual(shown, want) {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
+	reached := waittest.HoldsWithin(waittest.DefaultWait, func() bool {
+		shown = s.shownUpgradeFailures()
+		return reflect.DeepEqual(shown, want)
+	})
+	if !reached {
+		s.T.Fatalf("upgrade failures of the status poll = %#v; want %#v", shown, want)
 	}
-	s.t.Fatalf("upgrade failures of the status poll = %#v; want %#v", shown, want)
 }
 
 func TestAFailedUpgradeIsShownWithTheOutpostsErrorUntilTheUserAsksAgain(t *testing.T) {
@@ -443,7 +419,7 @@ func TestAFailedUpgradeIsShownWithTheOutpostsErrorUntilTheUserAsksAgain(t *testi
 		strconv.Itoa(place.machine.ID): {Version: release, Error: "the new build failed its self-test"},
 	})
 
-	stack.send(http.MethodPost, upgradePath(place.machine.ID), "", http.StatusAccepted, nil)
+	stack.Send(http.StatusAccepted, http.MethodPost, upgradePath(place.machine.ID), "", nil)
 
 	if shown := stack.shownUpgradeFailures(); len(shown) != 0 {
 		t.Fatalf("upgrade failures after the button = %#v; want none while the retry runs", shown)
@@ -484,7 +460,7 @@ func TestAFailureOneMachineReportedDoesNotHoldBackAnother(t *testing.T) {
 	expectMessage(t, first, target)
 	first.Send(stack.failed(target))
 	first.Send(wire.Pong{})
-	other := fakeoutpost.Enroll(t, stack.server, stack.cookies, "vm")
+	other := stack.Enroll("vm")
 
 	expectMessage(t, stack.connectReporting(other, outpostOf(olderRelease)), target)
 }

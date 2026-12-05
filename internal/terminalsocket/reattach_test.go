@@ -9,8 +9,8 @@ import (
 )
 
 func (s stack) reconnect(machine fakeoutpost.Machine, terminals ...wire.HelloTerminal) *fakeoutpost.Outpost {
-	s.t.Helper()
-	return fakeoutpost.Connect(s.t, s.endpoint, machine, terminals...)
+	s.T.Helper()
+	return fakeoutpost.Connect(s.T, s.Endpoint, machine, terminals...)
 }
 
 func TestADisconnectFlipsViewersToUnreachableAndAReconnectFlipsThemBackWithTheReplay(t *testing.T) {
@@ -53,8 +53,8 @@ func TestAnAnnouncedTerminalWhoseRowIsGoneOrBelongsToAnotherMachineIsKilled(t *t
 	kept := uint32(place.terminalID)
 	gone := uint32(stack.newTerminal(place.sessionID))
 	goneAndEnded := uint32(stack.newTerminal(place.sessionID))
-	stack.remove(fmt.Sprintf("/api/terminals/%d", gone))
-	stack.remove(fmt.Sprintf("/api/terminals/%d", goneAndEnded))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", gone))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", goneAndEnded))
 	exitCode := 0
 
 	outpost := stack.reconnect(place.machine,
@@ -71,7 +71,7 @@ func TestAnAnnouncedTerminalWhoseRowIsGoneOrBelongsToAnotherMachineIsKilled(t *t
 	outpost.SendFrame(uint32(elsewhere.terminalID), []byte("forged"))
 	outpost.SendFrame(kept, []byte("held while the server was away\r\n"))
 	stack.view(place.terminalID).expectOutput("held while the server was away\r\n")
-	other := stack.connect(elsewhere.machine)
+	other := stack.Connect(elsewhere.machine)
 	stack.view(elsewhere.terminalID)
 	expectSpawn(t, other, spawnOf(elsewhere.terminalID, defaultColumns, defaultRows))
 }
@@ -118,9 +118,9 @@ func TestANeverStartedTerminalNobodyWatchesStaysBoundAcrossAReconnect(t *testing
 
 	outpost := stack.reconnect(place.machine)
 	outpost.Send(wire.Pong{TS: []byte("0")})
-	stack.waitUntilItsPongWasHandled(place.machine)
+	stack.WaitUntilAPongWasHandled(place.machine)
 	outpost.Disconnect()
-	stack.waitUntilMachine(place.machine, "is disconnected", func(listed listedMachine) bool { return !listed.Connected })
+	stack.WaitUntilDisconnected(place.machine)
 	waiting := stack.view(place.terminalID)
 	waiting.expectControl(unreachable)
 	returned := stack.reconnect(place.machine)
@@ -137,7 +137,7 @@ func TestAPaneOpenedWhileTheMachineIsOfflineStartsWhenTheMachineConnects(t *test
 	waiting := stack.view(place.terminalID)
 	waiting.expectControl(unreachable)
 
-	outpost := stack.connect(place.machine)
+	outpost := stack.Connect(place.machine)
 
 	expectSpawn(t, outpost, spawnOf(place.terminalID, defaultColumns, defaultRows))
 	waiting.expectControl(reachable)

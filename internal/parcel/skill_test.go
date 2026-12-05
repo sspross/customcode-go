@@ -90,7 +90,7 @@ func TestTheUploadCommandOfTheSkillMailsAParcel(t *testing.T) {
 	commands := commandsOfTheSkill(t)
 	stack := newStack(t)
 	website := stack.spawnedTerminal("website")
-	listening := httptest.NewServer(stack.server.Handler)
+	listening := httptest.NewServer(stack.Server.Handler)
 	t.Cleanup(listening.Close)
 	file := mailedFile(t, "Build Log.TXT", []byte(uploadedText))
 
@@ -114,7 +114,7 @@ func TestTheStatusVariantOfTheSkillCommandShowsEachDocumentedAnswer(t *testing.T
 	commands := commandsOfTheSkill(t)
 	stack := newStack(t)
 	website := stack.spawnedTerminal("website")
-	listening := httptest.NewServer(stack.server.Handler)
+	listening := httptest.NewServer(stack.Server.Handler)
 	t.Cleanup(listening.Close)
 	small := mailedFile(t, "build.log", []byte(uploadedText))
 	large := mailedFile(t, "core.dump", make([]byte, 8*1024*1024))

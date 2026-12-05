@@ -9,7 +9,7 @@ import (
 
 func TestAConnectingMachineGetsExactlyOneSyncPerHarness(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 
 	outpost := stack.connect(laptop, nil)
 
@@ -23,7 +23,7 @@ func TestAConnectingMachineGetsExactlyOneSyncPerHarness(t *testing.T) {
 
 func TestTheTarOfASyncCarriesThatHarnessResolvedPayload(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	stack.write("shared", "skills/review/SKILL.md", "review\n")
 	stack.write("pi", "AGENTS.md", "for pi\n")
 
@@ -48,11 +48,11 @@ func TestTheTarOfASyncCarriesThatHarnessResolvedPayload(t *testing.T) {
 
 func TestAMachineReportingTheServersHashesInHelloGetsNoSync(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	first := stack.connect(laptop, nil)
 	applied := stack.appliedStates(stack.syncsForEveryHarness(first), laptop)
 	first.Disconnect()
-	stack.waitUntil("the Machine is gone", func() bool { _, isConnected := stack.hub.Connection(laptop.ID); return !isConnected })
+	stack.WaitUntil("the Machine is gone", func() bool { _, isConnected := stack.hub.Connection(laptop.ID); return !isConnected })
 
 	outpost := stack.connect(laptop, applied)
 
@@ -61,7 +61,7 @@ func TestAMachineReportingTheServersHashesInHelloGetsNoSync(t *testing.T) {
 
 func TestAWriteSyncsOnlyTheHarnessesWhoseHashItMoves(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	outpost := stack.connect(laptop, nil)
 	stack.reportApplied(laptop, outpost, stack.appliedStates(stack.syncsForEveryHarness(outpost), laptop))
 
@@ -75,7 +75,7 @@ func TestAWriteSyncsOnlyTheHarnessesWhoseHashItMoves(t *testing.T) {
 
 func TestAnOutdatedOutpostGetsNoSyncAtAll(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 
 	outpost := stack.connectReporting(laptop, olderRelease, nil)
 	stack.write("shared", "skills/review/SKILL.md", "review\n")
@@ -85,7 +85,7 @@ func TestAnOutdatedOutpostGetsNoSyncAtAll(t *testing.T) {
 
 func TestASecondWriteSupersedesThePendingTar(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	outpost := stack.connect(laptop, nil)
 	stack.reportApplied(laptop, outpost, stack.appliedStates(stack.syncsForEveryHarness(outpost), laptop))
 	stack.write("codex", "AGENTS.md", "first\n")
@@ -107,7 +107,7 @@ func TestASecondWriteSupersedesThePendingTar(t *testing.T) {
 
 func TestTheTarIsServedOnlyToItsMachine(t *testing.T) {
 	stack := newStack(t)
-	laptop, vm := stack.enroll("laptop"), stack.enroll("vm")
+	laptop, vm := stack.Enroll("laptop"), stack.Enroll("vm")
 	sync := stack.syncsForEveryHarness(stack.connect(laptop, nil))["claude"]
 
 	answers := map[string]int{
@@ -132,7 +132,7 @@ func TestTheTarIsServedOnlyToItsMachine(t *testing.T) {
 
 func TestAStoreWriteNudgesEveryConnectedMachine(t *testing.T) {
 	stack := newStack(t)
-	laptop, vm := stack.enroll("laptop"), stack.enroll("vm")
+	laptop, vm := stack.Enroll("laptop"), stack.Enroll("vm")
 	onLaptop, onVM := stack.connect(laptop, nil), stack.connect(vm, nil)
 	stack.reportApplied(laptop, onLaptop, stack.appliedStates(stack.syncsForEveryHarness(onLaptop), laptop))
 	stack.reportApplied(vm, onVM, stack.appliedStates(stack.syncsForEveryHarness(onVM), vm))
@@ -150,14 +150,14 @@ func TestAStoreWriteNudgesEveryConnectedMachine(t *testing.T) {
 
 func TestASyncResultSettlesItsTarAndAForeignOneDoesNot(t *testing.T) {
 	stack := newStack(t)
-	laptop, vm := stack.enroll("laptop"), stack.enroll("vm")
+	laptop, vm := stack.Enroll("laptop"), stack.Enroll("vm")
 	onLaptop, onVM := stack.connect(laptop, nil), stack.connect(vm, nil)
 	sync := stack.syncsForEveryHarness(onLaptop)["claude"]
 	settledOnVM := stack.syncsForEveryHarness(onVM)["claude"]
 
 	onVM.Send(wire.SyncResult{SyncID: sync.SyncID, Harness: "claude", OK: true})
 	onVM.Send(wire.SyncResult{SyncID: settledOnVM.SyncID, Harness: "claude", OK: true})
-	stack.waitUntil("the vm's own result is settled", func() bool {
+	stack.WaitUntil("the vm's own result is settled", func() bool {
 		return stack.fetch(settledOnVM.URL, vm.Credential).Status == http.StatusNotFound
 	})
 	if answer := stack.fetch(sync.URL, laptop.Credential); answer.Status != http.StatusOK {
@@ -166,20 +166,20 @@ func TestASyncResultSettlesItsTarAndAForeignOneDoesNot(t *testing.T) {
 
 	onLaptop.Send(wire.SyncResult{SyncID: sync.SyncID, Harness: "claude", OK: false, Error: "disk full"})
 
-	stack.waitUntil("the laptop's result is settled", func() bool {
+	stack.WaitUntil("the laptop's result is settled", func() bool {
 		return stack.fetch(sync.URL, laptop.Credential).Status == http.StatusNotFound
 	})
 }
 
 func TestADisconnectedMachinesTarsAreGone(t *testing.T) {
 	stack := newStack(t)
-	laptop := stack.enroll("laptop")
+	laptop := stack.Enroll("laptop")
 	outpost := stack.connect(laptop, nil)
 	sync := stack.syncsForEveryHarness(outpost)["claude"]
 
 	outpost.Disconnect()
 
-	stack.waitUntil("the tar is gone", func() bool {
+	stack.WaitUntil("the tar is gone", func() bool {
 		return stack.fetch(sync.URL, laptop.Credential).Status == http.StatusNotFound
 	})
 }

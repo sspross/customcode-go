@@ -11,6 +11,7 @@ import (
 
 	"github.com/sspross/customcode-go/internal/account"
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/waittest"
 )
 
 var (
@@ -65,15 +66,16 @@ func createAccountOver(t *testing.T, running runningServer, path string) account
 
 func servedLinkPath(t *testing.T, running runningServer) string {
 	t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
-	for time.Now().Before(deadline) {
-		if match := servedSetupLink.FindStringSubmatch(running.stdout.String()); match != nil {
-			if !strings.HasPrefix(match[1], running.url+"/accounts/setup/") {
-				t.Fatalf("served setup link %q is not under the URL %s", match[1], running.url)
-			}
-			return strings.TrimPrefix(match[1], running.url)
+	var match []string
+	printed := waittest.HoldsWithin(waitSeconds*time.Second, func() bool {
+		match = servedSetupLink.FindStringSubmatch(running.stdout.String())
+		return match != nil
+	})
+	if printed {
+		if !strings.HasPrefix(match[1], running.url+"/accounts/setup/") {
+			t.Fatalf("served setup link %q is not under the URL %s", match[1], running.url)
 		}
-		time.Sleep(5 * time.Millisecond)
+		return strings.TrimPrefix(match[1], running.url)
 	}
 	t.Fatalf("serve printed no setup link, stdout = %q", running.stdout.String())
 	return ""

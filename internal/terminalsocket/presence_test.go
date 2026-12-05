@@ -5,38 +5,36 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/sspross/customcode-go/internal/apitest"
 	_ "github.com/sspross/customcode-go/internal/statuspoll"
+	"github.com/sspross/customcode-go/internal/waittest"
 	"github.com/sspross/customcode-go/internal/wire"
 )
 
 func (s stack) presence() []int {
-	s.t.Helper()
-	answer := s.server.Get("/api/status", s.cookies...)
-	apitest.AssertFitsDocument(s.t, "GET", "/api/status", answer)
+	s.T.Helper()
+	answer := s.Server.Get("/api/status", s.Cookies...)
+	apitest.AssertFitsDocument(s.T, "GET", "/api/status", answer)
 	var status struct {
 		Projects []int `json:"projects"`
 	}
 	if err := json.Unmarshal([]byte(answer.Body), &status); err != nil {
-		s.t.Fatalf("GET /api/status answered %s: %v", answer.Body, err)
+		s.T.Fatalf("GET /api/status answered %s: %v", answer.Body, err)
 	}
 	return status.Projects
 }
 
 func (s stack) waitForPresence(want ...int) {
-	s.t.Helper()
-	deadline := time.Now().Add(waitSeconds * time.Second)
+	s.T.Helper()
 	var got []int
-	for time.Now().Before(deadline) {
+	reached := waittest.HoldsWithin(waittest.DefaultWait, func() bool {
 		got = s.presence()
-		if slices.Equal(got, want) {
-			return
-		}
-		time.Sleep(pollMilliseconds * time.Millisecond)
+		return slices.Equal(got, want)
+	})
+	if !reached {
+		s.T.Fatalf("presence = %v; want %v", got, want)
 	}
-	s.t.Fatalf("presence = %v; want %v", got, want)
 }
 
 func TestPresenceFollowsSpawnExitDisconnectAndReattach(t *testing.T) {
@@ -64,6 +62,6 @@ func TestPresenceFollowsSpawnExitDisconnectAndReattach(t *testing.T) {
 	stack.reconnect(place.machine, wire.HelloTerminal{TerminalID: uint32(place.terminalID), Alive: true})
 	stack.waitForPresence(place.projectID)
 
-	stack.remove(fmt.Sprintf("/api/terminals/%d", place.terminalID))
+	stack.Delete(fmt.Sprintf("/api/terminals/%d", place.terminalID))
 	stack.waitForPresence()
 }

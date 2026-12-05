@@ -15,6 +15,7 @@ import (
 	"github.com/sspross/customcode-go/internal/outpost"
 	"github.com/sspross/customcode-go/internal/outpostcli"
 	_ "github.com/sspross/customcode-go/internal/outpostsocket"
+	"github.com/sspross/customcode-go/internal/waittest"
 	_ "github.com/sspross/customcode-go/internal/workspace"
 )
 
@@ -69,13 +70,9 @@ func connectRemovableMachine(t *testing.T, operatingSystem string) removableMach
 
 func (machine removableMachine) waitUntilListed(cookies []*http.Cookie, fragment string) {
 	machine.t.Helper()
-	deadline := time.Now().Add(testWaitSeconds * time.Second)
-	for !strings.Contains(machine.server.Send("GET", "/api/machines", "", cookies...).Body, fragment) {
-		if time.Now().After(deadline) {
-			machine.t.Fatalf("the Machine list never held %s", fragment)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waittest.UntilWithin(machine.t, testWaitSeconds*time.Second, "the Machine list holds "+fragment, func() bool {
+		return strings.Contains(machine.server.Send("GET", "/api/machines", "", cookies...).Body, fragment)
+	})
 }
 
 func (machine removableMachine) waitUntilTheOutpostStopped() {
