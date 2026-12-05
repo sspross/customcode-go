@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"syscall"
 )
 
@@ -29,7 +31,10 @@ func run(arguments []string) (exitCode int) {
 		return failureExitCode
 	}
 	defer func() { _ = held.Close() }()
-	command := exec.Command(arguments[1], arguments[2:]...)
+	untilStopped, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopListening()
+	command := exec.CommandContext(untilStopped, arguments[1], arguments[2:]...)
+	command.Cancel = func() error { return command.Process.Signal(syscall.SIGTERM) }
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	err = command.Run()
 	var exited *exec.ExitError

@@ -1,6 +1,7 @@
 package repocheck
 
 import (
+	"context"
 	"bytes"
 	"errors"
 	"fmt"
@@ -17,8 +18,8 @@ var privateHostnamePatterns = []*regexp.Regexp{
 	regexp.MustCompile(`\.orb\.local`),
 }
 
-func TrackedFiles(root string) ([]string, error) {
-	command := exec.Command("git", "-C", root, "ls-files", "-z")
+func TrackedFiles(ctx context.Context, root string) ([]string, error) {
+	command := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "-z")
 	output, err := command.Output()
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files in %s: %w", root, err)
