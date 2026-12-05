@@ -2,11 +2,12 @@ package main_test
 
 import (
 	"errors"
-	withlock "github.com/sspross/customcode-go/internal/tools/withlock"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	withlock "github.com/sspross/customcode-go/internal/tools/withlock"
 )
 
 const lockProbeVariable = "CUSTOMCODE_TEST_PROBE_LOCK"

@@ -534,7 +534,7 @@ func (s *offlineScenario) enrollTheMachine(t *testing.T, release string) {
 	if err != nil {
 		t.Fatalf("enroll-command: %v", err)
 	}
-	if !strings.Contains(string(enrollCommand), s.server.served.url+"/") {
+	if !strings.Contains(string(enrollCommand), " enroll "+s.server.served.url+" ") {
 		t.Fatalf("the enroll command %q does not fetch from %s", enrollCommand, s.server.served.url)
 	}
 	s.machine.run(t, strings.TrimSpace(string(enrollCommand)))

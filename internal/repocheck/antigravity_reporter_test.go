@@ -36,6 +36,7 @@ type arrivedReport struct {
 
 func runAgyStatusLineInATerminal(t *testing.T, home, serverURL string) (invocation, time.Duration) {
 	t.Helper()
+	enrollTheOutpostAt(t, home, serverURL)
 	var stdout, stderr bytes.Buffer
 	command := exec.Command("sh", "-c", seededStatusLineCommand(t, "antigravity"))
 	command.Dir = home

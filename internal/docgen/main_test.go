@@ -1,12 +1,13 @@
 package main_test
 
 import (
-	docgen "github.com/sspross/customcode-go/internal/docgen"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	docgen "github.com/sspross/customcode-go/internal/docgen"
 )
 
 func TestEveryRegisteredPageIsUpToDate(t *testing.T) {

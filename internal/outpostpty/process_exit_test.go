@@ -2,10 +2,11 @@ package outpostpty_test
 
 import (
 	"errors"
-	"github.com/sspross/customcode-go/internal/outpostpty"
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/sspross/customcode-go/internal/outpostpty"
 )
 
 const (

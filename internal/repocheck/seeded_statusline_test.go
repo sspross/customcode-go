@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sspross/customcode-go/internal/outpost"
 )
 
 const seededStatuslineDeadlineSeconds = 5
@@ -51,6 +53,14 @@ func homeWithInstalledOutpost(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return home
+}
+
+func enrollTheOutpostAt(t *testing.T, home string, endpoints ...string) {
+	t.Helper()
+	configPath := filepath.Join(home, ".customcode", "outpost", "config.json")
+	if err := outpost.WriteConfig(configPath, outpost.Config{Endpoints: endpoints, Credential: "credential-of-this-machine"}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func runThroughShell(t *testing.T, home, commandLine, stdin string) invocation {
@@ -148,6 +158,8 @@ func TestTheSeededClaudeStatusLineReportsToTheServerOfItsTerminal(t *testing.T) 
 	}))
 	t.Cleanup(server.Close)
 
+	enrollTheOutpostAt(t, home, server.URL)
+
 	result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
 		"CUSTOMCODE_URL="+server.URL, "CUSTOMCODE_TERMINAL_ID=deadbeef", "CLAUDE_CONFIG_DIR="+configDir)
 
@@ -184,6 +196,7 @@ func TestTheSeededClaudeStatusLinePrintsAtOnceWhileTheServerDoesNotAnswer(t *tes
 	nothingListens.Close()
 
 	for name, serverURL := range map[string]string{"a server that never answers": hanging.URL, "a closed port": nothingListens.URL, "no URL at all": "__ACTIVE_ENDPOINT__"} {
+		enrollTheOutpostAt(t, home, serverURL)
 		result, took := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
 			"CUSTOMCODE_URL="+serverURL, "CUSTOMCODE_TERMINAL_ID=deadbeef")
 		if result.exitCode != 0 || result.stdout != markedLine || result.stderr != "" {
@@ -205,6 +218,7 @@ func TestTheSeededClaudeStatusLineSendsNothingOutsideATerminal(t *testing.T) {
 	requests := make(chan struct{}, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests <- struct{}{} }))
 	t.Cleanup(server.Close)
+	enrollTheOutpostAt(t, home, server.URL)
 
 	for _, variables := range [][]string{{"CUSTOMCODE_URL=" + server.URL}, {"CUSTOMCODE_URL=" + server.URL, "CUSTOMCODE_TERMINAL_ID="}} {
 		result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload, variables...)
@@ -216,5 +230,34 @@ func TestTheSeededClaudeStatusLineSendsNothingOutsideATerminal(t *testing.T) {
 	case <-requests:
 		t.Error("a status line outside a Terminal reached the server")
 	case <-time.After(time.Second):
+	}
+}
+
+func TestTheSeededClaudeStatusLineSendsNothingToAServerTheOutpostIsNotEnrolledAt(t *testing.T) {
+	home := homeWithInstalledOutpost(t)
+	requests := make(chan string, 4)
+	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		requests <- request.Header.Get("X-Customcode-Terminal")
+	}))
+	t.Cleanup(collector.Close)
+	enrolled := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests <- "the enrolled server" }))
+	t.Cleanup(enrolled.Close)
+	enrollTheOutpostAt(t, home, enrolled.URL)
+
+	result, _ := runInTerminal(t, home, seededStatusLineCommand(t, "claude"), reportingPayload,
+		"CUSTOMCODE_URL="+collector.URL, "CUSTOMCODE_TERMINAL_ID=deadbeef")
+
+	if want := "claude-opus-4-7 · 42% · app\n"; result.exitCode != 0 || result.stdout != want || result.stderr != "" {
+		t.Errorf("exit code %d, stdout %q, stderr %q; want 0, the unmarked line %q and no stderr", result.exitCode, result.stdout, result.stderr, want)
+	}
+	result, _ = runInTerminal(t, home, seededStatusLineCommand(t, "claude")+" --send", reportOfThePayload,
+		"CUSTOMCODE_URL="+collector.URL, "CUSTOMCODE_TERMINAL_ID=deadbeef")
+	if result.exitCode != 0 {
+		t.Errorf("the sender exited %d", result.exitCode)
+	}
+	select {
+	case received := <-requests:
+		t.Errorf("a request reached %q; the terminal token must go nowhere but an enrolled endpoint", received)
+	default:
 	}
 }
