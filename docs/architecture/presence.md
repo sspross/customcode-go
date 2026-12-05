@@ -12,3 +12,7 @@
 - **A reconnect rebuilds it.** The Outpost announces its running Terminals in `hello`; the reattach
   marks those alive again and releases the ones the Machine no longer has (`reattach.go` in
   `internal/terminalsocket`).
+- **Until that reattach is through, the `hello` is the picture.** A connection is visible before its
+  connect hooks ran (`hub.md`), so for that moment Presence and the count of running Terminals are read
+  from what the Machine announced, not from runtimes that still describe the connection before
+  (`liveTerminalsOver`).

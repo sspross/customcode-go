@@ -32,11 +32,8 @@ func init() {
 
 func (s sockets) liveTerminalIDs() []any {
 	var live []any
-	for terminalID, machineID := range s.bound.all() {
-		if _, connected := s.hub.Connection(machineID); !connected {
-			continue
-		}
-		if runtime, held := s.terminals.Get(int(terminalID)); held && runtime.Live() {
+	for _, connection := range s.hub.Connections() {
+		for _, terminalID := range liveTerminalsOver(s.bound, s.terminals, connection) {
 			live = append(live, terminalID)
 		}
 	}

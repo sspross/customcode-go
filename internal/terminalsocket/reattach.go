@@ -34,6 +34,7 @@ func (s sockets) reattachOnceInMachineTurn(ctx context.Context, connection *outp
 	if !s.bound.takeReattachOf(connection) {
 		return
 	}
+	defer s.bound.noteReattachSettledOver(connection)
 	machineID := connection.MachineID()
 	announcedAtHello := connection.TerminalsAnnouncedAtHello()
 	hasRow, err := s.rowsOn(ctx, machineID, announcedAtHello)

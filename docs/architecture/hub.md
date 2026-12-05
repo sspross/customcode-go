@@ -18,7 +18,7 @@ loop for its own goroutine.
 
 The hub lists a connection (`hub.Connection`) and queues `hello_ok` first, then runs the `OnConnect`
 hooks, then starts to read. A request from a browser can reach the connection between the first and the
-second step. Four bugs came from state that a connect hook was meant to set up:
+second step. Five bugs came from state that a connect hook was meant to set up:
 
 1. **A spawned shell was ended.** A viewer spawned through the new connection before the reattach hook
    ran. The hook found a Terminal bound to the Machine but absent from the `hello`, took it for gone and
@@ -39,6 +39,12 @@ second step. Four bugs came from state that a connect hook was meant to set up:
    carries the Terminals of its `hello` (`TerminalsAnnouncedAtHello`), and a spawn or a respawn runs the
    reattach itself when the hook has not yet (`reattachOnceInMachineTurn`); the reattach runs once per
    connection (`takeReattachOf`).
+5. **Presence showed a shell the Machine had lost.** Until the reattach ran, the status poll and the
+   count of running Terminals before an upgrade read the runtimes, which still held the picture of the
+   connection before. A Machine back without its shell read as present, and a Machine back with a shell
+   the server did not hold read as empty. Both now read the Terminals of the `hello`
+   (`TerminalsAnnouncedAtHello`) until the reattach of that connection is through
+   (`reattachSettledOver`), and the runtimes after it (`liveTerminalsOver`).
 
 The rule that follows: state a request reads is never seeded by a connect hook. It is read from the
 connection, or keyed on the `*outposthub.Connection` value. A hook is for acting on a connect (send

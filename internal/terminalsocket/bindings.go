@@ -14,6 +14,7 @@ type bindings struct {
 	machineOf  map[uint32]int
 	spawnedOn  map[uint32]*outposthub.Connection
 	reattached map[int]*outposthub.Connection
+	settled    map[int]*outposthub.Connection
 
 	releaseHooks []func(machineID int)
 }
@@ -31,6 +32,7 @@ func bindingsOf(hub *outposthub.Hub) *bindings {
 	}
 	bound := &bindings{machineOf: map[uint32]int{}, spawnedOn: map[uint32]*outposthub.Connection{},
 		reattached: map[int]*outposthub.Connection{},
+		settled:    map[int]*outposthub.Connection{},
 	}
 	bindingsByHub[hub] = bound
 	return bound
@@ -47,16 +49,6 @@ func (bound *bindings) terminalsOf(machineID int) []uint32 {
 	}
 	slices.Sort(terminalIDs)
 	return terminalIDs
-}
-
-func (bound *bindings) all() map[uint32]int {
-	bound.lock.Lock()
-	defer bound.lock.Unlock()
-	copied := make(map[uint32]int, len(bound.machineOf))
-	for terminalID, machineID := range bound.machineOf {
-		copied[terminalID] = machineID
-	}
-	return copied
 }
 
 func (bound *bindings) bind(terminalID uint32, machineID int) {
@@ -123,4 +115,16 @@ func (bound *bindings) takeReattachOf(connection *outposthub.Connection) (taken 
 	}
 	bound.reattached[connection.MachineID()] = connection
 	return true
+}
+
+func (bound *bindings) noteReattachSettledOver(connection *outposthub.Connection) {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	bound.settled[connection.MachineID()] = connection
+}
+
+func (bound *bindings) reattachSettledOver(connection *outposthub.Connection) bool {
+	bound.lock.Lock()
+	defer bound.lock.Unlock()
+	return bound.settled[connection.MachineID()] == connection
 }
