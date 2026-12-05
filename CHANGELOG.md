@@ -26,6 +26,9 @@ the latest release is supported.
 - A Machine enrolled from the command line (`customcode enroll-command`, or the install
   script's own enroll step) appears in a browser that is already open. Before, it
   showed only after a reload.
+- The Outpost checks an Editor Tunnel's status at the first probe after an enable
+  finished. Before, a probe due in that moment was skipped, and a tunnel that had
+  already lost its relay showed as running until the next one.
 - Stopping an Outpost that runs in the foreground ends an Editor Tunnel login that is
   still waiting. Before, the `code` process stayed until its 15 minute limit.
 - The enroll command, in the dialog and from `customcode enroll-command`, fails when

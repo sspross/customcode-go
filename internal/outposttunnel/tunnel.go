@@ -205,9 +205,9 @@ func (tunnel *Tunnel) bringUp(ctx context.Context, action string, steps func(env
 		return
 	}
 	tunnel.setInFlight(true)
-	defer tunnel.setInFlight(false)
 	tunnel.report(wire.EditorTunnelStatus{State: wire.EditorTunnelInstalling})
 	err := steps(tunnel.environment(ctx))
+	tunnel.setInFlight(false)
 	switch {
 	case ctx.Err() != nil:
 		logger.Info("editor tunnel: superseded by a later frame", "action", action)
