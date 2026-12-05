@@ -3,18 +3,69 @@ package workspace_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/sspross/customcode-go/internal/apitest"
 	"github.com/sspross/customcode-go/internal/store"
+	"github.com/sspross/customcode-go/internal/workspace"
 )
 
 const refusedToken = `{"detail":"This enroll token is invalid, expired, or already used — mint a fresh one (Add Machine or Re-enroll in the UI, or customcode enroll-command)."}` + "\n"
 
-var installCommand = regexp.MustCompile(`^curl -fsS (\S+)/outpost/install\.sh \| sh -s -- --token ([A-Za-z0-9_-]{43}) --url (\S+)$`)
+var installCommand = regexp.MustCompile(`^sh -c 'script=\$\(curl -fsS "\$1/outpost/install\.sh"\) && sh -c "\$script" install\.sh --token "\$2" --url "\$1"' enroll (\S+) ([A-Za-z0-9_-]{43})$`)
+
+func runInstallCommandWithCurl(t *testing.T, standInCurl string) (output string, exitCode int) {
+	t.Helper()
+	programs := t.TempDir()
+	if err := os.WriteFile(filepath.Join(programs, "curl"), []byte("#!/bin/sh\n"+standInCurl+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), "/bin/sh", "-c", workspace.InstallCommand("https://customcode.example.com", "one-time-token"))
+	command.Env = []string{"PATH=" + programs + ":/usr/bin:/bin", "HOME=" + t.TempDir()}
+	combined, err := command.CombinedOutput()
+	var exited *exec.ExitError
+	if err != nil && !errors.As(err, &exited) {
+		t.Fatal(err)
+	}
+	return string(combined), command.ProcessState.ExitCode()
+}
+
+func TestTheInstallCommandFailsWhenTheDownloadOfTheScriptFails(t *testing.T) {
+	output, exitCode := runInstallCommandWithCurl(t, `echo "curl: (22) The requested URL returned error: 502" >&2; exit 22`)
+
+	if exitCode == 0 {
+		t.Fatalf("the command exited 0 although nothing was downloaded; output %q", output)
+	}
+	if want := "curl: (22) The requested URL returned error: 502\n"; output != want {
+		t.Errorf("output = %q; want only the reason of the failed download, %q", output, want)
+	}
+}
+
+func TestTheInstallCommandRunsNothingOfAScriptThatArrivedInPart(t *testing.T) {
+	output, exitCode := runInstallCommandWithCurl(t, `echo 'echo "the first half ran"'; exit 18`)
+
+	if exitCode == 0 || strings.Contains(output, "the first half ran") {
+		t.Fatalf("exit code %d, output %q; want a failure that ran nothing", exitCode, output)
+	}
+}
+
+func TestTheInstallCommandHandsTheDownloadedScriptTheTokenAndTheURL(t *testing.T) {
+	output, exitCode := runInstallCommandWithCurl(t, `echo "asked for $*" >&2; echo 'echo "script ran with $*"; exit 7'`)
+
+	want := "asked for -fsS https://customcode.example.com/outpost/install.sh\n" +
+		"script ran with --token one-time-token --url https://customcode.example.com\n"
+	if output != want || exitCode != 7 {
+		t.Fatalf("exit code %d, output %q; want the script's own exit code 7 and %q", exitCode, output, want)
+	}
+}
 
 type mintedEnrollment struct {
 	MachineID       int    `json:"machine_id"`
@@ -82,7 +133,7 @@ func TestAddingAMachineAnswersTheInstallCommandBuiltFromTheURLAndAFreshToken(t *
 	if match == nil {
 		t.Fatalf("install_command = %q; want %s", minted.InstallCommand, installCommand)
 	}
-	if match[1] != apitest.ServerURL || match[3] != apitest.ServerURL || match[2] != minted.EnrollToken {
+	if match[1] != apitest.ServerURL || match[2] != minted.EnrollToken {
 		t.Errorf("install_command = %q; want the URL %s twice and the token %q", minted.InstallCommand, apitest.ServerURL, minted.EnrollToken)
 	}
 	if minted.MachineID != 1 || minted.Name != "server" || minted.ThisMachineOnly {
@@ -259,7 +310,7 @@ func TestWhileTheURLIsLoopbackTheAnswerIsMarkedThisMachineOnly(t *testing.T) {
 		minted := api.addMachine("server")
 
 		match := installCommand.FindStringSubmatch(minted.InstallCommand)
-		if match == nil || match[1] != url || match[3] != url || minted.ThisMachineOnly != wantMarked {
+		if match == nil || match[1] != url || minted.ThisMachineOnly != wantMarked {
 			t.Errorf("%s: answer = %+v; want the URL in the command and this_machine_only = %v", url, minted, wantMarked)
 		}
 		if enrolled := api.mustExchange(minted.EnrollToken, "server.example"); len(enrolled.Endpoints) != 1 || enrolled.Endpoints[0] != url {

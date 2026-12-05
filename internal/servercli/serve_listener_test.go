@@ -305,12 +305,11 @@ func enrollAt(t *testing.T, running runningServer, enrollToken string) (endpoint
 func mintEnrollToken(t *testing.T, dataDir string) string {
 	t.Helper()
 	exitCode, stdout, stderr := runServer(t, "enroll-command", "--data-dir", dataDir, "--name", "vm")
-	_, afterFlag, hasToken := strings.Cut(stdout, "--token ")
-	if exitCode != 0 || !hasToken {
+	words := strings.Fields(stdout)
+	if exitCode != 0 || len(words) < 3 || words[len(words)-3] != "enroll" {
 		t.Fatalf("enroll-command: exit code = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
 	}
-	token, _, _ := strings.Cut(afterFlag, " ")
-	return token
+	return words[len(words)-1]
 }
 
 func TestServeHandsOutpostsTheURLUnlessASeparateOutpostEndpointIsSet(t *testing.T) {

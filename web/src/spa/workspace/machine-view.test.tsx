@@ -393,8 +393,7 @@ describe("the Machine dashboard's editor section", () => {
 });
 
 describe("the install command of a minted enrollment", () => {
-  const COMMAND =
-    "curl -fsS http://localhost:8000/outpost/install.sh | sh -s -- --token one-time --url http://localhost:8000";
+  const COMMAND = `sh -c 'script=$(curl -fsS "$1/outpost/install.sh") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll http://localhost:8000 one-time`;
 
   function enrollment(thisMachineOnly: boolean): MachineEnrollment {
     return {

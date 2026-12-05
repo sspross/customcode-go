@@ -31,7 +31,8 @@ const (
 	maxTokenCharacters     = 512
 	maxHostnameCharacters  = 255
 	localhostName          = "localhost"
-	installCommandTemplate = "curl -fsS %[1]s" + outpostdist.InstallScriptPath + " | sh -s -- --token %[2]s --url %[1]s"
+	installCommandTemplate = `sh -c 'script=$(curl -fsS "$1` + outpostdist.InstallScriptPath +
+		`") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll %[1]s %[2]s`
 )
 
 var errRefusedEnrollToken = refusal{status: http.StatusForbidden, detail: RefusedEnrollTokenDetail}

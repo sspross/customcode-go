@@ -17,8 +17,11 @@ A Machine is enrolled from the Machine itself, with one command:
    whose shells you want:
 
 ```
-curl -fsS <url>/outpost/install.sh | sh -s -- --token <token> --url <url>
+sh -c 'script=$(curl -fsS "$1/outpost/install.sh") && sh -c "$script" install.sh --token "$2" --url "$1"' enroll <url> <token>
 ```
+
+The command downloads the install script from your server first and runs it only when
+the whole script arrived: a failed download is a failed command, and nothing runs.
 
 `<url>` is your server's URL and `<token>` a one-time token; the dialog fills in both.
 The token works once and expires after 15 minutes.

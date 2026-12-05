@@ -12,7 +12,7 @@ import (
 	"github.com/sspross/customcode-go/internal/store"
 )
 
-var enrollCommandOutput = regexp.MustCompile(`^curl -fsS (\S+)/outpost/install\.sh \| sh -s -- --token ([A-Za-z0-9_-]{43}) --url (\S+)\n$`)
+var enrollCommandOutput = regexp.MustCompile(`^sh -c 'script=\$\(curl -fsS "\$1/outpost/install\.sh"\) && sh -c "\$script" install\.sh --token "\$2" --url "\$1"' enroll (\S+) ([A-Za-z0-9_-]{43})\n$`)
 
 const thisMachineOnlyNote = "customcode enroll-command: the URL is %s, so this command works on this machine only\n"
 
@@ -33,7 +33,7 @@ func printEnrollCommand(t *testing.T, args ...string) printedEnrollCommand {
 	if match == nil {
 		t.Fatalf("stdout = %q; want one line %s", stdout, enrollCommandOutput)
 	}
-	return printedEnrollCommand{scriptBase: match[1], token: match[2], url: match[3], stderr: stderr}
+	return printedEnrollCommand{scriptBase: match[1], token: match[2], url: match[1], stderr: stderr}
 }
 
 type enrollAnswer struct {

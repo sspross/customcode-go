@@ -19,6 +19,10 @@ the latest release is supported.
 
 ### Fixed
 
+- The enroll command, in the dialog and from `customcode enroll-command`, fails when
+  the install script cannot be downloaded, and runs nothing of a script that arrived
+  in part. The `curl ... | sh` form exited 0 in both cases. An enroll command printed
+  by an earlier version still works until its token expires.
 - The status line reporter sends its report, and with it the terminal token, only to a
   server the Outpost on that Machine is enrolled at. A `CUSTOMCODE_URL` changed inside
   a Terminal to another address is ignored.
