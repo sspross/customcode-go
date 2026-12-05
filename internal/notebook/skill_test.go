@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/sspross/customcode-go/internal/skillcommands"
+	"github.com/sspross/customcode-go/internal/skillcommandstest"
 )
 
 const (
@@ -76,7 +76,7 @@ func (c *notebookSkillCommands) slotOf(command string) *string {
 func commandsOfTheNotebookSkill(t *testing.T) notebookSkillCommands {
 	t.Helper()
 	var found notebookSkillCommands
-	for _, command := range skillcommands.Documented(t, notebookSkill) {
+	for _, command := range skillcommandstest.Documented(t, notebookSkill) {
 		slot := found.slotOf(command)
 		if slot == nil {
 			t.Fatalf("the skill documents a command no test runs:\n%s", command)
@@ -147,7 +147,7 @@ func (n notebook) skillTerminal(token string) skillTerminal {
 
 func (s skillTerminal) run(command string) string {
 	s.t.Helper()
-	return skillcommands.RunInTerminal(s.t, command, s.url, s.token)
+	return skillcommandstest.RunInTerminal(s.t, command, s.url, s.token)
 }
 
 func (s skillTerminal) lastAnswered() answeredRequest {
@@ -192,13 +192,13 @@ func TestTheSkillCheckTellsACustomcodeTerminalFromAnyOtherShell(t *testing.T) {
 	check := commandsOfTheNotebookSkill(t).check
 	const serverURL, token = "https://customcode.example.com", "a-terminal-token"
 
-	if printed := skillcommands.RunInTerminal(t, check, serverURL, token); printed != "" {
+	if printed := skillcommandstest.RunInTerminal(t, check, serverURL, token); printed != "" {
 		t.Errorf("in a customcode terminal the check printed %q; want nothing", printed)
 	}
-	if printed := skillcommands.RunInTerminal(t, check, "", token); printed != notACustomcodeShell {
+	if printed := skillcommandstest.RunInTerminal(t, check, "", token); printed != notACustomcodeShell {
 		t.Errorf("without the URL the check printed %q; want %q", printed, notACustomcodeShell)
 	}
-	if printed := skillcommands.RunInTerminal(t, check, serverURL, ""); printed != notACustomcodeShell {
+	if printed := skillcommandstest.RunInTerminal(t, check, serverURL, ""); printed != notACustomcodeShell {
 		t.Errorf("without the token the check printed %q; want %q", printed, notACustomcodeShell)
 	}
 }
@@ -227,7 +227,7 @@ func TestTheSkillCommandsCreateAndListInTheProjectAndTheGlobalNotebook(t *testin
 
 func TestAnItemPrintedByASkillCommandHasExactlyTheFieldsTheSkillNames(t *testing.T) {
 	commands := commandsOfTheNotebookSkill(t)
-	sentence := skillItemFields.FindStringSubmatch(skillcommands.SkillText(t, notebookSkill))
+	sentence := skillItemFields.FindStringSubmatch(skillcommandstest.SkillText(t, notebookSkill))
 	if sentence == nil {
 		t.Fatal("the skill no longer names the fields of an item")
 	}
@@ -288,7 +288,7 @@ func TestTheSkillCommandsReplaceToggleAndDeleteTheItemTheyName(t *testing.T) {
 		t.Fatalf("the commands answered items %d and %d; want %d", replaced.ID, done.ID, todo.ID)
 	}
 
-	documentedAnswer := skillDeleteAnswer.FindStringSubmatch(skillcommands.SkillText(t, notebookSkill))
+	documentedAnswer := skillDeleteAnswer.FindStringSubmatch(skillcommandstest.SkillText(t, notebookSkill))
 	if documentedAnswer == nil {
 		t.Fatal("the skill no longer says what a delete returns")
 	}

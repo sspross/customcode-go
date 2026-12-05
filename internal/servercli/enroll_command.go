@@ -23,7 +23,7 @@ var machineNameSetting = setting.Setting{
 
 var errNoMachineName = errors.New("no Machine name given: pass --" + machineNameSetting.Flag)
 
-func enrollCommandCommand() cli.Command {
+func enrollCommandSubcommand() cli.Command {
 	return cli.Command{
 		Name:     enrollCommandName,
 		Summary:  "print the one-time command that enrolls a Machine, as the enroll dialog shows it",
@@ -37,7 +37,7 @@ func runEnrollCommand(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "customcode %s: %v\n", enrollCommandName, err)
 		return exitCode
 	}
-	flags := enrollCommandCommand().Flags(programName, stderr)
+	flags := enrollCommandSubcommand().Flags(programName, stderr)
 	if err := flags.Parse(args); err != nil {
 		return usageExitCode
 	}

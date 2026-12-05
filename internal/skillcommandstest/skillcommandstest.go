@@ -1,4 +1,4 @@
-package skillcommands
+package skillcommandstest
 
 import (
 	"context"

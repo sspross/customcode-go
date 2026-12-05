@@ -7,7 +7,7 @@ func Commands() []cli.Command {
 		serveCommand(),
 		setupLinkCommand(),
 		resetPasswordCommand(),
-		enrollCommandCommand(),
+		enrollCommandSubcommand(),
 		tailscaleCommand(),
 		cli.VersionCommand(),
 	}

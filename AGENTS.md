@@ -65,6 +65,7 @@ A red check is fixed at its cause: keep every test, keep every hook (`--no-verif
 - **Code carries no comments**, in Go, TypeScript and TSX, tests included. A reason goes into a name, a test that fails when the reason is violated, `GLOSSARY.md`, `docs/architecture/` or an ADR. Allowed in Go: `//go:<name> ...` directives, `//nolint:<linter> // <reason>` in exactly that form, and the `// Code generated ... DO NOT EDIT.` header as the first line of a generated file.
 - Tests live in the external `_test` package and compare against typed-out expected values.
 - Units go into names: `timeoutSeconds`, `maxSizeMB`.
+- A new package is named for what it holds, in one lowercase word run together. The Outpost's half of a feature starts with `outpost` (`outpostdrop`, `outposttunnel`) and the server's half carries the feature's name (`filedrop`, `editortunnel`); a package of test helpers ends in `test` (`apitest`, `skilltest`, `skillcommandstest`). The pairs that predate this (`repowatch` and `repostatus`, `osupdatewarning` and `osupdates`, `agentstatus` and `agentstate`) keep their names.
 - Errors are wrapped with `%w`. Outside tests, commands and requests carry a context (`exec.CommandContext`).
 - Settings are flags and `CUSTOMCODE_*` environment variables.
 - Libraries are decided: `net/http` ServeMux, `github.com/coder/websocket`, `github.com/creack/pty`, `modernc.org/sqlite`. Another dependency needs a reason the standard library cannot meet.
