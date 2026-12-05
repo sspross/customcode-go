@@ -98,9 +98,10 @@ test("a file dropped onto a Terminal lands on the Machine and its path waits at 
   await typeAtThePrompt(page, "cat ");
   await dropAFileOntoTheTerminal(page);
 
-  await expect.poll(() => filesDroppedOnto(machine)).toHaveLength(1);
+  await expect
+    .poll(() => filesDroppedOnto(machine))
+    .toEqual([expect.stringMatching(STAMPED_REMOTE_NAME)]);
   const [remoteName] = filesDroppedOnto(machine);
-  expect(remoteName).toMatch(STAMPED_REMOTE_NAME);
   const landedPath = join(machine.home, DROP_DIRECTORY_UNDER_HOME, remoteName);
   expect(readFileSync(landedPath, "utf8")).toBe(DROPPED_CONTENT);
   await expect

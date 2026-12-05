@@ -23,6 +23,9 @@ the latest release is supported.
   still applying its config, and say so. Before, a click in those first moments was
   refused with an error, right after enrolling a Machine. A failed apply is named in
   the same place.
+- A Machine enrolled from the command line (`customcode enroll-command`, or the install
+  script's own enroll step) appears in a browser that is already open. Before, it
+  showed only after a reload.
 - Stopping an Outpost that runs in the foreground ends an Editor Tunnel login that is
   still waiting. Before, the `code` process stayed until its 15 minute limit.
 - The enroll command, in the dialog and from `customcode enroll-command`, fails when
