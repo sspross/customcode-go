@@ -1,6 +1,7 @@
-package main
+package main_test
 
 import (
+	docgen "github.com/sspross/customcode-go/internal/docgen"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,29 +10,30 @@ import (
 )
 
 func TestEveryRegisteredPageIsUpToDate(t *testing.T) {
+	pages := docgen.Pages()
 	if len(pages) == 0 {
 		t.Fatal("no page is registered")
 	}
 	for _, each := range pages {
-		current, err := os.ReadFile(filepath.Join("..", "..", each.path))
+		current, err := os.ReadFile(filepath.Join("..", "..", each.Path))
 		if err != nil {
-			t.Errorf("%s: %v", each.path, err)
+			t.Errorf("%s: %v", each.Path, err)
 			continue
 		}
-		regenerated, err := each.regenerate(string(current))
+		regenerated, err := each.Regenerate(string(current))
 		if err != nil {
-			t.Errorf("%s: %v", each.path, err)
+			t.Errorf("%s: %v", each.Path, err)
 			continue
 		}
 		if regenerated != string(current) {
-			t.Errorf("%s differs from its source in code; run `make docs`", each.path)
+			t.Errorf("%s differs from its source in code; run `make docs`", each.Path)
 		}
 	}
 }
 
 func TestThePagesThatShowTheHarnessTableAreRegistered(t *testing.T) {
 	for _, path := range []string{"docs/harnesses.md", "README.md"} {
-		if !slices.ContainsFunc(pages, func(each page) bool { return each.path == path }) {
+		if !slices.ContainsFunc(docgen.Pages(), func(each docgen.Page) bool { return each.Path == path }) {
 			t.Errorf("%s is not registered", path)
 		}
 	}

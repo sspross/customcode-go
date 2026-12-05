@@ -1,7 +1,8 @@
-package outpostpty
+package outpostpty_test
 
 import (
 	"errors"
+	"github.com/sspross/customcode-go/internal/outpostpty"
 	"os/exec"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func startSleeper(t *testing.T) *exec.Cmd {
 func TestWatchProcessExitCallsBackOnceTheProcessIsKilled(t *testing.T) {
 	sleeper := startSleeper(t)
 	exited := make(chan struct{})
-	stop, err := watchProcessExit(sleeper.Process.Pid, func() { close(exited) })
+	stop, err := outpostpty.WatchProcessExit(sleeper.Process.Pid, func() { close(exited) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestWatchProcessExitCallsBackOnceTheProcessIsKilled(t *testing.T) {
 func TestAStoppedWatchNeverCallsBack(t *testing.T) {
 	sleeper := startSleeper(t)
 	exited := make(chan struct{})
-	stop, err := watchProcessExit(sleeper.Process.Pid, func() { close(exited) })
+	stop, err := outpostpty.WatchProcessExit(sleeper.Process.Pid, func() { close(exited) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +79,12 @@ func TestWatchingAProcessThatIsGoneSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stop, err := watchProcessExit(short.Process.Pid, func() {})
+	stop, err := outpostpty.WatchProcessExit(short.Process.Pid, func() {})
 
-	if !errors.Is(err, errProcessGone) {
+	if !errors.Is(err, outpostpty.ErrProcessGone) {
 		if err == nil {
 			stop()
 		}
-		t.Fatalf("got %v, want %v", err, errProcessGone)
+		t.Fatalf("got %v, want %v", err, outpostpty.ErrProcessGone)
 	}
 }
