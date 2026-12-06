@@ -14,7 +14,9 @@ const (
 	readmePage                = "README.md"
 	readmeInstallCommand      = "curl -fsSL " + installRepository + "/releases/latest/download/install.sh | sh"
 	readmePinnedCommand       = "curl -fsSL " + installRepository + "/releases/download/v<version>/install.sh | sh -s -- --version <version>"
+	readmeUninstallCommand    = readmeInstallCommand + " -s -- --uninstall"
 	readmePinnedVersion       = "1.2.3-rc.1"
+	lineEnd                   = "\n"
 	readmeServerCLIPrefix     = "sudo -u customcode " + installedBinary + " "
 	readmeDataDirectory       = "/var/lib/customcode"
 	readmeEnrollCommandPrefix = readmeServerCLIPrefix + "enroll-command "
@@ -60,7 +62,7 @@ func onlyLineStartingWith(t *testing.T, path, prefix string) string {
 	t.Helper()
 	var found []string
 	for line := range strings.SplitSeq(readFromTheRepository(t, path), "\n") {
-		if strings.HasPrefix(line, prefix) {
+		if strings.HasPrefix(line+lineEnd, prefix) {
 			found = append(found, line)
 		}
 	}
@@ -91,19 +93,17 @@ func TestTheReadmeKeepsItsOutlineAndHasNoOtherSection(t *testing.T) {
 	}
 }
 
-func TestTheReadmeTryOutCommandsAreTheOnesTheInstallPageDocuments(t *testing.T) {
-	for _, prefix := range []string{documentedRunPrefix, documentedExecPrefix} {
-		inReadme := onlyLineStartingWith(t, readmePage, prefix)
-		onInstallPage := onlyLineStartingWith(t, installPage, prefix)
-		if inReadme != onInstallPage {
-			t.Errorf("%s: %q, %s runs %q", readmePage, inReadme, installPage, onInstallPage)
+func TestTheReadmeUninstallCommandIsTheOneTheInstallPageDocuments(t *testing.T) {
+	for _, page := range []string{readmePage, installPage} {
+		if documented := onlyLineStartingWith(t, page, readmeInstallCommand+" -s"); documented != readmeUninstallCommand {
+			t.Errorf("%s: %q, want %q", page, documented, readmeUninstallCommand)
 		}
 	}
 }
 
 func TestTheReadmeInstallCommandsAreTheOnesTheInstallScriptAccepts(t *testing.T) {
 	commands := []string{
-		onlyLineStartingWith(t, readmePage, "curl -fsSL "+installRepository+"/releases/latest/"),
+		onlyLineStartingWith(t, readmePage, readmeInstallCommand+lineEnd),
 		onlyLineStartingWith(t, readmePage, "curl -fsSL "+installRepository+"/releases/download/"),
 	}
 	if want := []string{readmeInstallCommand, readmePinnedCommand}; !slices.Equal(commands, want) {

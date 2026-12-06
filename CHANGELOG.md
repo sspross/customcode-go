@@ -17,6 +17,19 @@ the latest release is supported.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- There is no container image any more. A server that runs from
+  `ghcr.io/sspross/customcode-go` gets no newer image: install the server with the
+  install script on a Linux host with systemd and move the data directory out of the
+  volume `customcode-data` into `/var/lib/customcode`, owned by the `customcode` user.
+
+### Removed
+
+- The container image of the server and the container try-out. The install script is
+  the one supported way to install the server; the plain binary stays for manual
+  installs.
+
 ### Fixed
 
 - "Open a Terminal" and a pane's split wait while a Machine that just connected is
@@ -63,6 +76,10 @@ the latest release is supported.
 
 ### Added
 
+- The install script uninstalls: `install.sh --uninstall` removes the Outpost of the
+  user who runs it, the systemd unit with its drop-ins, the binary, the `customcode`
+  user and the data directory. It lists what it removes and asks first; the default is
+  no, and without a terminal it needs `--yes`.
 - The user pages: `docs/install.md` (install script, plain binary, container, checking
   a download, the setup link, uninstall), `docs/network.md` (the three ways to reach
   the server, the URL, certificate files, changing the URL), `docs/machines.md`

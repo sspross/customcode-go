@@ -9,6 +9,7 @@ unit_name=customcode.service
 unit_path=/etc/systemd/system/$unit_name
 default_port=8000
 health_wait_seconds=30
+outpost_binary_in_home=.customcode/outpost/outpost
 
 fail() {
 	echo "customcode: $*" >&2
@@ -17,6 +18,7 @@ fail() {
 
 usage() {
 	echo "usage: install.sh [--version <version>]" >&2
+	echo "       install.sh --uninstall [--yes]" >&2
 	exit 2
 }
 
@@ -236,8 +238,73 @@ print_setup_link() {
 	echo "  $setup_link"
 }
 
+uninstall() {
+	outpost_binary=${HOME:-}/$outpost_binary_in_home
+	remove_outpost=no
+	if ! is_root && [ -x "$outpost_binary" ]; then
+		remove_outpost=yes
+	fi
+	service_user_exists=no
+	if id -u "$service_user" >/dev/null 2>&1; then
+		service_user_exists=yes
+	fi
+	if [ "$remove_outpost" = no ] && [ "$service_user_exists" = no ] && [ ! -e "$binary_path" ] &&
+		[ ! -e "$unit_path" ] && [ ! -e "$unit_path.d" ] && [ ! -e "$data_directory" ]; then
+		echo "customcode is not installed on this host; nothing was removed."
+		return 0
+	fi
+
+	echo "This removes customcode from this host${sudo_prefix:+, the server with sudo}:"
+	if [ "$remove_outpost" = yes ]; then
+		echo "  - the Outpost of $(id -un), with its service and what customcode wrote into this home"
+	fi
+	echo "  - the systemd unit $unit_path with its drop-ins"
+	echo "  - the binary $binary_path"
+	echo "  - the system user $service_user and its data directory $data_directory: the database"
+	echo "    with your account, the Rucksack, the Notebook and the backups"
+	if [ "$assume_yes" = no ]; then
+		has_terminal ||
+			fail "there is no terminal to ask on, so nothing was removed; pass --yes to remove without the question"
+		ask "Remove all of it? [y/N]"
+		case "$answer" in
+		y | Y | yes | Yes | YES) ;;
+		*)
+			echo "Nothing was removed."
+			return 0
+			;;
+		esac
+	fi
+
+	if [ "$remove_outpost" = yes ]; then
+		"$outpost_binary" uninstall ||
+			fail "the Outpost was not removed completely, so the server was left as it is; fix the cause above and run this again"
+	fi
+	if systemctl cat "$unit_name" >/dev/null 2>&1; then
+		as_root systemctl disable --quiet --now "$unit_name"
+	fi
+	as_root rm -f "$unit_path"
+	as_root rm -rf "$unit_path.d"
+	as_root systemctl daemon-reload
+	as_root rm -f "$binary_path"
+	if [ "$service_user_exists" = yes ]; then
+		as_root userdel "$service_user"
+	fi
+	as_root rm -rf "$data_directory"
+
+	echo "customcode is removed from this host."
+	echo "An Outpost on another Machine, or of another user of this host, is removed there with:"
+	echo "  ~/$outpost_binary_in_home uninstall"
+	if command -v tailscale >/dev/null 2>&1; then
+		echo "If 'tailscale serve' carried the server, switch that off the way it printed when it"
+		echo "started; for a default setup:"
+		echo "  ${sudo_prefix}tailscale serve --https=443 off"
+	fi
+}
+
 main() {
 	pinned_version=""
+	action=install
+	assume_yes=no
 	while [ $# -gt 0 ]; do
 		case "$1" in
 		--version)
@@ -245,33 +312,50 @@ main() {
 			pinned_version=${2#v}
 			shift 2
 			;;
+		--uninstall)
+			action=uninstall
+			shift
+			;;
+		--yes)
+			assume_yes=yes
+			shift
+			;;
 		*) usage ;;
 		esac
 	done
 	case "$pinned_version" in
 	*[!0-9A-Za-z.+-]*) fail "not a version: $pinned_version" ;;
 	esac
+	if [ "$action" = uninstall ]; then
+		[ -z "$pinned_version" ] || usage
+	elif [ "$assume_yes" = yes ]; then
+		usage
+	fi
 
 	system=$(uname -s)
 	machine=$(uname -m)
 	[ "$system" = Linux ] ||
-		fail "this script installs on Linux with systemd; on $system use the container image or a release binary from $repository/releases"
+		fail "this script installs on Linux with systemd; the server does not run on $system"
 	case "$machine" in
 	x86_64 | amd64) arch=amd64 ;;
 	aarch64 | arm64) arch=arm64 ;;
 	*) fail "unsupported processor $machine (supported: x86_64 and arm64)" ;;
 	esac
-	command -v curl >/dev/null 2>&1 || fail "curl is needed and was not found"
-	command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
-		fail "sha256sum or shasum is needed to verify the download and neither was found"
 	unit_environment=$(systemctl show --property=Environment --value "$unit_name" 2>/dev/null) ||
-		fail "systemd does not run this host; use the container image or a release binary from $repository/releases"
+		fail "systemd does not run this host; the plain binary from $repository/releases runs without it"
 	if is_root; then
 		sudo_prefix=""
 	else
 		command -v sudo >/dev/null 2>&1 || fail "sudo is needed and was not found; run this script as root instead"
 		sudo_prefix="sudo "
 	fi
+	if [ "$action" = uninstall ]; then
+		uninstall
+		return 0
+	fi
+	command -v curl >/dev/null 2>&1 || fail "curl is needed and was not found"
+	command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
+		fail "sha256sum or shasum is needed to verify the download and neither was found"
 
 	port=$(unit_setting CUSTOMCODE_PORT)
 	port=${port:-$default_port}

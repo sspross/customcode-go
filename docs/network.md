@@ -9,7 +9,7 @@ Three ways are supported:
 
 | Way | For | Certificate | Phone | Outposts on other Machines |
 | --- | --- | --- | --- | --- |
-| [localhost or an SSH forward](#localhost-or-an-ssh-forward) | the try-out, and the first minutes of an install | not needed | no | no, the server's own host only |
+| [localhost or an SSH forward](#localhost-or-an-ssh-forward) | the plain binary, and the first minutes of an install | not needed | no | no, the server's own host only |
 | [The host's Tailscale](#tailscale) | recommended for the always-on box | built in | yes | yes |
 | [Your own domain plus a certificate](#your-own-domain-plus-a-certificate) | any other private network: WireGuard, a LAN, NetBird, ZeroTier | from your ACME client | yes | yes |
 
@@ -59,8 +59,8 @@ this line with your user and host filled in while the URL is unset.
   `localhost` that leads to the server. The enroll dialog says so beside the command
   while the URL is localhost. It does not block the command.
 
-This is the way of the try-out. For an always-on box it is the state right after the
-install, until you pick one of the next two.
+For an always-on box this is the state right after the install, until you pick one of
+the next two.
 
 ## Tailscale
 
@@ -109,9 +109,6 @@ Notes:
   shows it first, and restarts the server after it.
 - With the plain binary, run `customcode tailscale --data-dir <dir>` as a user who may
   run `tailscale serve` and may write the data directory, then restart the server.
-- The container image holds no `tailscale` program. Run
-  `tailscale serve --bg http://127.0.0.1:8000` on the host yourself and start the
-  container with `--env CUSTOMCODE_URL=https://<node name>`.
 
 To turn it off, switch the proxy off the way `tailscale serve` printed when it started
 (for a default setup, `sudo tailscale serve --https=443 off`), and change the URL as
@@ -179,9 +176,6 @@ leave the listen address alone. The proxy must:
 - pass the `Origin` header through unchanged;
 - send `X-Forwarded-Proto: https`, which the server reads to mark its cookies as
   secure.
-
-This is also how the container form is carried to a private network: the published
-port stays on `127.0.0.1` and the proxy runs on the host.
 
 ## Plain http on a private address
 

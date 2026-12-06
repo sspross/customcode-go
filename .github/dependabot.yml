@@ -7,7 +7,7 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: "docker"
-    directory: "/"
+    directory: "/scripts/install-test"
     schedule:
       interval: "weekly"
     cooldown:

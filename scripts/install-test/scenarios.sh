@@ -5,6 +5,7 @@ set -eu
 test_directory=/opt/install-test
 repository=https://github.com/sspross/customcode-go
 install_command="curl -fsSL $repository/releases/latest/download/install.sh | sh"
+uninstall_command=$(cat "$test_directory/documented-uninstall.sh")
 binary=/usr/local/bin/customcode
 data_directory=/var/lib/customcode
 unit=customcode.service
@@ -123,6 +124,28 @@ host_is_a_connected_machine() {
 	curl -fsS -b "$cookies" "http://localhost:$1/api/machines" | grep -q '"connected":true'
 }
 
+uninstall_on_terminal() {
+	typed=$1
+	if printf '%s' "$typed" | as_tester script -qec "$uninstall_command" /dev/null >"$output.raw" 2>&1; then
+		status=0
+	else
+		status=$?
+	fi
+	tr -d '\r' <"$output.raw" >"$output"
+	show_output
+}
+
+require_no_server_left() {
+	! systemctl is-active --quiet "$unit" || fail "$unit still runs"
+	! systemctl cat "$unit" >/dev/null 2>&1 || fail "systemd still knows $unit"
+	! pgrep -u customcode >/dev/null 2>&1 || fail "a process of customcode is left"
+	! id -u customcode >/dev/null 2>&1 || fail "the user customcode is left"
+	! getent group customcode >/dev/null || fail "the group customcode is left"
+	for left in "$binary" "$data_directory" "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.d"; do
+		[ ! -e "$left" ] || fail "$left is left"
+	done
+}
+
 scenario_fresh_then_upgrade() {
 	echo "  a tampered binary"
 	install_on_terminal "y
@@ -167,6 +190,33 @@ scenario_fresh_then_upgrade() {
 	echo "  a run pinned to the pre-release"
 	install_without_terminal " -s -- --version 0.3.0-rc.1"
 	require_running_server 0.3.0-rc.1 8000
+
+	echo "  the uninstall command of docs/install.md, answering no"
+	uninstall_on_terminal "n
+"
+	[ "$status" -eq 0 ] || fail "the uninstall exited $status"
+	shown "Remove all of it? [y/N]" || fail "the question was not asked"
+	shown "Nothing was removed." || fail "the no was not confirmed"
+	server_answers_on 8000 || fail "the server is gone after a no"
+	outpost_runs_as_tester || fail "the Outpost is gone after a no"
+	passed "a no removes nothing"
+
+	echo "  the same command, answering yes"
+	uninstall_on_terminal "y
+"
+	[ "$status" -eq 0 ] || fail "the uninstall exited $status"
+	shown "the Outpost of tester" || fail "the Outpost was not named"
+	require_no_server_left
+	! pgrep -u tester -f 'outpost/outpost' >/dev/null 2>&1 || fail "an Outpost process of tester is left"
+	left=$(cd /home/tester && find .customcode .config/systemd/user -type f 2>/dev/null || true)
+	[ -z "$left" ] || fail "files are left in the home of tester: $left"
+	passed "no server, no unit, no user, no data directory and no Outpost are left"
+
+	echo "  the same command once more"
+	uninstall_on_terminal ""
+	[ "$status" -eq 0 ] || fail "the uninstall exited $status"
+	shown "customcode is not installed on this host; nothing was removed." || fail "the empty host was not named"
+	passed "a second run finds nothing to remove"
 }
 
 scenario_no_terminal() {
@@ -238,19 +288,21 @@ scenario_as_root() {
 	grep -q 'http://localhost:8000/accounts/setup/' "$output" || fail "no setup link"
 	passed "installed without sudo, enrolled nothing, printed the setup link"
 
-	echo "  the uninstall lines of docs/install.md"
+	echo "  the uninstall command of docs/install.md by root, without a terminal"
 	mkdir -p "/etc/systemd/system/$unit.d"
 	printf '[Service]\nEnvironment=CUSTOMCODE_PORT=8000\n' >"/etc/systemd/system/$unit.d/override.conf"
-	sh -eu "$test_directory/documented-uninstall.sh" >"$output" 2>&1 || fail "a documented uninstall line failed"
+	if setsid -w sh -c "$uninstall_command" </dev/null >"$output" 2>&1; then
+		fail "the uninstall ran without a terminal and without --yes"
+	fi
 	show_output
-	! systemctl is-active --quiet "$unit" || fail "$unit still runs"
-	! systemctl cat "$unit" >/dev/null 2>&1 || fail "systemd still knows $unit"
-	! pgrep -u customcode >/dev/null 2>&1 || fail "a process of customcode is left"
-	! id -u customcode >/dev/null 2>&1 || fail "the user customcode is left"
-	! getent group customcode >/dev/null || fail "the group customcode is left"
-	for left in "$binary" "$data_directory" "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.d"; do
-		[ ! -e "$left" ] || fail "$left is left"
-	done
+	shown "pass --yes to remove without the question" || fail "the refusal does not name --yes"
+	server_answers_on 8000 || fail "the server is gone after the refusal"
+	passed "without a terminal nothing is removed"
+
+	echo "  the same command with --yes"
+	setsid -w sh -c "$uninstall_command --yes" </dev/null >"$output" 2>&1 || fail "the uninstall failed"
+	show_output
+	require_no_server_left
 	passed "no unit, no binary, no user and no data directory are left"
 }
 

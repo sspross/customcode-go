@@ -42,24 +42,13 @@ Stop the server, download the new binary and check it as in
 [install.md](install.md#run-the-plain-binary), then start it with the same
 `--data-dir`.
 
-### Container
-
-Pull the image, remove the container and run the `docker run` line of
-[install.md](install.md#try-it-in-a-container) again. The data is in the volume
-`customcode-data` and stays.
-
-```
-docker pull ghcr.io/sspross/customcode-go:latest
-docker rm --force customcode
-```
-
 ## The database
 
 - Migrations are part of the server and run when it starts. Any older version upgrades
   directly to any newer one; no release has to be installed in between.
 - **Backup.** Before a migration actually runs, the server copies the database into
   `backups/` inside the data directory: `/var/lib/customcode/backups/` under the install
-  script, the same path inside the volume for the container. The file is named
+  script. The file is named
   `customcode-<UTC time>-<version>.db`, where the version is the one that last wrote
   the database. A start with nothing to migrate makes no backup. The newest three
   backups are kept; older ones are deleted.

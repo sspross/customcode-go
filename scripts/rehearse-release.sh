@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rehearses a published release the way a user meets it, in throwaway containers only:
-# a fresh box with systemd, the container try-out with its "Remove it" steps, and an
-# upgrade in place from an older release. Nothing is installed on the machine running this.
+# a fresh box with systemd and an upgrade in place from an older release. Nothing is
+# installed on the machine running this.
 #
 #   RELEASE=0.1.0-rc.2 FIRST=0.1.0-rc.1 sh scripts/rehearse-release.sh
 #
@@ -17,7 +17,7 @@ RELEASE="${RELEASE:-}"
 FIRST="${FIRST:-}"
 LATER="${LATER:-999.0.0}"
 RELEASE_FILES_DIR="${RELEASE_FILES_DIR:-}"
-PARTS="${PARTS:-fresh_box try_out upgrade_in_place}"
+PARTS="${PARTS:-fresh_box upgrade_in_place}"
 prefix="${REHEARSAL_PREFIX:-customcode-rehearsal}"
 github_repository=sspross/customcode-go
 boot_wait_seconds=60
@@ -30,17 +30,13 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 box_image=$prefix-box
-tryout_image=$prefix-tryout:$RELEASE
-tryout_container=$prefix-tryout
-tryout_volume=$prefix-tryout-data
-boxes="$prefix-fresh $prefix-vm $prefix-upgrade"
+boxes="$prefix-fresh $prefix-upgrade"
 
 cleanup() {
-	for name in $boxes $tryout_container; do
+	for name in $boxes; do
 		"$DOCKER" rm --force --volumes "$name" >/dev/null 2>&1 || true
 	done
-	"$DOCKER" volume rm "$tryout_volume" >/dev/null 2>&1 || true
-	"$DOCKER" image rm "$tryout_image" "$box_image" >/dev/null 2>&1 || true
+	"$DOCKER" image rm "$box_image" >/dev/null 2>&1 || true
 	rm -rf "$work"
 }
 trap cleanup EXIT
@@ -183,38 +179,6 @@ fresh_box() {
 	"$DOCKER" rm --force --volumes "$box" >/dev/null
 }
 
-try_out() {
-	vm=$prefix-vm
-	echo "try-out: an image built from the released binary of v$RELEASE, server container and Outpost in one stand-in for a VM"
-	"$DOCKER" build --quiet --file "$root/Dockerfile" --build-arg VERSION="$RELEASE" --tag "$tryout_image" \
-		"$work/files/releases/v$RELEASE" >/dev/null
-	[ "$("$DOCKER" run --rm "$tryout_image" version)" = "$RELEASE" ] || fail "the image does not hold $RELEASE"
-	start_box "$vm"
-	"$DOCKER" run --detach --name "$tryout_container" --volume "$tryout_volume:/var/lib/customcode" \
-		--network "container:$vm" "$tryout_image" >/dev/null
-	in_box "$vm" wait_until curl -fsS -o /dev/null http://localhost:8000/healthz ||
-		fail "the server does not answer on localhost:8000"
-	setup_link=$("$DOCKER" logs "$tryout_container" 2>&1 | sed -n 's/^setup link: //p' | tail -n 1)
-	[ -n "$setup_link" ] || fail "no setup link in the container log"
-	ok "the container log holds the setup link"
-	in_browser try_out "$vm" 8000 "$setup_link" || fail "the browser part failed"
-	"$DOCKER" exec "$tryout_container" customcode enroll-command --name laptop 2>/dev/null |
-		grep -q "/outpost/install.sh.* enroll http://localhost:8000 " ||
-		fail "docker exec ... enroll-command did not print the command"
-	ok "docker exec ... enroll-command prints the command too"
-
-	echo "try-out: Remove it"
-	in_box "$vm" tester_runs "\$HOME/.customcode/outpost/outpost uninstall" | indented
-	left=$("$DOCKER" exec "$vm" sh -c 'cd /home/tester && find .customcode .gemini .config/systemd/user -type f 2>/dev/null; pgrep -u tester -fa outpost/outpost; true')
-	[ -z "$left" ] || fail "the uninstall left: $left"
-	ok "no file of customcode in the home directory, no unit file, no Outpost process"
-	"$DOCKER" rm --force "$tryout_container" >/dev/null
-	"$DOCKER" volume rm "$tryout_volume" >/dev/null
-	"$DOCKER" image rm "$tryout_image" >/dev/null
-	ok "container, volume and image removed"
-	"$DOCKER" rm --force --volumes "$vm" >/dev/null
-}
-
 upgrade_in_place() {
 	box=$prefix-upgrade
 	log=$work/upgrade.log
@@ -264,8 +228,8 @@ upgrade_in_place() {
 prepare
 for part in $PARTS; do
 	case "$part" in
-	fresh_box | try_out | upgrade_in_place) "$part" ;;
-	*) fail "unknown part: $part (fresh_box, try_out, upgrade_in_place)" ;;
+	fresh_box | upgrade_in_place) "$part" ;;
+	*) fail "unknown part: $part (fresh_box, upgrade_in_place)" ;;
 	esac
 done
 echo "the rehearsal of v$RELEASE passed"

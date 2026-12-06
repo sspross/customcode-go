@@ -52,8 +52,8 @@ echo "tampered" >>"$work/files/releases/v$tampered_version/customcode-linux-$arc
 cp "$root/scripts/install-test/scenarios.sh" "$work/files/scenarios.sh"
 awk '/^## /{ in_section = ($0 == "## Uninstall") } in_section && /^```/{ in_block = !in_block; next } in_section && in_block' \
 	"$root/docs/install.md" >"$work/files/documented-uninstall.sh"
-[ -s "$work/files/documented-uninstall.sh" ] || {
-	echo "docs/install.md has no commands under \"## Uninstall\"" >&2
+[ "$(wc -l <"$work/files/documented-uninstall.sh")" -eq 1 ] || {
+	echo "docs/install.md does not have exactly one command under \"## Uninstall\"" >&2
 	exit 1
 }
 "$DOCKER" build --quiet --tag "$IMAGE" "$root/scripts/install-test" >/dev/null

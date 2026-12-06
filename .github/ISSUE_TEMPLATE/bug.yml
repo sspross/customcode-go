@@ -30,7 +30,6 @@ body:
       options:
         - Install script
         - Plain binary
-        - Container image
     validations:
       required: true
   - type: input
