@@ -44,7 +44,6 @@ var (
 	documentedServerPrefixes = []string{
 		"sudo -u customcode /usr/local/bin/customcode ",
 		"sudo /usr/local/bin/customcode ",
-		"docker exec customcode customcode ",
 		"./customcode-linux-amd64 ",
 	}
 	serverSettingsOfTheEnvironment = []string{
@@ -58,7 +57,6 @@ var (
 		"Continue? [y/N]",
 	}
 	exampleOutputLines = []string{
-		"setup link: http://localhost:8000/accounts/setup/<token>",
 		"[Service]",
 	}
 )
@@ -108,8 +106,8 @@ type documentedFacts struct {
 	downloadPrefix       string
 	releaseFiles         []string
 	namesOnAnInstalled   []string
+	uninstallCommand     string
 	forwardLine          *regexp.Regexp
-	dockerLines          []string
 }
 
 func factsBehindTheUserPages(t *testing.T) documentedFacts {
@@ -119,7 +117,7 @@ func factsBehindTheUserPages(t *testing.T) documentedFacts {
 		t.Fatalf("scripts/install.sh downloads from %s, want %s", repository, installRepository)
 	}
 	script := pageText(t, "scripts/install.sh")
-	for _, needed := range []string{"\t\t--version)\n", `echo "  ssh -L $port:localhost:$port $(id -un)@$(uname -n)"`} {
+	for _, needed := range []string{"\t\t--version)\n", "\t\t--uninstall)\n", `echo "  ssh -L $port:localhost:$port $(id -un)@$(uname -n)"`} {
 		if !strings.Contains(script, needed) {
 			t.Fatalf("scripts/install.sh no longer holds %q, which the user pages document", needed)
 		}
@@ -135,21 +133,14 @@ func factsBehindTheUserPages(t *testing.T) documentedFacts {
 		installCommand: "curl -fsSL " + repository + "/releases/latest/download/install.sh | sh",
 		pinnedInstallCommand: "curl -fsSL " + repository +
 			"/releases/download/v<version>/install.sh | sh -s -- --version <version>",
-		downloadPrefix: "curl -fsSLO " + repository + "/releases/latest/download/",
-		releaseFiles:   strings.Fields(assets[1]),
+		uninstallCommand: "curl -fsSL " + repository + "/releases/latest/download/install.sh | sh -s -- --uninstall",
+		downloadPrefix:   "curl -fsSLO " + repository + "/releases/latest/download/",
+		releaseFiles:     strings.Fields(assets[1]),
 		namesOnAnInstalled: []string{
 			unitName, unitPath, unitPath + ".d",
 			installScriptFact(t, "binary_path"), installScriptFact(t, "data_directory"), installScriptFact(t, "service_user"),
 		},
 		forwardLine: regexp.MustCompile(`^ssh -L 8000:localhost:8000 <user>@server$`),
-		dockerLines: []string{
-			documentedCommand(t, documentedRunPrefix),
-			documentedEnrollCommand,
-			"docker rm --force customcode",
-			"docker volume rm customcode-data",
-			"docker image rm " + documentedImage,
-			"docker pull " + documentedImage,
-		},
 	}
 }
 
@@ -360,10 +351,9 @@ func TestEveryCommandOnTheUserPagesIsOneTheCodeAccepts(t *testing.T) {
 				serverPrefix := slices.IndexFunc(documentedServerPrefixes, func(prefix string) bool { return strings.HasPrefix(line, prefix) })
 				setting := serverSettingVariables.FindStringSubmatch(line)
 				switch {
-				case slices.Contains(facts.dockerLines, line),
-					slices.Contains(exampleOutputLines, line),
+				case slices.Contains(exampleOutputLines, line),
 					slices.Contains(linesOfTheDocumentedTailscaleQuestion, line),
-					line == facts.installCommand, line == facts.pinnedInstallCommand,
+					line == facts.installCommand, line == facts.pinnedInstallCommand, line == facts.uninstallCommand,
 					facts.forwardLine.MatchString(line):
 				case serverPrefix >= 0:
 					assertTheServerAccepts(t, strings.TrimPrefix(line, documentedServerPrefixes[serverPrefix]))
@@ -380,8 +370,7 @@ func TestEveryCommandOnTheUserPagesIsOneTheCodeAccepts(t *testing.T) {
 				case line == "chmod +x customcode-linux-amd64":
 				case line == "sha256sum --ignore-missing -c SHA256SUMS":
 					assertChecksumCommandWorks(t, line)
-				case strings.HasPrefix(line, "sudo systemctl "), strings.HasPrefix(line, "sudo journalctl "),
-					strings.HasPrefix(line, "sudo rm "), strings.HasPrefix(line, "sudo userdel "):
+				case strings.HasPrefix(line, "sudo systemctl "), strings.HasPrefix(line, "sudo journalctl "):
 					if !facts.namesOnlyWhatTheInstallScriptMade(line) {
 						t.Errorf("the line names something scripts/install.sh does not make: %v", facts.namesOnAnInstalled)
 					}

@@ -313,3 +313,39 @@ func TestSBOMListsTheLinkedModulesAndIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestTheOneAttestationStepOfTheReleaseWorkflowRunsForAPublicRepositoryOnly(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(t), ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attestationSteps := 0
+	for _, step := range strings.Split(string(content), "\n      - ")[1:] {
+		if !strings.Contains(step, "uses: actions/attest@") {
+			continue
+		}
+		attestationSteps++
+		if !strings.Contains(step, "\n        if: ${{ !github.event.repository.private }}\n") {
+			t.Errorf("an attestation step would run in a private repository, where GitHub refuses it:\n%s", step)
+		}
+	}
+	if attestationSteps != 1 {
+		t.Errorf("release.yml has %d attestation steps, want the one for the binaries", attestationSteps)
+	}
+}
+
+func TestAReleaseHoldsNoContainerImageOfTheServer(t *testing.T) {
+	root := repositoryRoot(t)
+	if _, err := os.Stat(filepath.Join(root, "Dockerfile")); !os.IsNotExist(err) {
+		t.Errorf("the repository root holds a Dockerfile; ADR 0010 dropped the image of the server: %v", err)
+	}
+	workflow, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sign := range []string{"docker ", "packages: write"} {
+		if strings.Contains(string(workflow), sign) {
+			t.Errorf("release.yml holds %q; a release publishes binaries only", sign)
+		}
+	}
+}

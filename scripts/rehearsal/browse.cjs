@@ -1,6 +1,6 @@
 const net = require("node:net");
 const path = require("node:path");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const { chromium, expect } = require("@playwright/test");
 
 const OWNER = { username: "owner", password: "correct horse battery staple" };
@@ -25,14 +25,6 @@ function tunnelInto(container, port) {
     server.once("error", () => server.listen(0, "127.0.0.1", () => resolve(server)));
     server.listen(port, "127.0.0.1", () => resolve(server));
   });
-}
-
-function inBoxAsTester(container, commandLine) {
-  return execFileSync(
-    DOCKER,
-    ["exec", container, "sh", "/opt/rehearsal/in-box.sh", "tester_runs", commandLine],
-    { encoding: "utf8" },
-  );
 }
 
 function terminalText(page) {
@@ -131,23 +123,6 @@ const scenarios = {
     console.log(`  ok: the Outpost row reads "${await row.textContent()}"`);
   },
 
-  async try_out(page, origin, { setupLink, container }) {
-    await createAccount(page, origin, setupLink);
-    await expect(page.getByTestId("session-next-action")).toHaveText(/Enroll a Machine/);
-    console.log('  ok: the empty state names "Enroll a Machine" as the next action');
-    await page.getByTestId("session-next-action").click();
-    await page.getByLabel("Machine name").fill("laptop");
-    await page.getByRole("button", { name: "Create" }).click();
-    const command = (await page.getByTestId("install-command").textContent()) ?? "";
-    await expect(page.getByTestId("install-this-machine-only")).toBeVisible();
-    console.log(`  ok: the dialog shows ${command.replace(/--token \S+/, "--token <token>")}`);
-    console.log(inBoxAsTester(container, command).replace(/^/gm, "    | "));
-    await expect(page.getByTestId("enroll-connected")).toBeVisible({ timeout: 30000 });
-    await page.keyboard.press("Escape");
-    await expectConnectedMachine(page, "laptop");
-    await openATerminalInANewProject(page);
-  },
-
   async after_server_upgrade(page, origin, { machine }) {
     await logIn(page, origin);
     await expectConnectedMachine(page, machine);
@@ -193,7 +168,7 @@ async function main() {
   });
   let failed = false;
   try {
-    await scenarios[scenario](page, origin, { setupLink, machine, container });
+    await scenarios[scenario](page, origin, { setupLink, machine });
     if (foreign.length > 0) throw new Error(`requests left the origin: ${foreign.join(", ")}`);
     console.log("  ok: the browser asked no other host for anything");
   } catch (error) {

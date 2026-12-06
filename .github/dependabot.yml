@@ -7,7 +7,7 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: "docker"
-    directory: "/"
+    directory: "/scripts/install-test"
     schedule:
       interval: "weekly"
     cooldown:
@@ -33,4 +33,7 @@ updates:
     ignore:
       # openapi-typescript has a peer dependency on typescript ^5.
       - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # @types/node follows the Node version in web/.node-version.
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]

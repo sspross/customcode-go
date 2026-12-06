@@ -19,9 +19,8 @@
   checksums; an input built outside the recipe would be missing from the copies.
 - **The Outposts are built once** (`outpost.builds`) and copied into the release, so the file a user
   downloads from a release and the bytes inside the server are the same.
-- **A build that changes nothing leaves `internal/web/dist` alone.** Every `make build`, `make dist`
-  and `make image` starts with the SPA build, and a compile with the `spa` tag that ran beside one
-  found the directory missing or half written. The build (`web/scripts/build.mjs`) writes into a
+- **A build that changes nothing leaves `internal/web/dist` alone.** Every `make build` and `make dist`
+  starts with the SPA build, and a compile with the `spa` tag that ran beside one found the directory missing or half written. The build (`web/scripts/build.mjs`) writes into a
   directory of its own and renames it into place only when it differs from what is there; the rename
   fails when another build got there first, and the build then compares again.
 - **`make build` and `make dist` hold a lock from the Outpost builds to the server compile**

@@ -204,8 +204,7 @@ each package `RACE_TEST_TIMEOUT_MINUTES`, 30 by default; at `0.1.0-rc.2` the tes
 A failed run is repeated with "Re-run jobs" when its cause was outside the commit. A
 tag that needs another commit is deleted and pushed again only while no release
 exists for it; after that, the fix is a new version. A run that failed in the checks
-has published nothing, neither a release nor an image, so moving the tag is all there
-is to do:
+has published nothing, so moving the tag is all there is to do:
 
 ```
 git push --delete origin v<version>
@@ -224,7 +223,7 @@ tag is the first time `ci.yml` runs on a branch without a pull request, so a reh
 can fail in the checks before it reaches the release job.
 
 `0.1.0-rc.1` was cut this way from a branch, before anything was on `main`. Its
-release and image stay as the record of the first rebuild: a clean clone of the tag
+release stays as the record of the first rebuild: a clean clone of the tag
 on a Linux arm64 machine gave the `SHA256SUMS` that the amd64 runner published.
 
 `0.1.0-rc.2` was cut the same way, from the branch `ticket-48`. It is the first release
@@ -242,7 +241,7 @@ after five seconds on a stalled runner.
 the way a user meets it. Everything happens in throwaway containers; nothing is
 installed on the machine that runs it. It needs Docker with privileged containers,
 `gh` with access to the repository, and the Chromium of `make e2e.install`. It has
-three parts, and `PARTS="fresh_box try_out upgrade_in_place"` picks among them:
+two parts, and `PARTS="fresh_box upgrade_in_place"` picks among them:
 
 - **Fresh box.** A container that boots systemd, with a user who has `sudo`. The
   release's own `install.sh` installs the release's server and the user answers yes to
@@ -254,13 +253,6 @@ three parts, and `PARTS="fresh_box try_out upgrade_in_place"` picks among them:
   Outpost row reads "outdated" and the Upgrade confirmation counts one running Terminal;
   when its shell exits, the released Outpost replaces itself in place, in the same
   process, and keeps the released build as `outpost.previous`.
-- **Try-out.** The image is built from the released binary with the repository's
-  `Dockerfile`, because pulling the published image needs a token with `read:packages`.
-  The server container shares the network of a second systemd container, which stands
-  for the virtual machine of `docs/install.md`: setup link from the container log,
-  "Enroll a Machine" from the empty state, the dialog's command run by the user, a
-  Terminal. Then the "Remove it" steps, after which no file of customcode, no unit and
-  no Outpost process is left there, and container, volume and image are gone.
 - **Upgrade in place.** `FIRST` is installed under the same unit and data directory and
   gets a port in a systemd drop-in and an account. The install command for `RELEASE`
   must then answer on the kept port, accept the session opened before, and leave one
@@ -280,8 +272,7 @@ curl -fsSL https://github.com/sspross/customcode-go/releases/download/v<version>
 
 What the rehearsal does not reach, and what is checked by hand on real hardware before
 `0.1.0`: the download from GitHub itself, a real Tailscale node, macOS with its
-LaunchAgent, the architecture the rehearsing machine does not have, and a pull of the
-published image.
+LaunchAgent, and the architecture the rehearsing machine does not have.
 
 Do not run `make test` in the same checkout at the same time. Its dist tests run
 `make dist` there with a version of their own, and both write the Outpost builds that
@@ -308,95 +299,20 @@ hashes and detected licences, and the Go standard library with the toolchain ver
 It carries no timestamp and no serial number, so two runs on one commit give the same
 file. The file is generated for a release and is not checked in.
 
-## Container image
+## No container image
 
-The image holds the release binary and builds nothing itself. `Dockerfile` copies
-`customcode-linux-<arch>` out of the `dist/` directory, which is the build context, so
-the binary inside the image is the one listed in `SHA256SUMS`.
-The copy sets mode `0755`, so an image can also be built from a downloaded release
-binary, which arrives without the executable bit.
-
-What the image sets:
-
-- Base: `gcr.io/distroless/static-debian13:nonroot`, pinned by digest. It has CA
-  certificates, time zone data and `/tmp`, and no shell.
-- User: the numeric `65532:65532`, not root.
-- Data directory: `/var/lib/customcode`, owned by that user, mode `0700`, declared a
-  volume and set as `CUSTOMCODE_DATA_DIR`.
-- `CUSTOMCODE_LISTEN=0.0.0.0`. The binary's default stays `127.0.0.1`; inside a
-  container a published port could not reach that. The port is published to the
-  host's loopback instead: `--publish 127.0.0.1:8000:8000`.
-- Entry point `customcode`, default command `serve`. `docker run <image> version`
-  prints the version.
-
-To build and try it locally, for the host's architecture:
-
-```
-make image VERSION=<version>
-docker run --rm customcode:<version> version
-docker run --rm --volume customcode-data:/var/lib/customcode --publish 127.0.0.1:8000:8000 customcode:<version>
-```
-
-`IMAGE=<name:tag>` names the image and `IMAGE_PLATFORM=linux/amd64` or `linux/arm64`
-picks the other architecture.
-
-In a release, the `image` job of `release.yml` runs after the GitHub release exists.
-It:
-
-1. runs `make dist` again and fails unless its `SHA256SUMS` equals the one attached to
-   the release;
-2. builds one image for `linux/amd64` and `linux/arm64` and pushes it to
-   `ghcr.io/sspross/customcode-go` with `scripts/publish-image.sh`;
-3. attests the build provenance of the image digest and stores the attestation in the
-   registry.
-
-Tags: a stable version `1.2.3` is pushed as `1.2.3`, `1.2` and `latest`. A pre-release
-(`1.3.0-rc.1`) gets its exact tag only, so `latest` and `1.3` never point to one.
-`latest` is the stable release tagged last, so a patch for an older minor line moves
-it back; re-run the `image` job of the newest release afterwards.
-
-BuildKit's own provenance manifest is switched off (`--provenance=false`); the GitHub
-attestation is the one provenance statement.
-
-To check that an image holds the released binary:
-
-```
-container=$(docker create ghcr.io/sspross/customcode-go:<version>)
-docker cp "$container":/usr/local/bin/customcode customcode-from-image
-docker rm "$container"
-sha256sum customcode-from-image
-```
-
-The digest is the `customcode-linux-<arch>` line of the release's `SHA256SUMS`. To
-check the attestation:
-
-```
-gh attestation verify oci://ghcr.io/sspross/customcode-go:<version> --repo sspross/customcode-go
-```
-
-### The image while the repository is private
-
-The package `ghcr.io/sspross/customcode-go` is created private by the first push, and
-its visibility is separate from the repository's. While it is private, `docker pull`
-and the check above need a login whose token has the `read:packages` scope:
-
-```
-gh auth refresh --scopes read:packages
-gh auth token | docker login ghcr.io --username <user> --password-stdin
-```
-
-The token `gh auth login` gives by default lacks that scope: the login succeeds and
-the pull answers `denied`. The `image` job logs the pushed digest in its "Build and
-push the image" step, which is the only place to read it without that scope.
+A release holds no container image of the server
+([ADR 0010](adr/0010-no-container-image-of-the-server.md)). `0.1.0-rc.1` and
+`0.1.0-rc.2` pushed one to `ghcr.io/sspross/customcode-go`; that package stays private
+and gets no newer tag.
 
 ### Attestations while the repository is private
 
-GitHub offers attestations for a private repository on Enterprise plans only. Both
-attestation steps of `release.yml`, the one for the binaries and the one for the
-image, therefore run only when the repository is public
-(`!github.event.repository.private`) and are skipped otherwise. A release cut before
-publication, such as an `-rc`, succeeds and has checksums, SBOM, notices and the
-image, but no attestation, and `gh attestation verify` finds nothing for it. The
+GitHub offers attestations for a private repository on Enterprise plans only. The
+attestation step of `release.yml` therefore runs only when the repository is public
+(`!github.event.repository.private`) and is skipped otherwise. A release cut before
+publication, such as an `-rc`, succeeds and has checksums, SBOM and notices, but no
+attestation, and `gh attestation verify` finds nothing for it. The
 first release tagged after the repository is public is attested with no change to
 the workflow.
 
@@ -483,9 +399,6 @@ With a clean scan, change the visibility, then set what a public repository need
   gh api repos/sspross/customcode-go/private-vulnerability-reporting
   ```
 
-- Make the container package public, in the package's settings on GitHub ("Change
-  visibility"). It does not follow the repository, and until then nobody can pull the
-  image without a login. Confirm with `docker logout ghcr.io` and a pull.
 - Keep Discussions off; issues are the only support channel.
 - Keep GitHub's push block for commits that expose an email address on, in the
   account's email settings.

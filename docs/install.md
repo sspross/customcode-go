@@ -7,10 +7,8 @@ one command the server hands you; [machines.md](machines.md) covers it.
 
 | Form | For |
 | --- | --- |
-| [Container try-out](#try-it-in-a-container) | A first look on a laptop, macOS or Linux. Thrown away at the end. |
 | [Install script](#install-on-an-always-on-linux-box) | A Linux box with systemd that stays on. |
-| [Plain binary](#run-the-plain-binary) | A manual install on Linux, or the try-out without Docker. |
-| [Container on a host](#run-the-container-on-a-host-that-stays-on) | A host that runs containers. |
+| [Plain binary](#run-the-plain-binary) | A manual install on Linux, or a first look without `sudo`. |
 
 ## What customcode is not for
 
@@ -18,86 +16,9 @@ one command the server hands you; [machines.md](machines.md) covers it.
 - **Private network only.** Exposing the server to the public internet is not supported
   and not designed for. There are no passkeys, no second factor and no rate limits.
 - **No hosted service.** You run the server yourself.
-- **Server on Linux.** On macOS the server runs in the container. Outposts run on Linux
-  and macOS, on x86_64 and arm64. There is no native Windows build; WSL counts as Linux.
-
-## Try it in a container
-
-One command, the same on macOS and Linux. It needs Docker and nothing else, and it
-changes nothing outside Docker until you enroll a Machine.
-
-```
-docker run --name customcode --volume customcode-data:/var/lib/customcode --publish 127.0.0.1:8000:8000 ghcr.io/sspross/customcode-go:latest
-```
-
-The tag `latest` is the newest stable release. A pre-release has its exact tag only, so
-to try one, write that tag in place of `latest`, here and under "Remove it":
-`ghcr.io/sspross/customcode-go:<version>`.
-
-What the command sets:
-
-- `--publish 127.0.0.1:8000:8000`: the server is reachable from this computer only, at
-  `http://localhost:8000`. Keep both port numbers equal: the server names its own port
-  in the setup link and in the enroll command.
-- `--volume customcode-data:/var/lib/customcode`: the database lives in the named volume
-  `customcode-data`, so it outlasts the container.
-- The server runs as a non-root user inside the container.
-
-### Create the account
-
-The first start prints a setup link in the log:
-
-```
-setup link: http://localhost:8000/accounts/setup/<token>
-```
-
-Open it and pick a username and a password. The link works once. Until it is used,
-every start prints the same link; with an account, a start prints none.
-
-The command runs in the foreground. Ctrl-C stops the server; `docker start customcode`
-starts it again in the background and `docker logs customcode` shows its log.
-
-### Enroll a Machine
-
-The container cannot enroll the computer it runs on: a Machine is enrolled from the
-Machine itself. In the browser, choose "Enroll a Machine" and run the command the dialog
-shows in a terminal of this computer. The same command comes from the container:
-
-```
-docker exec customcode customcode enroll-command --name laptop
-```
-
-Because the URL is `http://localhost:8000`, the command works on a Machine that reaches
-the server under `localhost`. There are two:
-
-- this computer itself, enrolled the normal way, with the Outpost installed as a service
-  of your user;
-- a virtual machine that holds both the container and the Outpost.
-
-Treat the try-out as one Machine. Every feature works on it.
-
-### Remove it
-
-The try-out is thrown away at the end; nothing converts it into a permanent install.
-
-On the enrolled Machine:
-
-```
-~/.customcode/outpost/outpost uninstall
-```
-
-It prints what it removed and what stayed. Your Projects, the logins of your Harnesses
-and files customcode did not write stay. On Linux, lingering is switched off again when
-the enrollment switched it on, and left alone when it was on before; the output says
-which.
-
-Then the container, its data and the image:
-
-```
-docker rm --force customcode
-docker volume rm customcode-data
-docker image rm ghcr.io/sspross/customcode-go:latest
-```
+- **Server on Linux.** There is no server for macOS and no container image. Outposts run
+  on Linux and macOS, on x86_64 and arm64. There is no native Windows build; WSL counts
+  as Linux.
 
 ## Install on an always-on Linux box
 
@@ -138,7 +59,8 @@ What the script does, in this order:
 Open the setup link and pick a username and a password: see
 [The setup link](#the-setup-link).
 
-Running the script again upgrades the server: see [upgrading.md](upgrading.md).
+Running the script again upgrades the server: see [upgrading.md](upgrading.md). The same
+script removes everything again: see [Uninstall](#uninstall).
 
 ### Commands on an installed server
 
@@ -185,7 +107,8 @@ does not read the service's environment. If the drop-in sets `CUSTOMCODE_PORT` o
 
 ## Run the plain binary
 
-For a manual install on Linux, and for the try-out on Linux without Docker. Download
+For a manual install on Linux, and for a first look that needs no `sudo` and no
+systemd. Download
 the binary for your processor (`customcode-linux-amd64` or `customcode-linux-arm64`) and
 the checksums file, check the download, and start the server in the foreground:
 
@@ -211,27 +134,9 @@ server runs:
 ./customcode-linux-amd64 enroll-command --data-dir ./customcode-data --name laptop
 ```
 
-To remove this form: on the enrolled Machine run the Outpost's `uninstall` command, as
-under [Remove it](#remove-it), then stop the server and delete the binary and the data
-directory.
-
-## Run the container on a host that stays on
-
-The image is the one of the try-out, and the `docker run` line is the same with three
-changes:
-
-- Add `--detach --restart unless-stopped`, so the container runs in the background and
-  comes back after a reboot.
-- Keep `--publish 127.0.0.1:8000:8000`. The published port stays on loopback, and a
-  certificate terminator on the host carries it to your private network:
-  [network.md](network.md).
-- Add `--env CUSTOMCODE_URL=<url>` with the address your browser and your Machines
-  use. Without it the URL is `http://localhost:8000`, and an enroll command works on
-  the host only.
-
-The container cannot enroll the host it runs on. Enroll every Machine from the
-enroll dialog or with the `docker exec` line above. `setup-link` and `reset-password`
-are run the same way, with their name in place of `enroll-command --name laptop`.
+To remove this form: on each enrolled Machine run the Outpost's `uninstall` command
+([machines.md](machines.md#removing-a-machine)), then stop the server and delete the
+binary and the data directory.
 
 ## Check a download
 
@@ -263,7 +168,7 @@ The account is created through a setup link.
 
 - The link works once and does not expire. Until it is used, nobody can log in.
 - The server prints it at start while no account exists: in the output of the install
-  script, in the foreground output of the plain binary, in the container log.
+  script, in the foreground output of the plain binary.
 - `setup-link` prints a new link and invalidates the earlier one. It refuses once an
   account exists.
 - `reset-password` is for a lost password. It prints a setup link that replaces the
@@ -276,25 +181,33 @@ forms of the commands are under
 
 ## Uninstall
 
-First the Machines, while the server still runs: remove each one in the UI with
-"Also uninstall the Outpost on this Machine" checked, or run the Outpost's `uninstall`
-command on it. [machines.md](machines.md#removing-a-machine) says what that removes and
-what stays.
-
-Then the server. The container form is removed as under [Remove it](#remove-it). For the
-plain binary, stop the server and delete the binary and the data directory. For the
-install script there is no uninstall command; these lines remove what the script made:
+The install script removes what it made. Run it on the server's host, as the user who
+ran the install:
 
 ```
-sudo systemctl disable --now customcode.service
-sudo rm /etc/systemd/system/customcode.service
-sudo rm -rf /etc/systemd/system/customcode.service.d
-sudo systemctl daemon-reload
-sudo rm /usr/local/bin/customcode
-sudo userdel customcode
-sudo rm -rf /var/lib/customcode
+curl -fsSL https://github.com/sspross/customcode-go/releases/latest/download/install.sh | sh -s -- --uninstall
 ```
 
-The last line deletes the database with your account, the Rucksack, the Notebook and
-the backups. If you made the server reachable through a private-network tool or a
-certificate, undo that as [network.md](network.md) describes.
+It lists what it removes, asks once, and then removes:
+
+1. the Outpost of the user who runs it, when this host is enrolled as a Machine: the
+   Outpost's own `uninstall` command, which [machines.md](machines.md#removing-a-machine)
+   describes. If that fails, the script stops and leaves the server as it is;
+2. the systemd unit `/etc/systemd/system/customcode.service` with its drop-ins;
+3. the binary `/usr/local/bin/customcode`;
+4. the system user `customcode` and the data directory `/var/lib/customcode`. That
+   deletes the database with your account, the Rucksack, the Notebook and the backups.
+
+The default answer is no, and a no removes nothing. Without a terminal to ask on the
+script removes nothing either, unless `--yes` follows `--uninstall`. Run as root, it
+removes the server and no Outpost.
+
+What the script cannot reach:
+
+- **Other Machines.** Remove each one first, while the server still runs: in the UI with
+  "Also uninstall the Outpost on this Machine" checked, or with the Outpost's `uninstall`
+  command on the Machine.
+- **The network.** If you made the server reachable through a private-network tool or a
+  certificate, undo that as [network.md](network.md) describes.
+
+For the plain binary, stop the server and delete the binary and the data directory.

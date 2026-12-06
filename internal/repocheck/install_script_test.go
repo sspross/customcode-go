@@ -66,6 +66,10 @@ echo "$FAKE_UNIT_ENVIRONMENT"
 case "$*" in
 -u) echo 1000 ;;
 -un) echo tester ;;
+"-u customcode")
+	[ -n "$FAKE_SERVICE_USER" ] || exit 1
+	echo 999
+	;;
 *) exit 1 ;;
 esac
 `
@@ -558,7 +562,7 @@ func TestTheInstallScriptUsesThePortAndTheURLTheUnitWasGiven(t *testing.T) {
 
 func TestTheInstallScriptRefusesAHostItCannotServeBeforeDownloadingAnything(t *testing.T) {
 	for name, refusal := range map[string]struct{ variable, value, message string }{
-		"not Linux":  {"FAKE_SYSTEM", "Darwin", "this script installs on Linux with systemd; on Darwin use the container image"},
+		"not Linux":  {"FAKE_SYSTEM", "Darwin", "this script installs on Linux with systemd; the server does not run on Darwin"},
 		"no systemd": {"FAKE_NO_SYSTEMD", "yes", "systemd does not run this host"},
 	} {
 		host := newInstallHost(t)

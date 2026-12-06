@@ -12,25 +12,6 @@ install on the device you work from.
 
 ## Quick start
 
-### Try it
-
-One command, the same on macOS and Linux. It needs Docker and nothing else:
-
-```
-docker run --name customcode --volume customcode-data:/var/lib/customcode --publish 127.0.0.1:8000:8000 ghcr.io/sspross/customcode-go:latest
-```
-
-The log prints a setup link: open it and pick a username and a password. To enroll the
-computer itself as a Machine, run this and then the one command it prints:
-
-```
-docker exec customcode customcode enroll-command --name laptop
-```
-
-The try-out is thrown away at the end: [Remove it](docs/install.md#remove-it).
-
-### Install it
-
 **1. The server**, on an always-on Linux box with systemd:
 
 ```
@@ -39,7 +20,7 @@ curl -fsSL https://github.com/sspross/customcode-go/releases/latest/download/ins
 
 The script checks the download against its checksum, says what it needs `sudo` for,
 starts the server as a service and offers to enroll the box as your first Machine.
-A plain binary and the container image are the other two forms: [Install](docs/install.md).
+A plain binary is the other form: [Install](docs/install.md).
 
 **2. A Machine.** The server listens on its own host only, so first give it a URL the
 Machine can reach: [Network](docs/network.md). Then choose "Enroll a Machine" in the
@@ -56,11 +37,17 @@ account. This prints a new one:
 sudo -u customcode /usr/local/bin/customcode setup-link --data-dir /var/lib/customcode
 ```
 
-A pre-release is never `latest`. Name its version: the image is
-`ghcr.io/sspross/customcode-go:<version>`, and the script comes from that release:
+A pre-release is never `latest`. Name its version and take the script of that release:
 
 ```
 curl -fsSL https://github.com/sspross/customcode-go/releases/download/v<version>/install.sh | sh -s -- --version <version>
+```
+
+**Remove it.** The same script uninstalls: the server, its data and this host's Outpost.
+It lists what it removes and asks first: [Uninstall](docs/install.md#uninstall).
+
+```
+curl -fsSL https://github.com/sspross/customcode-go/releases/latest/download/install.sh | sh -s -- --uninstall
 ```
 
 ## Features
@@ -110,8 +97,8 @@ flowchart LR
 - you want to expose it to the public internet: it is built for a private network, with
   no passkeys, no 2FA and no rate limits;
 - you want a hosted service: there is none;
-- you need native Windows: the server runs on Linux (Docker covers macOS), Outposts on
-  Linux and macOS, and WSL counts as Linux.
+- you need native Windows: the server runs on Linux, Outposts on Linux and
+  macOS, and WSL counts as Linux.
 
 ## Trust
 

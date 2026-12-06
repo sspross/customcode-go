@@ -21,7 +21,7 @@ Stated openly in the README and on the promo site ("not for you if"):
 - One developer. No teams, no second user, no permissions.
 - Private network only. Exposing the server to the public internet is not supported and not designed for; passkeys, 2FA and rate limits are out.
 - No hosted service.
-- Server on Linux (Docker covers macOS). Outposts on Linux and macOS. No native Windows; WSL counts as Linux.
+- Server on Linux. Outposts on Linux and macOS. No native Windows; WSL counts as Linux.
 - Not part of the rebuild: building the promo site.
 
 ## 4. Positioning
@@ -48,9 +48,10 @@ Stated openly in the README and on the promo site ("not for you if"):
 
 | Artifact | For |
 | --- | --- |
-| `curl \| sh` install script | The always-on Linux box. Verifies the checksum, creates a system user and a systemd service. Also the upgrade command. Takes an optional version to pin. |
-| Plain release binary | Manual installs; the Linux try-out without Docker. |
-| Container image of the same binary | The laptop try-out (macOS and Linux) and container hosts. Runs as a non-root user. Tags: exact version, `major.minor`, `latest`. |
+| `curl \| sh` install script | The always-on Linux box. Verifies the checksum, creates a system user and a systemd service. Also the upgrade command and, with `--uninstall`, the uninstaller. Takes an optional version to pin. |
+| Plain release binary | Manual installs, and a first look without `sudo`. |
+
+There is no container image of the server ([ADR 0010](adr/0010-no-container-image-of-the-server.md)).
 
 ### 5.3 Machine artifact
 
@@ -77,7 +78,7 @@ Stated openly in the README and on the promo site ("not for you if"):
 
 - One process, SQLite, no other service.
 - Under the install script: binary in `/usr/local/bin`, an unprivileged `customcode` system user, data in `/var/lib/customcode`, a systemd unit.
-- Plain binary: one data directory given by a flag. Container: one named volume, `customcode-data`.
+- Plain binary: one data directory given by a flag.
 - The server writes nothing to a home directory.
 
 ### 6.2 Network
@@ -87,7 +88,7 @@ Stated openly in the README and on the promo site ("not for you if"):
 
 | Way | For | Certificate | Phone | Outposts on other Machines |
 | --- | --- | --- | --- | --- |
-| localhost or SSH forward | try-out | not needed | no | no (same machine only) |
+| localhost or SSH forward | the plain binary, and the first minutes of an install | not needed | no | no (same machine only) |
 | The host's Tailscale through `tailscale serve` | recommended for the always-on box | built in | yes | yes |
 | Own domain plus a DNS-01 certificate | any other private network (WireGuard, LAN, NetBird, ZeroTier) | from the user's ACME client | yes | yes |
 
@@ -130,19 +131,12 @@ Stated openly in the README and on the promo site ("not for you if"):
 
 The install never exposes the server without being asked.
 
-### 7.2 Container
+### 7.2 Uninstall
 
-- The setup link is printed in the container log on first start.
-- The container cannot enroll its host. The user enrolls a Machine from the enroll dialog.
-
-### 7.3 Laptop try-out
-
-- One `docker run`, the same on macOS and Linux, port bound to `127.0.0.1`. Linux alternative: the plain binary in the foreground.
-- No configuration. Flow: run the command, open the setup link from the log, enroll a Machine from the empty state.
-- The user picks the Machine. It only has to reach the server. Two documented ways, both with the Outpost dialing `localhost`: the host itself (enrolled the normal way, service installed), or a VM that holds the server container and the Outpost both.
-- Documented as one Machine. All features work; the clipboard works because localhost is a secure context.
-- Thrown away at the end. No convert command, no export. The docs end with a fixed "Remove it" section: the Outpost `uninstall` command plus removal of the container, volume and image.
-- It is the README's first command ("Try it").
+- The install command with `--uninstall` removes what the script made: the Outpost of the invoking user (through the Outpost's own `uninstall`), the systemd unit with its drop-ins, the binary, the system user and the data directory.
+- It lists what it removes and asks once; the default is no. Without a terminal it removes nothing unless `--yes` is passed.
+- When the Outpost's `uninstall` fails, the server is left as it is.
+- Outposts on other Machines are removed from the UI or on the Machine, before the server goes.
 
 ## 8. Machines and the Outpost
 
@@ -239,7 +233,7 @@ One binary, one feature set. Nothing is a build-time or install-time option. "Op
 - One SemVer number per release, shared by server and Outpost. Start at `0.1.0`. `1.0.0` comes when the wire and database promises are meant to hold.
 - Stable releases only. A pre-release tag (`-rc.1`) is allowed; the install script never picks it unless pinned.
 - **No update check.** The server never calls out. The UI shows the running version with a link to the releases page.
-- **Server upgrade:** re-run the install command (verifies, replaces the binary, restarts, keeps data and settings), or replace the binary, or pull the image. No self-update. A server restart kills no shell.
+- **Server upgrade:** re-run the install command (verifies, replaces the binary, restarts, keeps data and settings), or replace the binary. No self-update. A server restart kills no shell.
 - **Outpost upgrade:**
   - Automatic when the Machine has no running Terminal. Otherwise the Machine row shows "outdated" and an Upgrade button whose confirmation names how many Terminals will die. When the last Terminal on that Machine closes, the Outpost upgrades by itself.
   - The server sends the SHA-256 over the authenticated WebSocket. The Outpost downloads from its server, compares the hash, runs the new binary's self-test, then swaps. It keeps the previous binary and falls back to it when the new one cannot connect.
@@ -306,7 +300,7 @@ Plain Markdown read on GitHub, English only, no docs site, no screenshots.
 
 | Page | Covers |
 | --- | --- |
-| `install.md` | Script, binary, container; checksum check; setup link; the try-out with "Remove it"; uninstall. |
+| `install.md` | Script, binary; checksum check; setup link; uninstall. |
 | `network.md` | The three ways, the URL setting, certificate files. |
 | `machines.md` | Enrolling, what the Outpost does and with which privileges, the service cases, removing. |
 | `upgrading.md` | Server and Outpost upgrades, backup before migration, no rollback. |
@@ -334,10 +328,10 @@ Each stage ends in a working state. From stage 4 on, each new stage reaches the 
 
 | # | Stage | Working state at the end |
 | --- | --- | --- |
-| 1 | **Repository and release pipeline.** Create the fresh private repository, noreply identity, `LICENSE` and `NOTICE`. Both binaries build for four targets. CI: tests, lint, dependency licence check, the hostname pattern test, the outbound host list with its test. Release job: checksums, attestation, SBOM, notices, container image, reproducible build recipe. | An `-rc` release exists whose binaries print their version and rebuild bit for bit. |
+| 1 | **Repository and release pipeline.** Create the fresh private repository, noreply identity, `LICENSE` and `NOTICE`. Both binaries build for four targets. CI: tests, lint, dependency licence check, the hostname pattern test, the outbound host list with its test. Release job: checksums, attestation, SBOM, notices, reproducible build recipe. | An `-rc` release exists whose binaries print their version and rebuild bit for bit. |
 | 2 | **Server core.** Data directory, SQLite with embedded migrations and the backup rule, loopback bind, URL setting and Origin check, setup link, login, `setup-link`, `reset-password`, the SPA served from the binary with its empty states. | Start the binary, open the setup link, log in to an empty workspace. |
 | 3 | **Outposts and Terminals.** Enroll dialog and `enroll-command`, the server hands out the Outpost binary, service install (systemd user unit, LaunchAgent, foreground), dial-home, PTYs, the Machine to Project to Session to Terminal spine, surviving Terminals, Harness discovery through the login shell, plain shell without a Harness. | One command on a Machine, then a Terminal in the browser that survives a closed tab and a server restart. |
-| 4 | **Install, network and upgrade.** The install script with host enrollment and the Tailscale offer, the container image's first run, certificate files with reload, the plain-http notice, the endpoint list sent on connect, version reporting, the Outpost upgrade (automatic or by button, hash, self-test, fallback), the frozen upgrade wire, the Outpost `uninstall` and the remove dialog. | The first run of section 7 works end to end on a fresh box and as a try-out, and a second `-rc` upgrades the first in place. |
+| 4 | **Install, network and upgrade.** The install script with host enrollment and the Tailscale offer, certificate files with reload, the plain-http notice, the endpoint list sent on connect, version reporting, the Outpost upgrade (automatic or by button, hash, self-test, fallback), the frozen upgrade wire, the Outpost `uninstall` and the remove dialog. | The first run of section 7 works end to end on a fresh box, and a second `-rc` upgrades the first in place. |
 | 5 | **Rucksack.** Config Dir store with sections, payload, hash and reconcile per Harness, the apply for all five Harnesses (Antigravity's link and settings merge included), deploy-owned files from the binary, seeds, the settings guard, skill import, env variables per Project. | Edit a file in the Rucksack and two Machines show the new state. The owner's server can move to the rebuild here. |
 | 6 | **Files both ways.** Drop, Parcel. The Markdown print is cut (9.2). | A file goes from the browser to a remote Terminal and from an agent back to the browser. |
 | 7 | **Agent State.** The OSC 7501 parser and reply in the Outpost, clearing on process exit, the tab and sidebar display. One check of Pi's full turn and interrupt against a working key. | Five Harnesses show working, blocked and idle; a killed Harness shows nothing. |
@@ -362,7 +356,7 @@ Not decided on purpose; each is an implementation choice inside a decided frame.
 | --- | --- | --- |
 | Antigravity's Agent State source | Its status line reporter | OSC 7501, like the other four. The reporter is for Telemetry only, and the table states no Antigravity gap. |
 | Reply to the OSC 7501 query | Answer the query | Answer every query; Pi asks twice. |
-| Form of the laptop try-out | The plain binary | One `docker run`; the binary is the Linux alternative. |
+| Form of the laptop try-out | One `docker run` | None. The container image and the try-out are dropped (ADR 0010); the install script is the one way, with `--uninstall`. |
 | URL after an install | "Unset" | Unset means `http://localhost:<port>`. |
 | Supporting features | "May be cut or made optional" | All stay; only the Notebook's note type and the server-side PDF render are cut. |
 | Agent state on the promo site | "If it ships" | It ships, shown inside the surviving-Terminals clip. |

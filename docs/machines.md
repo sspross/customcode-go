@@ -33,8 +33,8 @@ new Machine of that name, or for one that exists already:
 sudo -u customcode /usr/local/bin/customcode enroll-command --data-dir /var/lib/customcode --name laptop
 ```
 
-That is the form under the install script; [install.md](install.md) has the forms for
-the plain binary and the container. Without `--name` the Machine is named after the
+That is the form under the install script; [install.md](install.md) has the form for
+the plain binary. Without `--name` the Machine is named after the
 host the command runs on.
 
 What the command does on the Machine:

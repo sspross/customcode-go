@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -29,9 +30,27 @@ func writeConfig(t *testing.T, content string) {
 	t.Setenv("CUSTOMCODE_OUTPOST_CONFIG", path)
 }
 
+type logAProbeMayStillWriteAfterTheRunEnded struct {
+	lock    sync.Mutex
+	content bytes.Buffer
+}
+
+func (log *logAProbeMayStillWriteAfterTheRunEnded) Write(chunk []byte) (int, error) {
+	log.lock.Lock()
+	defer log.lock.Unlock()
+	return log.content.Write(chunk)
+}
+
+func (log *logAProbeMayStillWriteAfterTheRunEnded) String() string {
+	log.lock.Lock()
+	defer log.lock.Unlock()
+	return log.content.String()
+}
+
 func runOutpost(args ...string) (exitCode int, stderr string) {
-	var stdout, errors bytes.Buffer
-	exitCode = cli.Run("outpost", outpostcli.Commands(), args, &stdout, &errors)
+	var stdout bytes.Buffer
+	errors := &logAProbeMayStillWriteAfterTheRunEnded{}
+	exitCode = cli.Run("outpost", outpostcli.Commands(), args, &stdout, errors)
 	return exitCode, errors.String()
 }
 
@@ -147,6 +166,9 @@ func TestRunSpawnsAShellWhenTheServerAsksForATerminal(t *testing.T) {
 			if err != nil {
 				t.Errorf("decode %s: %v", frame, err)
 				return
+			}
+			if _, isSpawnResult := message.(wire.SpawnResult); !isSpawnResult {
+				continue
 			}
 			select {
 			case results <- message:
