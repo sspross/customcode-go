@@ -92,7 +92,7 @@ func TestNoticesAreDeterministic(t *testing.T) {
 	}
 	for _, expected := range []string{
 		"modernc.org/sqlite v1.64.0 (BSD-3-Clause)",
-		"golang.org/x/sys v0.49.0 (BSD-3-Clause)",
+		"golang.org/x/sys v0.50.0 (BSD-3-Clause)",
 		"Redistribution and use in source and binary forms",
 	} {
 		if !strings.Contains(string(firstContent), expected) {
